@@ -2,14 +2,16 @@
 
 **Data:** 28 novembre 2026, fase di test, fase 7 della nota `2026-10-22-il-piano-dopo-la-prova-dello-staff` (§4.A voci 3 e 4,
 §4.D voce 10, §5 riga 7, e le risposte di Carmine del §7).
-**Stato:** **Proposta.** Le domande del §9 aspettano Carmine; il codice comincia solo dopo le sue risposte e il merge di questo
-documento. La nota del 22 ottobre voleva la fase 7 «dopo che lo staff ha provato le fasi 1–4»: la 0.27.0, con le fasi 1–4, è sulla
-prova dal 28 novembre 2026; il design si scrive adesso, il codice aspetta l'approvazione.
+**Stato:** **Approvato** il 28 novembre 2026: Carmine ha risposto alle undici domande del §9 con le risposte raccomandate («Tutte come
+consigli», nella chat del master;
+[il commento sulla #562](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7245354426)). Il codice comincia dopo il
+merge di questo documento, nell'ordine del §8. La nota del 22 ottobre voleva la fase 7 «dopo che lo staff ha provato le fasi 1–4»: la
+0.27.0, con le fasi 1–4, è sulla prova dal 28 novembre 2026.
 **Classificazione** (`CLAUDE.md` §5): **(c)** per tre pezzi nuovi del nucleo — scrivere nel blocco (§3), la traduzione con un servizio
 esterno (§4), le fasce ai lati come parte del modello della pagina (§5) —; il quarto, il colore delle parole, **è già fatto** (§6).
 Come i design delle fasi 3 e 4, questo documento è la nota della fase: ogni pezzo dice quale meccanismo estende, quali file del nucleo
-tocca e se chiede una nota sua. La nota del 22 ottobre dice «ognuna con la sua nota»: se un documento solo o uno per pezzo è la
-domanda 1 del §9.
+tocca e se chiede una nota sua. La nota del 22 ottobre dice «ognuna con la sua nota»: Carmine ha scelto un documento solo (domanda 1
+del §9), e una nota sua nasce solo dove una PR si scosta dal design.
 **Che cosa tocca:** il nucleo del browser (`web/src/blocks/`, `web/src/features/content/`, `web/src/shared/forms/`, `MarkdownContent`
 che non cambia ma presta il suo lettore), il nucleo del server per la traduzione (una cartella nuova `Core/Translation/`, un endpoint,
 il bootstrap) e per le fasce (la busta delle sezioni in `BlockDocumentWalker`), `docs/UI-GUIDELINES.md`, `docs/DEPLOYING.md` e
@@ -114,7 +116,7 @@ annidati, link e colori si vedono come tali, **senza i segni**. Il pannello a de
 
 Tre strade, misurate sui principi del §2 (domanda 2):
 
-- **(a) ProseMirror, con uno schema che è esattamente quello che `MarkdownContent` disegna** — **raccomandata**. ProseMirror
+- **(a) ProseMirror, con uno schema che è esattamente quello che `MarkdownContent` disegna** — **scelta** (risposta 2). ProseMirror
   (`prosemirror-model`, `-state`, `-view`, `-commands`, `-keymap`, `-history`, `-schema-list`, licenza MIT) è il motore su cui poggiano
   quasi tutti gli editor di testo ricco; non porta un'idea sua del Markdown. Il testo entra così: Markdown → albero `mdast` con **il
   lettore di `MarkdownContent`** (`remark-parse` con `hubMarkdown`, gli stessi pacchetti) → documento ProseMirror. Ed esce così:
@@ -144,7 +146,7 @@ da misurare) si scrive nella PR.
 
 ### 3.3 Il gesto (domanda 3)
 
-- **Il primo clic sceglie, il secondo scrive** — **raccomandato**: su un blocco non scelto il clic fa quello che fa oggi (lo sceglie,
+- **Il primo clic sceglie, il secondo scrive** — **scelto** (risposta 3): su un blocco non scelto il clic fa quello che fa oggi (lo sceglie,
   con la barra dei comandi); su un blocco già scelto, il clic **sul testo** mette il cursore lì, nel punto cliccato. Il clic sull'aria del
   blocco, fuori dal testo, lo lascia scelto e basta. È il modo delle presentazioni e degli editor di pagine che lo staff conosce, e non
   toglie niente a quello che c'è: trascinare, spostare, duplicare restano sul primo clic.
@@ -283,8 +285,9 @@ traduzione parte da sola, e nessuna viene salvata senza che qualcuno l'abbia vis
   dice «La traduzione non è disponibile adesso: riprova più tardi o scrivila».
 - **Chi** (domanda 6). Rivalutata due volte nella revisione (rilievi del master sulla #562,
   [il primo](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7241947857) e
-  [il secondo](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7241989779)). Tre strade, **ognuna è una decisione di
-  Carmine**, ognuna con il suo costo:
+  [il secondo](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7241989779)). **Carmine ha scelto la (c)**
+  ([la risposta](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7245354426)): `Content.Translate` è un permesso
+  di dipartimento. Le tre strade che aveva davanti, con il loro costo, restano scritte qui perché la scelta si legga con le alternative:
   - **(a)** un permesso **globale** `Content.Translate`, dato con un grant a una posizione o a un VID. ⚠️ Un permesso globale arriva a un
     grant solo se è `GrantableAlthoughGlobal`, e `PermissionCatalog` rifiuta di partire con qualunque altro che non sia `Awards.Assign`
     («a second one is a decision with its own note, which changes this line too»); lo dice anche `CLAUDE.md` §2 («only `Awards.Assign`,
@@ -302,8 +305,9 @@ traduzione parte da sola, e nessuna viene salvata senza che qualcuno l'abbia vis
     vuol dire nulla: chi lo ha su uno lo usa ovunque), ed è detto qui e nel commento del catalogo; la matrice cambia di tre righe. **Nessuna
     eccezione**: è il meccanismo dei permessi com'è, caso (b) di `CLAUDE.md` §5, e la nota è questo documento.
 
-  **Raccomandata la (c)**: è l'unica che non apre un'eccezione a una regola decisa, arriva da sola a «lo staff che scrive» della risposta
-  di Carmine senza righe nuove in `division.json`, e si dà o si toglie a una persona con un grant come ogni altro permesso.
+  **Scelta la (c)**: è l'unica che non apre un'eccezione a una regola decisa, arriva da sola a «lo staff che scrive» della risposta
+  di Carmine senza righe nuove in `division.json`, e si dà o si toglie a una persona con un grant come ogni altro permesso. Niente
+  seconda eccezione di `GrantableAlthoughGlobal`, niente autorizzazione con `IsStaff`, e `CLAUDE.md` §2 non cambia.
 - **Il limite**: `RequireRateLimiting(HubRateLimits.MemberWrites)`, il limite per VID del nucleo (`CLAUDE.md` §2: 30 richieste in 60 s
   per VID, di default), che `MemberWriteLimitTests` trova da solo. Con la lista di testi una pagina intera è una richiesta, quindi il
   limite non si raggiunge traducendo; se arriva lo stesso un **429**, l'editor lo dice («Troppe richieste: riprova fra un minuto»), il
@@ -345,21 +349,20 @@ Per questo **la traduzione viene dopo il pezzo 1** (§8): nessun convertitore sc
 **(a)** Nella 7.4, «Traduci quello che manca» nella barra dell'editor: ogni campo del corpo (e i campi della riga: titolo, riassunto)
 ancora vuoto nella lingua sullo schermo, tradotto dall'altra, in **una richiesta sola** con la lista dei testi (§4.3) e come **un
 passo solo** della storia, con il numero dei campi e dei caratteri prima di partire; una pagina che passa i 50 000 caratteri o i 1000
-campi si divide in poche richieste, una dopo l'altra, e una che non riesce lascia la pagina com'era — **raccomandata**: su una pagina di dieci blocchi è quello che toglie il tempo, e la storia la rende
+campi si divide in poche richieste, una dopo l'altra, e una che non riesce lascia la pagina com'era — **scelta** (risposta 7): su una pagina di dieci blocchi è quello che toglie il tempo, e la storia la rende
 annullabile; **(b)** solo un campo alla volta.
 
 ### 4.7 File del nucleo, nota sua
 
 **File del nucleo**: `Core/Translation/` (nuova), la registrazione in `Program.cs`, il bootstrap (`/api/me`, `translation`),
 `shared/forms/LocaleFields.tsx` (il tasto), lo scrittore della pagina (§3.5), il client generato (`pnpm gen:api`), i file di lingua,
-`docs/DEPLOYING.md`, `docs/FORKING.md`; e, secondo la risposta alla domanda 6: con la (c) `CorePermissions` (`Content.Translate` di
-dipartimento) e `RolePermissionMatrix`; con la (a) anche `PermissionCatalog` (la seconda eccezione di `GrantableAlthoughGlobal`),
-`config/division.json` (le righe di `positionGrants`) e la riga di `CLAUDE.md` §2; con la (b) nessun permesso, e il controllo di
-`IsStaff` nell'endpoint. Le prove: l'endpoint con un `ITranslator` finto (nessuna chiamata vera
+`docs/DEPLOYING.md`, `docs/FORKING.md`; e, con la risposta (c) alla domanda 6, `CorePermissions` (`Content.Translate` di
+dipartimento) e `RolePermissionMatrix` (le tre righe accanto a `Content.Edit`). `PermissionCatalog`, `config/division.json` e
+`CLAUDE.md` non cambiano. Le prove: l'endpoint con un `ITranslator` finto (nessuna chiamata vera
 in CI), il 404 e il tasto assente senza la chiave, i rifiuti, il limite e il 429, nessuna ripetizione verso il servizio, la lista che torna
-nell'ordine; il viaggio del Markdown per HTML con i casi del §3.9. **Nota sua**: no con la risposta (c), che usa il meccanismo dei
-permessi com'è; **sì** con la (a) (la seconda eccezione ai permessi globali) e con la (b) (un'autorizzazione fuori dal catalogo). La
-decisione è la risposta 2 di Carmine del 22 ottobre più la domanda 6.
+nell'ordine; il permesso nella matrice (chi lo ha dalla posizione, chi con un grant, chi no); il viaggio del Markdown per HTML con i
+casi del §3.9. **Nota sua**: no, la risposta (c) usa il meccanismo dei permessi com'è. La decisione è la risposta 2 di Carmine del 22
+ottobre più la risposta 6 del §9.
 
 ## 5. Le fasce ai lati (voce 10)
 
@@ -372,7 +375,7 @@ training a sinistra.
 ### 5.2 Nel modello: una sezione in cima alla pagina con la sua regione (domanda 8)
 
 **(a)** Una sezione **del primo livello** (non una riga) prende una proprietà nuova della busta, **`region`**: `start` (la fascia
-sinistra), `end` (la destra), assente = la pagina, come `align` assente è sinistra — **raccomandata**. Una fascia è l'insieme delle
+sinistra), `end` (la destra), assente = la pagina, come `align` assente è sinistra — **scelta** (risposta 8). Una fascia è l'insieme delle
 sezioni con quella regione, nell'ordine in cui stanno nel corpo. Perché così:
 
 - **ogni controllo del server le vede già**: il tipo conosciuto, il pubblico di un blocco (un blocco dello staff in una fascia di una
@@ -414,7 +417,7 @@ interno sì, dagli otto sfondi, come ogni sezione.
   fascia di 20 rem è un contenitore stretto: ogni blocco di dati deve reggere 20 rem, e quello che non regge si sistema nella stessa PR o
   si rifiuta nelle fasce con la ragione (un elenco dei tipi ammessi, come `allowedBlocks`).
 - **Le sezioni `full`**, con lo sfondo da bordo a bordo, vanno da bordo a bordo **della colonna di mezzo** (domanda 10): (a) le fasce
-  accanto a tutta la pagina — **raccomandata**, una regola sola; (b) le fasce che cominciano dalla seconda sezione, perché la prima, di
+  accanto a tutta la pagina — **scelta** (risposta 10), una regola sola; (b) le fasce che cominciano dalla seconda sezione, perché la prima, di
   solito l'hero, resti larga come la finestra.
 - **In stampa** le fasce non ci sono (`blocks/print.ts`).
 - **Nell'editor**: la pagina nel mezzo è più stretta di 1600 px, quindi le fasce si disegnano **dopo la pagina**, ognuna con la sua
@@ -478,45 +481,46 @@ browser in PR separate dove si leggono meglio a parte (`CLAUDE.md` §0, regola 6
 | **7.1b** | Scrivere nel blocco: `Written`, `Picking.Writer`, la barra comune, `heading`, `text`, `callout` (§3.3–§3.7) | `picking`, `ContentRenderer`, `blocks`, `BodyEditor`, `BlockProperties`, `MarkdownField` | 7.1a |
 | **7.2** | Le righe brevi degli altri blocchi (§3.4, domanda 4) | `blocks`, i componenti dei moduli che lo vogliono | 7.1b |
 | **7.3** | La traduzione di un campo: `Core/Translation/`, l'endpoint, il bootstrap, il tasto (§4.1–§4.5) | `Core/Translation/`, `LocaleFields`, `DEPLOYING`, `FORKING` | 7.1a (il viaggio per HTML) |
-| **7.4** | «Traduci quello che manca» (§4.6, se sì) | `BodyEditor`, `ContentEditor` | 7.3 |
+| **7.4** | «Traduci quello che manca» (§4.6, risposta 7) | `BodyEditor`, `ContentEditor` | 7.3 |
 | **7.5a** | Le fasce nel modello, nucleo del server: `region`, i rifiuti, l'opzione delle pagine (§5.2–§5.3) | `envelope`, `BlockDocumentWalker`, `Core/Content/` | — (in parallelo a 7.1) |
 | **7.5b** | Le fasce nel disegno e nell'editor, l'import per Claude, la guida (§5.4–§5.5) | `ContentRenderer`, `print`, `features/content/`, `UI-GUIDELINES` | 7.5a, 7.1b (lo stesso `ContentRenderer`) |
 
 La 7.1a e la 7.5a toccano file diversi e possono correre accanto, in sessioni diverse. La 7.1b e la 7.5b toccano tutte e due
 `ContentRenderer.tsx`: vanno in fila. La 7.3 ha una parte del server che non aspetta nessuno, e la parte del browser che aspetta la 7.1a.
 
-## 9. Le domande per Carmine ⚖️
+## 9. Le domande per Carmine ⚖️, e le sue risposte
 
-1. **Un documento o quattro** (la nota del 22 ottobre: «ognuna con la sua nota»). (a) **Questo documento solo**, con una sezione per
-   pezzo, come la fase 3 — **raccomandata**: il pezzo 4 è già fatto, il pezzo 2 usa il convertitore del pezzo 1, e l'ordine delle PR tiene
-   insieme i tre; una nota sua nasce solo dove una PR si scosta dal design, come il 7 novembre; (b) un documento per pezzo, ognuno con le
-   sue domande, approvati uno alla volta (la scrittura nel blocco per prima).
-2. **Il modo di scrivere nella pagina** (§3.2). (a) **ProseMirror con lo schema di quello che `MarkdownContent` disegna**, letto e
-   scritto con il lettore dell'hub — **raccomandata**; (b) il sorgente con i segni nella pagina; (c) Tiptap o Lexical, con il loro lettore
-   del Markdown.
-3. **Il gesto** (§3.3). (a) **Il primo clic sceglie, il secondo sul testo scrive**; il doppio clic sul testo scrive subito — **raccomandata**;
-   (b) un clic solo sul testo scrive subito, e il blocco si sceglie dalla sua aria o dalla struttura.
-4. **Quali blocchi** (§3.4). (a) **`heading`, `text`, `callout` nella 7.1, poi le righe brevi degli altri nella 7.2** — **raccomandata**;
-   (b) solo i tre della voce 3, gli altri restano nel pannello.
-5. **Il pannello** (§3.1). (a) **Resta Markdown con i segni**: due vie per la stessa proprietà, la pagina senza segni e il pannello con —
-   **raccomandata**, perché il pannello è la strada della tastiera e chi conosce il Markdown la usa; (b) anche il campo del pannello diventa
-   uno scrittore senza segni.
-6. **Chi può chiedere una traduzione** (§4.3). Tre strade, ognuna una decisione, ognuna con il suo costo:
-   (a) **un permesso globale `Content.Translate`** dato con un grant: la seconda eccezione di `GrantableAlthoughGlobal` dopo
-   `Awards.Assign`, una modifica del nucleo con una **nota sua** (`PermissionCatalog`, `CorePermissions`, la riga di `CLAUDE.md` §2) e una
-   riga di `positionGrants` per dipartimento; (b) **staff e superadmin** (`IsStaff`), senza permesso: la prima autorizzazione del server
-   fuori dal catalogo e dall'handler unico, con una **nota sua**, e chi scrive con un grant su una riga resta senza tasto;
-   (c) **un permesso di dipartimento `Content.Translate`**, tenuto come `Content.Edit` nella matrice dei livelli e chiesto con `HasAny`:
-   nessuna eccezione, ma un dipartimento che qui non restringe niente — **raccomandata**.
-7. **Tutta la pagina in una volta** (§4.6). (a) **Sì, «Traduci quello che manca»**, un passo solo della storia, con il conto dei caratteri
-   prima — **raccomandata**; (b) solo un campo alla volta.
-8. **Le fasce nel modello** (§5.2). (a) **Una sezione del primo livello con `region`** — **raccomandata**; (b) un oggetto `aside` nella
-   radice del corpo.
-9. **Dove ci sono le fasce** (§5.3). (a) **Solo sulle pagine** — **raccomandata**: news e documenti sono letture, e le dashboard hanno le
-   loro tessere; (b) anche su news e documenti.
-10. **Le sezioni larghe come la finestra** (§5.4). (a) **Le fasce accanto a tutta la pagina**, e una sezione `full` va da bordo a bordo
-    della colonna di mezzo — **raccomandata**; (b) le fasce dalla seconda sezione in giù, la prima larga come la finestra.
-11. **L'ordine del §8**: va bene, o qualcosa va prima?
+Carmine ha risposto il 28 novembre 2026, nella chat del master: «Tutte come consigli», cioè la risposta raccomandata per ognuna; il
+master le ha pubblicate per lui sulla #562 ([il commento](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7245354426)). Ogni domanda sotto ha la sua risposta.
+
+1. **Un documento o quattro** (la nota del 22 ottobre: «ognuna con la sua nota»). (a) Questo documento solo, con una sezione per pezzo,
+   come la fase 3: il pezzo 4 è già fatto, il pezzo 2 usa il convertitore del pezzo 1, e l'ordine delle PR tiene insieme i tre; una nota
+   sua nasce solo dove una PR si scosta dal design, come il 7 novembre; (b) un documento per pezzo, ognuno con le sue domande, approvati
+   uno alla volta. **Risposta: (a)**, questo documento solo.
+2. **Il modo di scrivere nella pagina** (§3.2). (a) ProseMirror con lo schema di quello che `MarkdownContent` disegna, letto e scritto
+   con il lettore dell'hub; (b) il sorgente con i segni nella pagina; (c) Tiptap o Lexical, con il loro lettore del Markdown.
+   **Risposta: (a)**, ProseMirror con il lettore dell'hub.
+3. **Il gesto** (§3.3). (a) Il primo clic sceglie, il secondo sul testo scrive; il doppio clic sul testo scrive subito; (b) un clic solo
+   sul testo scrive subito, e il blocco si sceglie dalla sua aria o dalla struttura. **Risposta: (a)**.
+4. **Quali blocchi** (§3.4). (a) `heading`, `text`, `callout` nella 7.1, poi le righe brevi degli altri nella 7.2; (b) solo i tre della
+   voce 3, gli altri restano nel pannello. **Risposta: (a)**.
+5. **Il pannello** (§3.1). (a) Resta Markdown con i segni: due vie per la stessa proprietà, la pagina senza segni e il pannello con,
+   perché il pannello è la strada della tastiera e chi conosce il Markdown la usa; (b) anche il campo del pannello diventa uno scrittore
+   senza segni. **Risposta: (a)**, il pannello resta Markdown.
+6. **Chi può chiedere una traduzione** (§4.3). (a) Un permesso globale `Content.Translate` dato con un grant: la seconda eccezione di
+   `GrantableAlthoughGlobal` dopo `Awards.Assign`, con una nota sua; (b) staff e superadmin (`IsStaff`), senza permesso: un'autorizzazione
+   fuori dal catalogo e dall'handler unico, con una nota sua; (c) un permesso di dipartimento `Content.Translate`, tenuto come
+   `Content.Edit` nella matrice dei livelli e chiesto con `HasAny`: nessuna eccezione, ma un dipartimento che qui non restringe niente.
+   **Risposta: (c)**, il permesso di dipartimento; niente eccezione a `GrantableAlthoughGlobal` e niente autorizzazione con `IsStaff`.
+7. **Tutta la pagina in una volta** (§4.6). (a) Sì, «Traduci quello che manca», una richiesta, un passo solo della storia, con il conto
+   dei caratteri prima; (b) solo un campo alla volta. **Risposta: (a)**.
+8. **Le fasce nel modello** (§5.2). (a) Una sezione del primo livello con `region`; (b) un oggetto `aside` nella radice del corpo.
+   **Risposta: (a)**.
+9. **Dove ci sono le fasce** (§5.3). (a) Solo sulle pagine: news e documenti sono letture, e le dashboard hanno le loro tessere;
+   (b) anche su news e documenti. **Risposta: (a)**, solo le pagine.
+10. **Le sezioni larghe come la finestra** (§5.4). (a) Le fasce accanto a tutta la pagina, e una sezione `full` va da bordo a bordo della
+    colonna di mezzo; (b) le fasce dalla seconda sezione in giù, la prima larga come la finestra. **Risposta: (a)**.
+11. **L'ordine del §8**: va bene, o qualcosa va prima? **Risposta: va bene**, le sette PR nell'ordine del §8.
 
 ## Da portare nel piano
 
@@ -530,10 +534,9 @@ La 7.1a e la 7.5a toccano file diversi e possono correre accanto, in sessioni di
   trascinamento; la barra di formattazione è un pezzo solo per il pannello e per la pagina (§3.6); un endpoint scritto a mano in più nel
   conteggio del §16.6 (`POST /api/translate`, una lista di testi per richiesta); un client verso un servizio a consumo non ritenta
   (§4.2).
-- **§16 punto 3** (la grammatica dei permessi), secondo la risposta alla domanda 6: con la (c) `Content.Translate` è un permesso di
-  dipartimento della matrice dei livelli, chiesto con `HasAny` senza una riga in mano, e il suo dipartimento non restringe niente; con la
-  (a) è il secondo permesso globale che un grant conferisce, dopo `Awards.Assign` (e cambia anche `CLAUDE.md` §2, a cura del maintainer);
-  con la (b) è l'eccezione dichiarata di un'autorizzazione con `IsStaff`.
+- **§16 punto 3** (la grammatica dei permessi), con la risposta (c) alla domanda 6: `Content.Translate` è un permesso di dipartimento
+  della matrice dei livelli, accanto a `Content.Edit`, chiesto con `HasAny` senza una riga in mano, e il suo dipartimento non restringe
+  niente.
 - **§8.3** (i componenti): l'elenco chiuso resta di ventisei; `MarkdownContent` non cambia, presta il suo lettore.
 - **§10** o **§15**: la traduzione con Azure AI Translator, solo dal server, la chiave nei segreti, facoltativa (§4.2).
 - **§9.7** («Privacy dei membri»): che cosa esce verso Microsoft Translator e quando (§4.5).
