@@ -281,18 +281,29 @@ traduzione parte da sola, e nessuna viene salvata senza che qualcuno l'abbia vis
   caratteri in tutto), così una richiesta che passa i controlli dell'hub non è rifiutata da Microsoft per la misura. Un errore del
   servizio — la quota finita, il servizio che non risponde — è un `ProblemDetails` 503 con `errors.translation.unavailable`, e il campo
   dice «La traduzione non è disponibile adesso: riprova più tardi o scrivila».
-- **Chi** (domanda 6). Rivalutata dopo la revisione (rilievo 2 del master sulla #562): la strada «chi è staff» sarebbe la **prima
-  autorizzazione del server con `IsStaff` da solo**, fuori dal catalogo dei permessi e dall'handler unico, che `CLAUDE.md` §2 non
-  permette («A permission: named `<Area>.<Action>` and added to the module's catalogue»). Quindi:
-  - **(a)** un permesso **globale** del nucleo, **`Content.Translate`**, nel catalogo e risolto dall'handler unico come ogni altro; lo
-    hanno il superadmin e chi lo riceve con `division.json → positionGrants`, e si può dare a un VID con un grant, come `Awards.Assign`
-    (`decisions/2026-10-01-chi-assegna-gli-award-con-un-grant.md`) — **raccomandata**. **Il compromesso**: «tutto lo staff che scrive»
-    non esiste come una riga sola di `positionGrants`, che va per dipartimento e livelli; per darlo a tutti servono una riga per
-    dipartimento (una dozzina, nel file della divisione e non nel codice), e chi forka l'hub decide da sé a chi darlo. In cambio la regola
-    resta una, chi spende la quota è scritto in un dato, e si toglie a una persona senza toccare il codice.
-  - **(b)** chi è staff o superadmin (`IsStaff || IsSuperadmin`, il test della guardia del browser `requireStaff`), senza un permesso: una
-    riga di `division.json` in meno, ma un'eccezione dichiarata alla regola dei permessi, con la sua nota, e una persona con un grant su una
-    riga (che scrive il briefing di un tour senza essere staff) resta senza tasto.
+- **Chi** (domanda 6). Rivalutata due volte nella revisione (rilievi del master sulla #562,
+  [il primo](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7241947857) e
+  [il secondo](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7241989779)). Tre strade, **ognuna è una decisione di
+  Carmine**, ognuna con il suo costo:
+  - **(a)** un permesso **globale** `Content.Translate`, dato con un grant a una posizione o a un VID. ⚠️ Un permesso globale arriva a un
+    grant solo se è `GrantableAlthoughGlobal`, e `PermissionCatalog` rifiuta di partire con qualunque altro che non sia `Awards.Assign`
+    («a second one is a decision with its own note, which changes this line too»); lo dice anche `CLAUDE.md` §2 («only `Awards.Assign`,
+    given whole»). **Costo**: una modifica del nucleo con una **nota sua** — `PermissionCatalog`, `CorePermissions`, la riga di `CLAUDE.md`
+    §2, che cambia il maintainer —, e per darlo a tutto lo staff una riga di `positionGrants` per dipartimento (una dozzina).
+  - **(b)** chi è staff o superadmin (`IsStaff || IsSuperadmin`, il test della guardia del browser `requireStaff`), senza un permesso.
+    **Costo**: la **prima autorizzazione del server fuori dal catalogo e dall'handler unico** (`CLAUDE.md` §2: «A permission: named
+    `<Area>.<Action>` and added to the module's catalogue»), quindi un'eccezione con una **nota sua**; e chi scrive con un grant su una riga
+    (il briefing di un tour) senza essere staff resta senza tasto, e non c'è modo di darglielo.
+  - **(c)** un permesso **di dipartimento** `Content.Translate`, tenuto come `Content.Edit`: nella matrice dei livelli
+    (`RolePermissionMatrix`) accanto a `Content.Edit` per coordinator, assistant e advisor, così lo staff che scrive lo ha già dalla sua
+    posizione, e chiunque altro lo riceve con un grant come ogni permesso di dipartimento; l'endpoint lo chiede con `ICurrentUser.HasAny`,
+    come si fa aprendo un elenco prima di avere una riga in mano. HQ e Web lo raggiungono su ogni dipartimento, il superadmin sempre.
+    **Costo**: il dipartimento di questo permesso non restringe niente (una traduzione non ha una riga, quindi «su quale dipartimento» non
+    vuol dire nulla: chi lo ha su uno lo usa ovunque), ed è detto qui e nel commento del catalogo; la matrice cambia di tre righe. **Nessuna
+    eccezione**: è il meccanismo dei permessi com'è, caso (b) di `CLAUDE.md` §5, e la nota è questo documento.
+
+  **Raccomandata la (c)**: è l'unica che non apre un'eccezione a una regola decisa, arriva da sola a «lo staff che scrive» della risposta
+  di Carmine senza righe nuove in `division.json`, e si dà o si toglie a una persona con un grant come ogni altro permesso.
 - **Il limite**: `RequireRateLimiting(HubRateLimits.MemberWrites)`, il limite per VID del nucleo (`CLAUDE.md` §2: 30 richieste in 60 s
   per VID, di default), che `MemberWriteLimitTests` trova da solo. Con la lista di testi una pagina intera è una richiesta, quindi il
   limite non si raggiunge traducendo; se arriva lo stesso un **429**, l'editor lo dice («Troppe richieste: riprova fra un minuto»), il
@@ -341,11 +352,14 @@ annullabile; **(b)** solo un campo alla volta.
 
 **File del nucleo**: `Core/Translation/` (nuova), la registrazione in `Program.cs`, il bootstrap (`/api/me`, `translation`),
 `shared/forms/LocaleFields.tsx` (il tasto), lo scrittore della pagina (§3.5), il client generato (`pnpm gen:api`), i file di lingua,
-`docs/DEPLOYING.md`, `docs/FORKING.md`; con la risposta (a) alla domanda 6, il catalogo dei permessi del nucleo (`Content.Translate`
-globale) e `config/division.json` (le righe di `positionGrants`). Le prove: l'endpoint con un `ITranslator` finto (nessuna chiamata vera
+`docs/DEPLOYING.md`, `docs/FORKING.md`; e, secondo la risposta alla domanda 6: con la (c) `CorePermissions` (`Content.Translate` di
+dipartimento) e `RolePermissionMatrix`; con la (a) anche `PermissionCatalog` (la seconda eccezione di `GrantableAlthoughGlobal`),
+`config/division.json` (le righe di `positionGrants`) e la riga di `CLAUDE.md` §2; con la (b) nessun permesso, e il controllo di
+`IsStaff` nell'endpoint. Le prove: l'endpoint con un `ITranslator` finto (nessuna chiamata vera
 in CI), il 404 e il tasto assente senza la chiave, i rifiuti, il limite e il 429, nessuna ripetizione verso il servizio, la lista che torna
-nell'ordine; il viaggio del Markdown per HTML con i casi del §3.9. **Nota sua**: no con la risposta (a), che usa la regola dei permessi;
-sì con la (b), che è un'eccezione a quella regola. La decisione è la risposta 2 di Carmine del 22 ottobre più la domanda 6.
+nell'ordine; il viaggio del Markdown per HTML con i casi del §3.9. **Nota sua**: no con la risposta (c), che usa il meccanismo dei
+permessi com'è; **sì** con la (a) (la seconda eccezione ai permessi globali) e con la (b) (un'autorizzazione fuori dal catalogo). La
+decisione è la risposta 2 di Carmine del 22 ottobre più la domanda 6.
 
 ## 5. Le fasce ai lati (voce 10)
 
@@ -487,11 +501,13 @@ La 7.1a e la 7.5a toccano file diversi e possono correre accanto, in sessioni di
 5. **Il pannello** (§3.1). (a) **Resta Markdown con i segni**: due vie per la stessa proprietà, la pagina senza segni e il pannello con —
    **raccomandata**, perché il pannello è la strada della tastiera e chi conosce il Markdown la usa; (b) anche il campo del pannello diventa
    uno scrittore senza segni.
-6. **Chi può chiedere una traduzione** (§4.3). (a) **Un permesso globale `Content.Translate`** nel catalogo, dall'handler unico, dato con
-   `positionGrants` o con un grant a un VID — **raccomandata**. **Il compromesso**: per darlo a tutto lo staff serve una riga per
-   dipartimento in `division.json` (una dozzina), ma la regola dei permessi resta una e chi spende la quota è un dato; (b) **staff e
-   superadmin** (`IsStaff`), senza permesso: meno righe, ma la prima autorizzazione del server fuori dal catalogo e dall'handler unico
-   (`CLAUDE.md` §2), con una nota sua, e chi scrive con un grant su una riga senza essere staff resta senza tasto.
+6. **Chi può chiedere una traduzione** (§4.3). Tre strade, ognuna una decisione, ognuna con il suo costo:
+   (a) **un permesso globale `Content.Translate`** dato con un grant: la seconda eccezione di `GrantableAlthoughGlobal` dopo
+   `Awards.Assign`, una modifica del nucleo con una **nota sua** (`PermissionCatalog`, `CorePermissions`, la riga di `CLAUDE.md` §2) e una
+   riga di `positionGrants` per dipartimento; (b) **staff e superadmin** (`IsStaff`), senza permesso: la prima autorizzazione del server
+   fuori dal catalogo e dall'handler unico, con una **nota sua**, e chi scrive con un grant su una riga resta senza tasto;
+   (c) **un permesso di dipartimento `Content.Translate`**, tenuto come `Content.Edit` nella matrice dei livelli e chiesto con `HasAny`:
+   nessuna eccezione, ma un dipartimento che qui non restringe niente — **raccomandata**.
 7. **Tutta la pagina in una volta** (§4.6). (a) **Sì, «Traduci quello che manca»**, un passo solo della storia, con il conto dei caratteri
    prima — **raccomandata**; (b) solo un campo alla volta.
 8. **Le fasce nel modello** (§5.2). (a) **Una sezione del primo livello con `region`** — **raccomandata**; (b) un oggetto `aside` nella
@@ -513,7 +529,11 @@ La 7.1a e la 7.5a toccano file diversi e possono correre accanto, in sessioni di
   della pagina e la traduzione (§3.2, §4.4); il contesto di composizione consegna lo scrittore (`Picking.Writer`) come consegna il
   trascinamento; la barra di formattazione è un pezzo solo per il pannello e per la pagina (§3.6); un endpoint scritto a mano in più nel
   conteggio del §16.6 (`POST /api/translate`, una lista di testi per richiesta); un client verso un servizio a consumo non ritenta
-  (§4.2); con la risposta (a) alla domanda 6, `Content.Translate` è un permesso globale del catalogo, come `Awards.Assign`.
+  (§4.2).
+- **§16 punto 3** (la grammatica dei permessi), secondo la risposta alla domanda 6: con la (c) `Content.Translate` è un permesso di
+  dipartimento della matrice dei livelli, chiesto con `HasAny` senza una riga in mano, e il suo dipartimento non restringe niente; con la
+  (a) è il secondo permesso globale che un grant conferisce, dopo `Awards.Assign` (e cambia anche `CLAUDE.md` §2, a cura del maintainer);
+  con la (b) è l'eccezione dichiarata di un'autorizzazione con `IsStaff`.
 - **§8.3** (i componenti): l'elenco chiuso resta di ventisei; `MarkdownContent` non cambia, presta il suo lettore.
 - **§10** o **§15**: la traduzione con Azure AI Translator, solo dal server, la chiave nei segreti, facoltativa (§4.2).
 - **§9.7** («Privacy dei membri»): che cosa esce verso Microsoft Translator e quando (§4.5).
