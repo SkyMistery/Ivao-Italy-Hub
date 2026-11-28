@@ -1,0 +1,487 @@
+# IVAO Division Hub — Design della fase 7: le cose grandi e nuove
+
+**Data:** 28 novembre 2026, fase di test, fase 7 della nota `2026-10-22-il-piano-dopo-la-prova-dello-staff` (§4.A voci 3 e 4,
+§4.D voce 10, §5 riga 7, e le risposte di Carmine del §7).
+**Stato:** **Proposta.** Le domande del §9 aspettano Carmine; il codice comincia solo dopo le sue risposte e il merge di questo
+documento. La nota del 22 ottobre voleva la fase 7 «dopo che lo staff ha provato le fasi 1–4»: la 0.27.0, con le fasi 1–4, è sulla
+prova dal 28 novembre 2026; il design si scrive adesso, il codice aspetta l'approvazione.
+**Classificazione** (`CLAUDE.md` §5): **(c)** per tre pezzi nuovi del nucleo — scrivere nel blocco (§3), la traduzione con un servizio
+esterno (§4), le fasce ai lati come parte del modello della pagina (§5) —; il quarto, il colore delle parole, **è già fatto** (§6).
+Come i design delle fasi 3 e 4, questo documento è la nota della fase: ogni pezzo dice quale meccanismo estende, quali file del nucleo
+tocca e se chiede una nota sua. La nota del 22 ottobre dice «ognuna con la sua nota»: se un documento solo o uno per pezzo è la
+domanda 1 del §9.
+**Che cosa tocca:** il nucleo del browser (`web/src/blocks/`, `web/src/features/content/`, `web/src/shared/forms/`, `MarkdownContent`
+che non cambia ma presta il suo lettore), il nucleo del server per la traduzione (una cartella nuova `Core/Translation/`, un endpoint,
+il bootstrap) e per le fasce (la busta delle sezioni in `BlockDocumentWalker`), `docs/UI-GUIDELINES.md`, `docs/DEPLOYING.md` e
+`docs/FORKING.md`. **Nessuna tabella e nessuna migrazione.**
+
+## 0. Perimetro
+
+**Dentro**, i quattro pezzi della riga 7 della nota del 22 ottobre:
+
+1. **scrivere nel blocco** (voce 3): il testo di un titolo, di un paragrafo, di un callout si scrive cliccandoci sopra nella pagina
+   composta, senza i segni del Markdown, e non solo nel pannello delle proprietà (§3). È il pezzo che Carmine vuole per primo, ed è
+   scritto per intero;
+2. **la traduzione su richiesta** (voce 4) con Microsoft Translator, come ha deciso Carmine il 22 ottobre (risposta 2): dove si chiama,
+   chi può chiederla, che cosa succede senza la chiave, la riga della privacy (§4);
+3. **le fasce ai lati** (voce 10): due fasce di soli blocchi di dati, visibili da 1600 px, «strutturate bene», cioè una parte vera del
+   modello della pagina (§5);
+4. **il colore delle parole**: deciso il 22 ottobre (risposta 1) e già nel codice dalla fase 3 (#474); qui solo come si lega al pezzo 1
+   (§6).
+
+**Fuori**: un blocco nuovo «gli enti aperti» per l'esempio della home (§5.6: è un blocco, con la sua PR, non un pezzo della fase); la
+traduzione automatica senza che nessuno la chieda; un secondo modo di comporre la pagina (il canvas libero resta rifiutato, `CLAUDE.md`
+§7); il Gate Manager e l'elenco degli eventi, che sono la fase 8 di `dalberone`.
+
+## 1. Che cosa c'è oggi
+
+Letto nel codice di `main` (0.27.0, `c5b9b07e`, piano 1.58).
+
+- **Il testo di un blocco si scrive solo nel pannello** a destra (`features/content/BlockProperties.tsx`), nel form generato dallo
+  schema zod (`SchemaForm`). Il campo tradotto è `LocaleFields` (`shared/forms/LocaleFields.tsx`): una linguetta per lingua, e sotto
+  «Copia dall'altra lingua» (`form.copyFrom`). Un campo che il renderer disegna con `MarkdownContent` è annotato
+  `.meta({ markdown: true })` e prende `MarkdownField`, il riquadro con la barra di formattazione della fase 3: la barra **scrive i segni**
+  intorno alla selezione (`shared/forms/markdownEdits.ts`), e chi scrive vede ancora `**`, `~~`, `:ocean[…]`. Il design della fase 3 lo
+  dice: «scrivere nella pagina senza segni è il pezzo 3, nella fase 7» (`12-design-editor-fase-3.md` §4.6).
+- **La pagina composta è il renderer unico** (`blocks/ContentRenderer.tsx`) con un contesto di composizione (`blocks/picking.ts`,
+  `Picking`) che il sito pubblico non monta: un visitatore ha una pagina inerte **per costruzione**, e `blocks.test.tsx` lo controlla.
+  Il contesto porta già scritture fatte dalla pagina — la larghezza di un'immagine dalla maniglia (`onResize`), la larghezza di una
+  tessera (`onSpan`) — e i **componenti consegnati** dall'editor perché il renderer non importi le loro librerie (`DropZone`,
+  `SortableGroup`, `BlockDraggable`: «a visitor's page has no drag in it»). È il punto dove si aggancia il pezzo 1.
+- **Il clic su un blocco** è preso nella fase di cattura e fermato (`BlockView`, `onClickCapture` → `stopClick`): sceglie il blocco e
+  non lascia passare niente di quello che c'è dentro, tranne la barra dei comandi (`[data-chrome]`). Il **doppio clic** sceglie il blocco
+  e mette il cursore nel primo campo del pannello (`Picking.onOpen`, `focusFirstField`). Un blocco senza testo si disegna con un
+  segnaposto («Titolo — vuoto», `Picking.blank`) **al posto** del suo componente.
+- **La lingua sullo schermo** è `previewLocale` (`BodyEditor.tsx:231`, `PreviewLocaleContext`): la pagina e le linguette del pannello
+  la seguono. ⚠️ `useLocalized` finisce in «quello che c'è» (`resolveLocalized`): una lingua vuota si disegna **con il testo dell'altra**,
+  perché una bozza scritta in una lingua sola non sembri rotta.
+- **La storia delle modifiche** è `useBodyHistory`: ogni scrittura del pannello è unita alle altre dello stesso blocco
+  (`coalesce: props:<id>`); ⌘Z e ⌘⇧Z non agiscono dentro un campo (`isEditableTarget`, che conosce già `isContentEditable`). ⚠️ **Il
+  form del pannello tiene i valori con cui è stato disegnato e scrive tutto quello che tiene**: una scrittura che arriva da fuori (il
+  «Riallinea» delle frequenze, la griglia della tabella) lo ridisegna (`formTable.drawing + 1`), se no il tasto successivo nel pannello
+  la cancella. È la trappola della #530.
+- **Il lettore del Markdown** è uno: `react-markdown` 10.1 con il plugin `hubMarkdown` (`shared/ui/markdownSyntax.ts`), che aggiunge il
+  barrato con due tildi e la direttiva del colore dentro la riga con i quattro pacchetti misurati il 7 novembre (nota
+  `2026-11-07-la-barra-di-formattazione`, §1). `mdast-util-to-markdown`, lo scrittore della stessa famiglia, è già nelle dipendenze
+  (portato da `mdast-util-directive` e `mdast-util-gfm-strikethrough`, che hanno anche la loro metà di scrittura). Atmosphere non ha un
+  editor di testo ricco, e nessun editor di testo ricco è nelle dipendenze.
+- **I blocchi che hanno prosa**: `heading.text` (una riga), `text.markdown` (Markdown), `callout.title` (una riga, facoltativa) e
+  `callout.text` (Markdown); poi le righe brevi di `hero`, `cardGrid`, `iconGrid`, `timeline`, `testimonial`, le domande e le risposte
+  di `accordion`, le linguette di `tabs` (`blocks/schemas.ts`). Lo stesso `BodyEditor` scrive anche la descrizione di un evento
+  (`modules/events/screens/events.tsx`) e il briefing di un tour (`modules/flightops/screens/tourEditor.tsx`).
+- **La traduzione non c'è.** Il nucleo chiama già servizi esterni che non sono IVAO, ognuno nella sua cartella con un client tipato e la
+  resilienza standard: `Core/Weather/` (NOAA, VATSIM METAR), `Core/Airspace/` (VAT-Spy). I segreti di un'installazione stanno in
+  `secrets/*.json` o nelle variabili d'ambiente (`Program.cs:56`, «appsettings < secrets/*.json < … < environment variables»), elencati
+  in `docs/DEPLOYING.md`. La CSP ha `connect-src 'self'`: il browser non parla con nessun servizio di fuori. Il collegamento a Discord è
+  il modello di una funzione facoltativa: senza la sua configurazione non compare, e accanto ha la sua frase di privacy
+  (`me.discord.privacy` nei file di lingua).
+- **Le fasce ai lati non ci sono.** Il corpo è `{ schemaVersion: 1, sections: [...] }` (`blocks/envelope.ts`); il server enumera
+  `root.sections` e le loro righe in **ogni** controllo — il tipo di blocco conosciuto, il pubblico di un blocco, le foto da scegliere,
+  gli indirizzi incorniciati, la cattura dei blocchi `frozen` alla pubblicazione, il testo della ricerca (`BlockDocumentWalker`,
+  `EnumerateSections`, `EnumerateBlocks`; `ContentPublishService`). Il piano (§9.3) dice che le fasce «entrano nel modello con la loro
+  nota, fase 7». I blocchi di dati sono una ventina, del nucleo e dei moduli (`kind: 'Data'`); fra loro il calendario, le news, gli eventi
+  (`events.eventList`), le sessioni di training; **nessuno elenca le postazioni ATC aperte adesso**.
+
+## 2. I principi
+
+1. **Un editor, un renderer, un form, un lettore del Markdown.** Scrivere nel blocco non è un secondo editor: è il renderer unico che,
+   nel contesto di composizione, lascia scrivere dove disegna. E legge e scrive il Markdown con **lo stesso lettore** di
+   `MarkdownContent`: due lettori dello stesso testo lo leggono in due modi, e la tabella del 7 novembre (`10:30`, `:::note`, le tabelle
+   GFM) lo ha già misurato.
+2. **Il pubblico resta inerte per costruzione.** Quello che serve per scrivere arriva dall'editor attraverso `Picking`, come il
+   trascinamento: la pagina di un visitatore non carica la libreria, non ha un attributo da togliere né un gestore da spegnere.
+3. **Quello che si salva non cambia forma.** Il testo resta Markdown in `props`, con la stessa sintassi; il server non legge le `props`
+   (`CLAUDE.md` §2) e non impara niente di nuovo dal pezzo 1. Un corpo salvato si disegna come oggi; quando qualcuno scrive in un blocco
+   nella pagina, quel blocco si riscrive in Markdown **alla prima scrittura**, come l'`align` dei pulsanti e il `width` delle foto
+   (piano 1.52, 1.53), e mai all'apertura.
+4. **Nessun componente nuovo nell'elenco chiuso.** Lo scrittore nella pagina e la barra sono pezzi interni dell'editor, come
+   `SectionFrame` e `DropZone`; il pulsante di traduzione è un pezzo di `LocaleFields`.
+5. **Una funzione facoltativa non c'è finché non è configurata.** Senza la chiave del servizio la traduzione non compare da nessuna
+   parte, e chi forka l'hub non ne ha bisogno (`docs/FORKING.md`).
+6. **Le fasce sono sezioni.** Non un secondo albero accanto a quello delle sezioni, che ogni controllo del server dovrebbe imparare a
+   visitare: una proprietà della sezione in cima alla pagina, così ogni controllo che c'è le vede già (§5.2).
+
+## 3. Scrivere nel blocco (voce 3)
+
+### 3.1 Che cosa
+
+Nella pagina composta, nel mezzo dell'editor, il testo di un titolo, di un paragrafo e di un callout **si scrive dove si legge**: si
+clicca sul testo, compare il cursore, si scrive, e la pagina è già quella che vedrà il visitatore. Grassetto, corsivo, barrato, elenchi
+annidati, link e colori si vedono come tali, **senza i segni**. Il pannello a destra resta com'è e mostra lo stesso testo con i segni
+(domanda 5): sono due vie per la stessa proprietà, e chi conosce il Markdown può continuare a usarlo.
+
+### 3.2 Il modo: un editor di prosa che legge con il lettore dell'hub
+
+Tre strade, misurate sui principi del §2 (domanda 2):
+
+- **(a) ProseMirror, con uno schema che è esattamente quello che `MarkdownContent` disegna** — **raccomandata**. ProseMirror
+  (`prosemirror-model`, `-state`, `-view`, `-commands`, `-keymap`, `-history`, `-schema-list`, licenza MIT) è il motore su cui poggiano
+  quasi tutti gli editor di testo ricco; non porta un'idea sua del Markdown. Il testo entra così: Markdown → albero `mdast` con **il
+  lettore di `MarkdownContent`** (`remark-parse` con `hubMarkdown`, gli stessi pacchetti) → documento ProseMirror. Ed esce così:
+  documento → `mdast` → Markdown con `mdast-util-to-markdown` e la metà di scrittura delle stesse due estensioni (barrato, direttiva).
+  Il convertitore fra `mdast` e ProseMirror è il solo codice nuovo di questa parte, e si prova da solo (§3.9).
+- **(b) Il sorgente nella pagina**: un `contentEditable` di solo testo che mostra il Markdown con i segni, al posto del blocco
+  disegnato. Poco codice, ma è il pannello spostato nel mezzo: lo staff ha chiesto di scrivere **senza** segni (fase 3 §4.6).
+- **(c) Tiptap o Lexical**, più pronti. Scartati: portano un lettore del Markdown loro (l'estensione Markdown di Tiptap, i «transformers»
+  di Lexical), cioè un secondo modo di leggere lo stesso testo, e molti più pacchetti.
+
+**Lo schema** ha un nodo o un segno per **ogni elemento che `MarkdownContent` disegna**, non solo per quelli della barra: paragrafo,
+i titoli dentro un testo (`#`, `##`, `###`, disegnati un livello sotto), elenchi puntati e numerati annidati, citazione, codice nella
+riga, link, a capo forzato, immagine nel Markdown, grassetto, corsivo, barrato, il colore (`textDirective` con il nome dall'insieme
+chiuso, `shared/ui/textColours.ts`). Quello che il lettore legge come testo — una tabella GFM, `:::note`, `10:30` — resta testo. Così un
+testo salvato entra e riesce **disegnato uguale**, anche se la barra non ha un tasto per tutto quello che c'è dentro.
+
+⚠️ **Lo scrittore normalizza**: `*corsivo*` e `_corsivo_` diventano una forma sola, gli elenchi `*` diventano `-`, un `*` letterale
+diventa `\*`. È voluto e innocuo per il visitatore (il disegno è lo stesso, ed è quello che le prove controllano), ma si vede nel
+pannello e nel confronto con la versione online. Le opzioni dello scrittore (`bullet`, `emphasis`, `strong`, i caratteri da proteggere)
+si scelgono perché il risultato sia il più vicino possibile a quello che la barra del pannello scrive; ⚠️ se la misura trova una
+riscrittura che **cambia il disegno**, o che riempie di barre inverse un testo comune (`10:30` → `10\:30`), la PR si ferma e lo dice,
+con il caso, in una nota sua.
+
+**Dove vive**: ProseMirror sta solo in `features/content/` (lo scrittore) e nel blocco che l'editor carica già da solo
+(`autoCodeSplitting` del router): il sito pubblico non lo scarica mai. La dimensione del pezzo (stimata intorno ai 100 KB non compressi,
+da misurare) si scrive nella PR.
+
+### 3.3 Il gesto (domanda 3)
+
+- **Il primo clic sceglie, il secondo scrive** — **raccomandato**: su un blocco non scelto il clic fa quello che fa oggi (lo sceglie,
+  con la barra dei comandi); su un blocco già scelto, il clic **sul testo** mette il cursore lì, nel punto cliccato. Il clic sull'aria del
+  blocco, fuori dal testo, lo lascia scelto e basta. È il modo delle presentazioni e degli editor di pagine che lo staff conosce, e non
+  toglie niente a quello che c'è: trascinare, spostare, duplicare restano sul primo clic.
+- **Il doppio clic sul testo** scrive subito (sceglie e mette il cursore nella pagina); sul resto del blocco resta quello di oggi, il
+  cursore nel primo campo del pannello. Un blocco che nella pagina non si scrive (§3.8) tiene il doppio clic di oggi ovunque.
+- **Esc** esce dalla scrittura e lascia il blocco scelto; un clic fuori dal blocco esce e sceglie quello su cui si è cliccato. **Tab** non
+  esce (in un elenco rientra, come nella barra del pannello); dalla tastiera la strada resta quella di oggi, il pannello e la struttura.
+- Mentre si scrive, la barra dei comandi del blocco (`PickedBar`) lascia il posto alla barra di formattazione (§3.6): un blocco che si
+  sta scrivendo non si trascina, e Canc cancella le lettere e non il blocco (`isEditableTarget` lo sa già).
+
+### 3.4 Dove si scrive: un campo dichiarato dal componente
+
+- **Il componente del blocco dice quale testo è quale proprietà**, perché è lui che sa dove la disegna: al posto di
+  `<H2>{written}</H2>` scrive `<H2><Written field="text" as="line">{written}</Written></H2>`. `Written` è un pezzo piccolo di
+  `blocks/` che **senza `Picking` disegna i suoi figli e basta**: il sito pubblico e l'anteprima nella scheda nuova (che ha il contesto in
+  sola lettura) restano quelli di oggi, e `blocks.test.tsx` lo controlla come controlla l'inerzia.
+- **Nel contesto di composizione** `Written` disegna lo scrittore che l'editor consegna in `Picking.Writer` — un componente, come
+  `DropZone`, perché il renderer non importi ProseMirror — con la proprietà, il suo valore nella lingua sullo schermo e il modo:
+  - `line`: una riga di testo semplice, senza formattazione; Invio esce (titolo, titolo del callout);
+  - `prose`: il Markdown dello schema del §3.2 (testo, testo del callout).
+- **Quali campi** si possono dichiarare `Written` lo dice lo schema, non il componente: una proprietà `localized()` con
+  `.meta({ markdown: true })` è `prose`, una `localized()` senza `multiline` è `line`, una con `multiline` e senza `markdown` è
+  `plain` (più righe di testo semplice: il testo di `hero`, le righe di `cardGrid`). Un test del registro controlla che ogni `Written`
+  di un componente nomini una proprietà di quel modo nel suo schema: un `prose` su una proprietà che il renderer disegna come testo
+  semplice sarebbe la stessa bugia dell'asterisco nel callout della fase 3.
+- **Le voci ripetute** (le schede di `cardGrid`, le domande di `accordion`) si nominano con il loro percorso (`cards.2.title`), lo stesso
+  che usa `bodyPath.ts` per i problemi della pubblicazione.
+- **Quali blocchi, e quando** (domanda 4): nella 7.1 `heading`, `text`, `callout`, i tre della voce 3; nella 7.2 le righe brevi di
+  `hero`, `cardGrid`, `iconGrid`, `timeline`, `testimonial`, le domande e le risposte di `accordion` e le linguette di `tabs`. Una riga per
+  campo nel componente, nessuna decisione nuova. Un blocco di un modulo lo dichiara allo stesso modo, nel suo componente.
+
+### 3.5 La lingua
+
+- **Si scrive nella lingua sullo schermo** (`previewLocale`), e solo in quella: lo scrittore riceve `props[field][locale]`, non il valore
+  risolto. ⚠️ È il punto da non sbagliare: oggi una lingua vuota si **disegna con il testo dell'altra** (`resolveLocalized`), e uno
+  scrittore che partisse da quello che è disegnato scriverebbe l'italiano nel campo inglese.
+- **Una lingua ancora vuota**, quando si entra nella scrittura, mostra lo scrittore vuoto con un segnaposto che lo dice: «In inglese non
+  c'è ancora — in italiano: “Chi siamo”», con accanto «Copia dall'italiano» e, se c'è la chiave, «Traduci dall'italiano» (§4.3).
+  Uscendo senza scrivere niente, il campo resta vuoto e la pagina torna a disegnare l'altra lingua, come oggi.
+- **Il segnaposto di un blocco vuoto** (`Picking.blank`) diventa la porta della scrittura: il clic sul segnaposto di un titolo vuoto mette
+  il cursore nel titolo.
+
+### 3.6 La barra nella pagina
+
+- **La stessa barra**, non una seconda: i tasti, le icone, le parole, le scorciatoie (⌘B, ⌘I), i colori di `TEXT_COLOURS` e la scelta della
+  pagina per un link (il `Suggest` degli indirizzi del sito, fase 3 §4.5) escono da `MarkdownField` in un pezzo solo, `FormattingBar`,
+  che riceve un insieme di comandi. Il riquadro del pannello gli dà quelli di oggi (`markdownEdits.ts`, che scrivono i segni); lo
+  scrittore della pagina gli dà i comandi di ProseMirror (un segno sulla selezione, un elenco, un rientro). Un tasto nuovo si aggiunge
+  una volta e compare nei due posti.
+- Sta dove sta oggi la barra dei comandi del blocco scelto, sopra l'angolo del blocco, fuori dal flusso: la pagina non si sposta quando
+  compare. Un campo `line` non ha barra.
+- I link nella pagina, mentre si scrive, non si seguono: è già così nel contesto di composizione (il clic è fermato), e lo scrittore apre
+  invece la modifica del link.
+
+### 3.7 La storia, il salvataggio e il pannello
+
+- **Un passo della storia per ogni scrittura**: da quando il cursore entra a quando esce, tutto quello che si scrive in un campo è un
+  passo solo (`coalesce: write:<blocco>:<campo>:<gesto>`, con `newGesture()` come la maniglia della larghezza). Dentro il campo, ⌘Z è del
+  campo (`prosemirror-history`); fuori, è della pagina, come oggi.
+- **La scrittura arriva al corpo a ogni pausa**, come quella del pannello, e all'uscita dal campo: il Markdown si ricompone lì e non a
+  ogni tasto. Il salvataggio automatico non cambia (`onChange` del proprietario).
+- ⚠️ **Il pannello si ridisegna dopo una scrittura nella pagina**, con lo stesso `drawing + 1` del «Riallinea»: il suo form tiene i
+  valori con cui è stato disegnato, e la prima lettera scritta nel pannello dopo cancellerebbe quello che si è scritto nella pagina. La
+  prova e2e del §3.9 lo controlla nei due versi.
+- **Dove non si scrive**: in un corpo bloccato (una pagina in attesa di approvazione, `locked`) `Picking.Writer` non c'è, come
+  `onResize`; in una sezione bloccata da un template si scrive, perché le `props` dei suoi blocchi restano aperte.
+
+### 3.8 Che cosa non si scrive nella pagina
+
+I blocchi di dati (disegnano quello che l'hub sa), le celle della tabella (hanno la griglia della fase 3, §5.1), i pulsanti e gli
+indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto ha il suo indirizzo), i testi alternativi delle immagini
+(non si vedono), il codice di un interattivo. Il doppio clic su questi resta quello di oggi.
+
+### 3.9 Le prove
+
+- **Il convertitore da solo** (`features/content/prose/*.test.ts`): ogni testo Markdown di ogni seme (`seed/content-pages/*.json`), gli
+  esempi dei blocchi (`example` delle registrazioni), le righe della tabella del 7 novembre e i casi di `markdownSyntax`, passati per
+  Markdown → ProseMirror → Markdown, si **disegnano uguali** con `MarkdownContent` (lo stesso HTML statico prima e dopo); e una seconda
+  andata e ritorno non cambia più niente (lo scrittore è stabile).
+- **Il componente**: `Written` senza contesto disegna i figli e nient'altro; con il contesto in sola lettura (l'anteprima) anche.
+- **L'editor**, in e2e (`pnpm e2e:full`): si sceglie un titolo, lo si clicca, si scrive, Esc; il pannello mostra la parola nuova; si
+  scrive nel pannello, la pagina la mostra, e la parola della pagina è ancora lì; un testo con grassetto e un elenco scritto nella pagina
+  arriva al pannello con i segni giusti; ⌘Z fuori dal campo toglie tutta la scrittura in un passo; una lingua vuota non riceve il testo
+  dell'altra.
+- **Il contrasto** e il resto delle misure di `e2e/contrast.spec.ts` non cambiano: lo scrittore disegna con le classi del renderer.
+
+### 3.10 File del nucleo, nota sua
+
+**File del nucleo**: `blocks/picking.ts` (`Writer`, e lo stato «sto scrivendo nel blocco X, campo Y»), `blocks/ContentRenderer.tsx` (il
+clic sul testo di un blocco scelto passa allo scrittore, come `[data-chrome]` passa alla barra; il segnaposto di un blocco vuoto),
+`blocks/blocks.tsx` (`Written` nei componenti), un file nuovo `blocks/written.tsx`; `features/content/BodyEditor.tsx` (consegna lo
+scrittore, la storia), `features/content/BlockProperties.tsx` (il ridisegno del pannello), una cartella nuova
+`features/content/prose/` (schema, convertitore, scrittore); `shared/forms/MarkdownField.tsx` (la barra esce in `FormattingBar`),
+`shared/ui/markdownSyntax.ts` (presta il lettore, e prende la metà di scrittura); `web/package.json` (i pacchetti di ProseMirror e
+`mdast-util-to-markdown`, che oggi arriva solo di riporto); i file di lingua. **Il server non cambia; gli schemi non cambiano**, quindi
+l'impronta `rules` delle istruzioni per Claude resta quella (nota `2026-10-30-una-pagina-scritta-con-claude` §4). **Nota sua**: no, la
+decisione è questo documento; sì se la misura del §3.2 trova una riscrittura che cambia il disegno.
+
+## 4. La traduzione (voce 4)
+
+### 4.1 Che cosa
+
+«Traduci dall'italiano» accanto a «Copia dall'italiano», sotto ogni campo tradotto del form generato (`LocaleFields`), e nello scrittore
+della pagina sulla lingua vuota (§3.5). Il testo dell'altra lingua va al servizio, la traduzione torna nel campo, **e chi scrive la
+rilegge**: è una bozza come le altre, che passa dalla stessa pubblicazione e, per le pagine, dalla stessa approvazione. Nessuna
+traduzione parte da sola, e nessuna viene salvata senza che qualcuno l'abbia vista.
+
+### 4.2 Il servizio: Microsoft Translator, solo dal server
+
+- **Il servizio** è Azure AI Translator (risposta 2 di Carmine, 22 ottobre 2026), la versione 3 dell'API (`/translate`), con il piano
+  gratuito F0 (2 milioni di caratteri al mese secondo le condizioni pubblicate da Microsoft, da ricontrollare quando si apre l'account).
+- **Lo chiama solo il server.** Il browser chiama `POST /api/translate` dell'hub; la CSP resta `connect-src 'self'` e la chiave non
+  lascia mai il server.
+- **Nel nucleo**, come il meteo: una cartella `Core/Translation/` con `ITranslator` (il contratto: un testo, da una lingua a un'altra,
+  semplice o HTML), `AzureTranslator` (il client tipato, `AddHttpClient` con `AddStandardResilienceHandler` come `Core/Weather/`),
+  `TranslatorOptions` (`Translator:Key`, `Translator:Region`, `Translator:Endpoint` con il valore pubblico di default) e
+  `TranslationEndpoints`. **Non nomina IVAO né l'Italia**: le lingue sono quelle di `division.json → locales`.
+- **La chiave** sta in `secrets/*.json` (`"Translator": { "Key": …, "Region": … }`) o nelle variabili `Translator__Key`,
+  `Translator__Region`; `docs/DEPLOYING.md` la aggiunge alla tabella dei segreti, `docs/FORKING.md` dice che è facoltativa. ⚠️ Mai in
+  `config/division.json`, mai nel repository (`CLAUDE.md` §6). **Senza la chiave** (o con la chiave incompleta) il servizio non si
+  registra, il bootstrap `/api/me` dice `translation: false`, **il tasto non c'è**, e l'endpoint risponde 404: l'hub parte lo stesso (non
+  è l'OAuth, senza il quale l'hub rifiuta di partire).
+
+### 4.3 L'endpoint e chi può chiederlo
+
+- **`POST /api/translate`**, `{ text, from, to, format }` → `{ text }`, dove `format` è `plain` o `html`. Un endpoint scritto a mano in
+  più, nel conteggio del §16.6, come quelli della fase 3. I controlli con `Refusals` e `CrudProblems.Validation`: le due lingue sono
+  della divisione e diverse; il testo non è vuoto e non supera 10 000 caratteri (il limite dell'API è 50 000 per richiesta; una pagina
+  si traduce un campo alla volta). Un errore del servizio — la quota finita, il servizio che non risponde — è un `ProblemDetails` 503
+  con `errors.translation.unavailable`, e il campo dice «La traduzione non è disponibile adesso: riprova più tardi o scrivila».
+- **Chi** (domanda 6): **(a)** chi è staff o superadmin — lo stesso test della guardia del back office del browser
+  (`requireStaff`: `isStaff || isSuperadmin`), scritto sul server con `ICurrentUser` — **raccomandata**: è «lo staff che scrive» della
+  risposta di Carmine, senza un permesso nuovo da dare; **(b)** un permesso globale `Content.Translate`, nel catalogo e dato con
+  `division.json → positionGrants` posizione per posizione, come `Awards.Assign`.
+- **Il limite**: `RequireRateLimiting(HubRateLimits.MemberWrites)`, il limite per VID del nucleo (`CLAUDE.md` §2), che
+  `MemberWriteLimitTests` trova da solo. Nessun contatore mensile dei caratteri: la quota la tiene Microsoft, e oltre la quota risponde
+  con un errore che diventa il 503 detto sopra.
+
+### 4.4 Il Markdown passa come HTML
+
+L'API traduce il testo semplice o l'HTML; il Markdown, mandato come testo, torna con i segni spostati (`**` staccati dalla parola,
+elenchi rinumerati). Quindi un campo `markdown` viaggia **come HTML**, con i due convertitori che ci sono già dopo la 7.1:
+Markdown → HTML con il lettore dell'hub (`mdast` → `hast`, la strada di `react-markdown`), e la risposta HTML → documento ProseMirror
+(il `DOMParser` di `prosemirror-model`, con lo schema del §3.2) → Markdown con lo scrittore del §3.2. Il colore arriva come
+`<span data-colour="ocean">`, il codice nella riga come `<code class="notranslate">` (l'API non traduce quello che ha `notranslate`:
+un nominativo o un codice ICAO restano com'erano). Per questo **la traduzione viene dopo il pezzo 1** (§8): nessun convertitore scritto
+due volte. Un campo semplice viaggia come `plain`.
+
+### 4.5 La privacy
+
+- **Che cosa esce**: il testo di un campo, quando chi scrive preme il tasto; niente altro — nessun VID, nessun nome di chi chiede, nessun
+  identificativo della riga. Lo dice una frase accanto al tasto la prima volta che compare (come `me.discord.privacy`): «Il testo viene
+  mandato a Microsoft Translator per la traduzione.»
+- **Dove si scrive**: nel piano (§9.7, «Privacy dei membri»: il servizio esterno, che cosa riceve, che non è chiamato senza un clic) e in
+  `docs/FORKING.md`; la pagina della privacy della divisione è un contenuto editoriale, e la riga la aggiunge chi la cura.
+- ⚠️ Il testo di un contenuto può contenere un nome (il nome di uno staffer in una pagina dello staff): esce solo se chi scrive lo
+  traduce. Non si filtra: la frase accanto al tasto lo dice.
+
+### 4.6 Tutta la pagina in una volta (domanda 7)
+
+**(a)** Nella 7.4, «Traduci quello che manca» nella barra dell'editor: ogni campo del corpo (e i campi della riga: titolo, riassunto)
+ancora vuoto nella lingua sullo schermo, tradotto dall'altra, come **un passo solo** della storia, con il numero dei campi e dei
+caratteri prima di partire — **raccomandata**: su una pagina di dieci blocchi è quello che toglie il tempo, e la storia la rende
+annullabile; **(b)** solo un campo alla volta.
+
+### 4.7 File del nucleo, nota sua
+
+**File del nucleo**: `Core/Translation/` (nuova), la registrazione in `Program.cs`, il bootstrap (`/api/me`, `translation`),
+`shared/forms/LocaleFields.tsx` (il tasto), lo scrittore della pagina (§3.5), il client generato (`pnpm gen:api`), i file di lingua,
+`docs/DEPLOYING.md`, `docs/FORKING.md`. Le prove: l'endpoint con un `ITranslator` finto (nessuna chiamata vera in CI), il 404 e il
+tasto assente senza la chiave, i rifiuti, il limite; il viaggio del Markdown per HTML con i casi del §3.9. **Nota sua**: no; la
+decisione è la risposta 2 di Carmine del 22 ottobre più la domanda 6 di questo documento.
+
+## 5. Le fasce ai lati (voce 10)
+
+### 5.1 Che cosa
+
+Due fasce facoltative, a sinistra e a destra di una pagina, con **soli blocchi di dati**, che si vedono **da 1600 px in su** (risposta 3
+di Carmine). Sotto, la pagina è quella di oggi. Nella home, per esempio, gli eventi dei prossimi giorni a destra e le sessioni di
+training a sinistra.
+
+### 5.2 Nel modello: una sezione in cima alla pagina con la sua regione (domanda 8)
+
+**(a)** Una sezione **del primo livello** (non una riga) prende una proprietà nuova della busta, **`region`**: `start` (la fascia
+sinistra), `end` (la destra), assente = la pagina, come `align` assente è sinistra — **raccomandata**. Una fascia è l'insieme delle
+sezioni con quella regione, nell'ordine in cui stanno nel corpo. Perché così:
+
+- **ogni controllo del server le vede già**: il tipo conosciuto, il pubblico di un blocco (un blocco dello staff in una fascia di una
+  pagina pubblica è rifiutato come altrove), le foto, la cattura dei blocchi `frozen` alla pubblicazione, il testo della ricerca, la
+  dimensione. Sono sezioni, e `EnumerateSections` le enumera. È lo «strutturati bene» di Carmine: una parte vera del modello, non un
+  pezzo appeso che un controllo dimentica;
+- **i template** le reggono come ogni sezione (`required`, `locked`, `allowedBlocks`), l'«allinea» le mostra, la storia delle versioni e
+  il confronto le contano;
+- **`schemaVersion` resta 1**: è un campo in più, facoltativo, e un corpo di prima è un corpo senza fasce.
+
+**(b)** Un oggetto nuovo nella radice del corpo, `aside: { start: Block[], end: Block[] }`: più vicino alla parola «fascia», ma ogni
+controllo del server e del browser che oggi visita `sections` andrebbe insegnato a visitare anche lui, e quello che non lo impara lascia
+passare un blocco che altrove si ferma.
+
+### 5.3 Le regole, controllate dal server
+
+Il server controlla la regione come controlla `align` e `span`, da un insieme chiuso (`BlockDocumentWalker.Regions`), e rifiuta:
+
+- un valore fuori dall'insieme (`errors.body.regionUnknown`), o una `region` su una riga (`errors.body.regionNotTopLevel`);
+- una sezione di fascia con righe o con un `layout` che non è `stacked` (`errors.body.bandShape`): la fascia è stretta, una colonna sola;
+- un blocco che non è di dati in una fascia (`errors.body.bandOnlyData`): il server conosce il `kind` di ogni tipo dalla metà C# del
+  blocco, quindi non legge le `props`;
+- una fascia su un corpo che non ne ha (`errors.body.bandNotHere`): la validazione la permette solo quando chi salva lo dice, e lo dice
+  solo il salvataggio di una **pagina** (domanda 9). La descrizione di un evento e il briefing di un tour, che usano lo stesso walker, non
+  la permettono.
+
+La larghezza di una sezione di fascia (`width`) non vuol dire niente e non si sceglie: la decide il disegno (§5.4). Sfondo e spazio
+interno sì, dagli otto sfondi, come ogni sezione.
+
+### 5.4 Il disegno
+
+- **Sul sito**: il renderer divide le sezioni del primo livello per regione. Sotto i 1600 px si disegnano solo quelle della pagina, e
+  le fasce non ci sono (nemmeno sotto: la risposta 3 è «visibili solo su uno schermo largo»). Da 1600 px tre colonne: le fasce larghe
+  ciascuna 20 rem, la pagina nel mezzo, con le sue larghezze (`narrow`, `default`, `wide`, `full`) misurate sulla colonna di mezzo; le
+  fasce **restano in vista scorrendo** (`sticky`) e scorrono da sole se sono più lunghe della finestra. Ogni fascia è un `<aside>` con il
+  suo nome per chi usa un lettore di schermo («Colonna a sinistra», «Colonna a destra»).
+- ⚠️ **Da misurare nella PR**: la soglia va letta sulla larghezza che la pagina ha davvero (una container query sul contenitore del
+  layout pubblico, non la finestra), perché i blocchi già scelgono le loro forme con le container query (`containerQueries.test.ts`) e una
+  fascia di 20 rem è un contenitore stretto: ogni blocco di dati deve reggere 20 rem, e quello che non regge si sistema nella stessa PR o
+  si rifiuta nelle fasce con la ragione (un elenco dei tipi ammessi, come `allowedBlocks`).
+- **Le sezioni `full`**, con lo sfondo da bordo a bordo, vanno da bordo a bordo **della colonna di mezzo** (domanda 10): (a) le fasce
+  accanto a tutta la pagina — **raccomandata**, una regola sola; (b) le fasce che cominciano dalla seconda sezione, perché la prima, di
+  solito l'hero, resti larga come la finestra.
+- **In stampa** le fasce non ci sono (`blocks/print.ts`).
+- **Nell'editor**: la pagina nel mezzo è più stretta di 1600 px, quindi le fasce si disegnano **dopo la pagina**, ognuna con la sua
+  etichetta come le sezioni («Fascia a destra — si vede da 1600 px»); la struttura le mostra in tre gruppi (fascia a sinistra, pagina,
+  fascia a destra). Si aggiungono dal pannello della pagina («+ fascia a sinistra», «+ fascia a destra»), solo su una pagina, e la tavolozza
+  con una fascia scelta offre solo i blocchi di dati. L'anteprima nella scheda nuova (fase 3 §4.7) le mostra vere, alla larghezza della
+  finestra.
+
+### 5.5 Quello che viene con il modello
+
+- **L'import da Claude**: la `region` è del file come `column` e `align`, solo sulle sezioni del primo livello; le istruzioni la spiegano,
+  e l'impronta `rules` cambia (un file scaricato prima è rifiutato con `content.import.rulesChanged`, e le note di rilascio lo dicono).
+- **Le istruzioni composte** e la guida «Come si fa una pagina» (nota `2026-11-25-la-guida-per-chi-scrive`) dicono che cosa va in una
+  fascia.
+- **`docs/UI-GUIDELINES.md`**: la fascia, la sua larghezza, la soglia, «solo blocchi di dati».
+
+### 5.6 L'esempio della home
+
+Gli «enti aperti» dell'esempio del 22 ottobre non hanno un blocco: oggi nessun blocco di dati elenca le postazioni ATC aperte. È un
+blocco nuovo del nucleo, che legge le sessioni attraverso `INetworkSessionSource` (`Core/Ivao/NetworkSessionSource.cs`), con la sua PR e
+la sua riga nella tavolozza: non un pezzo di questa fase. La home seminata **non** prende fasce da sola: un seme cambia solo un'installazione
+nuova, e sulla prova le aggiunge lo staff.
+
+### 5.7 File del nucleo, nota sua
+
+**File del nucleo**: `blocks/envelope.ts` (`REGIONS`, `region` nella sezione), `Core/Content/BlockDocumentWalker.cs` (l'insieme, i
+rifiuti, l'opzione di chi salva), il salvataggio di un contenuto in `Core/Content/` (l'opzione per le pagine), `blocks/ContentRenderer.tsx`
+(le tre colonne), `blocks/print.ts`, `features/content/` (struttura, pannello della pagina, tavolozza, `templateDiff`, le istruzioni e l'import
+per Claude), i file di lingua, `docs/UI-GUIDELINES.md`. **Nota sua**: no; la decisione è la risposta 3 di Carmine del 22 ottobre più le
+domande 8–10 di questo documento.
+
+## 6. Il colore delle parole: già fatto
+
+Deciso il 22 ottobre (risposta 1: un insieme chiuso di colori del marchio), disegnato nella fase 3 (§4.6, risposta 3 del 31 ottobre: blu,
+azzurro, verde acqua, rosso; l'arancione fuori) e **nel codice dal 7 novembre 2026** (#474, nota `2026-11-07-la-barra-di-formattazione`,
+con il verde acqua schiarito col bianco sugli sfondi scuri, deciso da Carmine). La sintassi è `:ocean[parola]`, misurata a 4,5 : 1 su ogni
+sfondo da `e2e/contrast.spec.ts`. **Non c'è niente da disegnare.** Nella fase 7 il colore entra nella pagina con il pezzo 1: è un segno
+dello schema del §3.2 e un tasto della barra comune del §3.6, con lo stesso insieme (`TEXT_COLOURS`) e la stessa sintassi salvata.
+
+## 7. Che cosa non cambia
+
+- **Il modello**: `Content → Section → Block`, le righe fino alla profondità 3, niente blocchi dentro i blocchi, gli otto sfondi, le
+  quattro larghezze della sezione. Le fasce sono sezioni (§5.2).
+- **Il server non legge le `props`**: il pezzo 1 non tocca il server; il pezzo 3 aggiunge un campo della busta (`region`), come `align`.
+- **Il testo salvato** resta Markdown con la sintassi di oggi; il lettore resta quello di `MarkdownContent`; un corpo salvato si disegna
+  come oggi.
+- **L'elenco chiuso** dei componenti resta di ventisei.
+- **Il pannello delle proprietà** resta, con i suoi segni (domanda 5), ed è la strada della tastiera.
+- **La pubblicazione e l'approvazione**: una traduzione è una bozza come le altre; le fasce passano dagli stessi controlli.
+- **Nessuna tabella, nessuna migrazione.**
+
+## 8. L'ordine delle PR
+
+Una PR per riga, ognuna con la sua versione (`Directory.Build.props`). Il nucleo del server e quello del browser in PR separate dove si
+leggono meglio a parte (`CLAUDE.md` §0, regola 6).
+
+| PR | Che cosa | File principali | Dopo |
+|---|---|---|---|
+| **7.1a** | Il convertitore Markdown ↔ ProseMirror, con lo schema e le prove del §3.9 (nessuna interfaccia) | `features/content/prose/`, `markdownSyntax`, `package.json` | — |
+| **7.1b** | Scrivere nel blocco: `Written`, `Picking.Writer`, la barra comune, `heading`, `text`, `callout` (§3.3–§3.7) | `picking`, `ContentRenderer`, `blocks`, `BodyEditor`, `BlockProperties`, `MarkdownField` | 7.1a |
+| **7.2** | Le righe brevi degli altri blocchi (§3.4, domanda 4) | `blocks`, i componenti dei moduli che lo vogliono | 7.1b |
+| **7.3** | La traduzione di un campo: `Core/Translation/`, l'endpoint, il bootstrap, il tasto (§4.1–§4.5) | `Core/Translation/`, `LocaleFields`, `DEPLOYING`, `FORKING` | 7.1a (il viaggio per HTML) |
+| **7.4** | «Traduci quello che manca» (§4.6, se sì) | `BodyEditor`, `ContentEditor` | 7.3 |
+| **7.5a** | Le fasce nel modello, nucleo del server: `region`, i rifiuti, l'opzione delle pagine (§5.2–§5.3) | `envelope`, `BlockDocumentWalker`, `Core/Content/` | — (in parallelo a 7.1) |
+| **7.5b** | Le fasce nel disegno e nell'editor, l'import per Claude, la guida (§5.4–§5.5) | `ContentRenderer`, `print`, `features/content/`, `UI-GUIDELINES` | 7.5a, 7.1b (lo stesso `ContentRenderer`) |
+
+La 7.1a e la 7.5a toccano file diversi e possono correre accanto, in sessioni diverse. La 7.1b e la 7.5b toccano tutte e due
+`ContentRenderer.tsx`: vanno in fila. La 7.3 ha una parte del server che non aspetta nessuno, e la parte del browser che aspetta la 7.1a.
+
+## 9. Le domande per Carmine ⚖️
+
+1. **Un documento o quattro** (la nota del 22 ottobre: «ognuna con la sua nota»). (a) **Questo documento solo**, con una sezione per
+   pezzo, come la fase 3 — **raccomandata**: il pezzo 4 è già fatto, il pezzo 2 usa il convertitore del pezzo 1, e l'ordine delle PR tiene
+   insieme i tre; una nota sua nasce solo dove una PR si scosta dal design, come il 7 novembre; (b) un documento per pezzo, ognuno con le
+   sue domande, approvati uno alla volta (la scrittura nel blocco per prima).
+2. **Il modo di scrivere nella pagina** (§3.2). (a) **ProseMirror con lo schema di quello che `MarkdownContent` disegna**, letto e
+   scritto con il lettore dell'hub — **raccomandata**; (b) il sorgente con i segni nella pagina; (c) Tiptap o Lexical, con il loro lettore
+   del Markdown.
+3. **Il gesto** (§3.3). (a) **Il primo clic sceglie, il secondo sul testo scrive**; il doppio clic sul testo scrive subito — **raccomandata**;
+   (b) un clic solo sul testo scrive subito, e il blocco si sceglie dalla sua aria o dalla struttura.
+4. **Quali blocchi** (§3.4). (a) **`heading`, `text`, `callout` nella 7.1, poi le righe brevi degli altri nella 7.2** — **raccomandata**;
+   (b) solo i tre della voce 3, gli altri restano nel pannello.
+5. **Il pannello** (§3.1). (a) **Resta Markdown con i segni**: due vie per la stessa proprietà, la pagina senza segni e il pannello con —
+   **raccomandata**, perché il pannello è la strada della tastiera e chi conosce il Markdown la usa; (b) anche il campo del pannello diventa
+   uno scrittore senza segni.
+6. **Chi può chiedere una traduzione** (§4.3). (a) **Staff e superadmin**, lo stesso test della guardia del back office — **raccomandata**;
+   (b) un permesso globale `Content.Translate` dato con `positionGrants`.
+7. **Tutta la pagina in una volta** (§4.6). (a) **Sì, «Traduci quello che manca»**, un passo solo della storia, con il conto dei caratteri
+   prima — **raccomandata**; (b) solo un campo alla volta.
+8. **Le fasce nel modello** (§5.2). (a) **Una sezione del primo livello con `region`** — **raccomandata**; (b) un oggetto `aside` nella
+   radice del corpo.
+9. **Dove ci sono le fasce** (§5.3). (a) **Solo sulle pagine** — **raccomandata**: news e documenti sono letture, e le dashboard hanno le
+   loro tessere; (b) anche su news e documenti.
+10. **Le sezioni larghe come la finestra** (§5.4). (a) **Le fasce accanto a tutta la pagina**, e una sezione `full` va da bordo a bordo
+    della colonna di mezzo — **raccomandata**; (b) le fasce dalla seconda sezione in giù, la prima larga come la finestra.
+11. **L'ordine del §8**: va bene, o qualcosa va prima?
+
+## Da portare nel piano
+
+- **§13** e le fasi della nota del 22 ottobre (§5, riga 7): la fase 7 in sette PR nell'ordine del §8, «scrivere nel blocco» in testa; il
+  colore delle parole già fatto nella fase 3 (#474).
+- **§9.3** (il modello dei contenuti): una sezione del primo livello di una pagina ha `region` (`start`, `end`, assente = la pagina), una
+  fascia ha soli blocchi di dati in una colonna, e il server lo controlla (§5.2–§5.3); il testo scritto nella pagina resta Markdown, e un
+  blocco si riscrive in Markdown alla prima scrittura nella pagina (§3.2).
+- **§16** (meccanismi generici): un lettore e uno scrittore del Markdown soli, quelli di `MarkdownContent`, per il renderer, lo scrittore
+  della pagina e la traduzione (§3.2, §4.4); il contesto di composizione consegna lo scrittore (`Picking.Writer`) come consegna il
+  trascinamento; la barra di formattazione è un pezzo solo per il pannello e per la pagina (§3.6); un endpoint scritto a mano in più nel
+  conteggio del §16.6 (`POST /api/translate`).
+- **§8.3** (i componenti): l'elenco chiuso resta di ventisei; `MarkdownContent` non cambia, presta il suo lettore.
+- **§10** o **§15**: la traduzione con Azure AI Translator, solo dal server, la chiave nei segreti, facoltativa (§4.2).
+- **§9.7** («Privacy dei membri»): che cosa esce verso Microsoft Translator e quando (§4.5).
+- **`docs/UI-GUIDELINES.md`** (lo cambiano la 7.1b e la 7.5b): scrivere nella pagina, il gesto; le fasce, la loro larghezza, la soglia di
+  1600 px, «solo blocchi di dati».
