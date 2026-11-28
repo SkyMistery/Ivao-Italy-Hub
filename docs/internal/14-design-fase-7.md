@@ -259,7 +259,10 @@ traduzione parte da sola, e nessuna viene salvata senza che qualcuno l'abbia vis
 - **Lo chiama solo il server.** Il browser chiama `POST /api/translate` dell'hub; la CSP resta `connect-src 'self'` e la chiave non
   lascia mai il server.
 - **Nel nucleo**, come il meteo: una cartella `Core/Translation/` con `ITranslator` (il contratto: un testo, da una lingua a un'altra,
-  semplice o HTML), `AzureTranslator` (il client tipato, `AddHttpClient` con `AddStandardResilienceHandler` come `Core/Weather/`),
+  semplice o HTML), `AzureTranslator` (il client tipato, `AddHttpClient` con `AddStandardResilienceHandler` come `Core/Weather/`,
+  ma **senza ritentare**: la sua strategia di ripetizione con `DisableForUnsafeHttpMethods()`, e ogni chiamata del traduttore è una
+  POST, quindi non si ripete mai; restano il tempo massimo e l'interruttore del circuito. ⚠️ Perché: una traduzione ripetuta consuma la
+  quota due volte, e un 429 ripetuto la consuma peggio. Un 429 o un guasto arrivano subito a chi ha premuto, che riprova se vuole),
   `TranslatorOptions` (`Translator:Key`, `Translator:Region`, `Translator:Endpoint` con il valore pubblico di default) e
   `TranslationEndpoints`. **Non nomina IVAO né l'Italia**: le lingue sono quelle di `division.json → locales`.
 - **La chiave** sta in `secrets/*.json` (`"Translator": { "Key": …, "Region": … }`) o nelle variabili `Translator__Key`,
@@ -270,28 +273,51 @@ traduzione parte da sola, e nessuna viene salvata senza che qualcuno l'abbia vis
 
 ### 4.3 L'endpoint e chi può chiederlo
 
-- **`POST /api/translate`**, `{ text, from, to, format }` → `{ text }`, dove `format` è `plain` o `html`. Un endpoint scritto a mano in
-  più, nel conteggio del §16.6, come quelli della fase 3. I controlli con `Refusals` e `CrudProblems.Validation`: le due lingue sono
-  della divisione e diverse; il testo non è vuoto e non supera 10 000 caratteri (il limite dell'API è 50 000 per richiesta; una pagina
-  si traduce un campo alla volta). Un errore del servizio — la quota finita, il servizio che non risponde — è un `ProblemDetails` 503
-  con `errors.translation.unavailable`, e il campo dice «La traduzione non è disponibile adesso: riprova più tardi o scrivila».
-- **Chi** (domanda 6): **(a)** chi è staff o superadmin — lo stesso test della guardia del back office del browser
-  (`requireStaff`: `isStaff || isSuperadmin`), scritto sul server con `ICurrentUser` — **raccomandata**: è «lo staff che scrive» della
-  risposta di Carmine, senza un permesso nuovo da dare; **(b)** un permesso globale `Content.Translate`, nel catalogo e dato con
-  `division.json → positionGrants` posizione per posizione, come `Awards.Assign`.
-- **Il limite**: `RequireRateLimiting(HubRateLimits.MemberWrites)`, il limite per VID del nucleo (`CLAUDE.md` §2), che
-  `MemberWriteLimitTests` trova da solo. Nessun contatore mensile dei caratteri: la quota la tiene Microsoft, e oltre la quota risponde
-  con un errore che diventa il 503 detto sopra.
+- **`POST /api/translate`**, `{ from, to, format, texts: [...] }` → `{ texts: [...] }`, dove `format` è `plain` o `html`: **una lista
+  di testi**, nello stesso ordine all'andata e al ritorno, perché l'API v3 accetta una lista in una richiesta sola (fino a 1000 elementi e
+  50 000 caratteri in tutto). Un campo è una lista di uno; «Traduci quello che manca» (§4.6) è una richiesta sola. Un endpoint scritto a
+  mano in più, nel conteggio del §16.6, come quelli della fase 3. I controlli con `Refusals` e `CrudProblems.Validation`: le due lingue
+  sono della divisione e diverse; la lista non è vuota, nessun testo è vuoto, e i limiti sono quelli dell'API (1000 testi, 50 000
+  caratteri in tutto), così una richiesta che passa i controlli dell'hub non è rifiutata da Microsoft per la misura. Un errore del
+  servizio — la quota finita, il servizio che non risponde — è un `ProblemDetails` 503 con `errors.translation.unavailable`, e il campo
+  dice «La traduzione non è disponibile adesso: riprova più tardi o scrivila».
+- **Chi** (domanda 6). Rivalutata dopo la revisione (rilievo 2 del master sulla #562): la strada «chi è staff» sarebbe la **prima
+  autorizzazione del server con `IsStaff` da solo**, fuori dal catalogo dei permessi e dall'handler unico, che `CLAUDE.md` §2 non
+  permette («A permission: named `<Area>.<Action>` and added to the module's catalogue»). Quindi:
+  - **(a)** un permesso **globale** del nucleo, **`Content.Translate`**, nel catalogo e risolto dall'handler unico come ogni altro; lo
+    hanno il superadmin e chi lo riceve con `division.json → positionGrants`, e si può dare a un VID con un grant, come `Awards.Assign`
+    (`decisions/2026-10-01-chi-assegna-gli-award-con-un-grant.md`) — **raccomandata**. **Il compromesso**: «tutto lo staff che scrive»
+    non esiste come una riga sola di `positionGrants`, che va per dipartimento e livelli; per darlo a tutti servono una riga per
+    dipartimento (una dozzina, nel file della divisione e non nel codice), e chi forka l'hub decide da sé a chi darlo. In cambio la regola
+    resta una, chi spende la quota è scritto in un dato, e si toglie a una persona senza toccare il codice.
+  - **(b)** chi è staff o superadmin (`IsStaff || IsSuperadmin`, il test della guardia del browser `requireStaff`), senza un permesso: una
+    riga di `division.json` in meno, ma un'eccezione dichiarata alla regola dei permessi, con la sua nota, e una persona con un grant su una
+    riga (che scrive il briefing di un tour senza essere staff) resta senza tasto.
+- **Il limite**: `RequireRateLimiting(HubRateLimits.MemberWrites)`, il limite per VID del nucleo (`CLAUDE.md` §2: 30 richieste in 60 s
+  per VID, di default), che `MemberWriteLimitTests` trova da solo. Con la lista di testi una pagina intera è una richiesta, quindi il
+  limite non si raggiunge traducendo; se arriva lo stesso un **429**, l'editor lo dice («Troppe richieste: riprova fra un minuto»), il
+  campo resta com'era e niente si scrive a metà. Nessun contatore mensile dei caratteri: la quota la tiene Microsoft, e oltre la quota
+  risponde con un errore che diventa il 503 detto sopra.
 
 ### 4.4 Il Markdown passa come HTML
 
 L'API traduce il testo semplice o l'HTML; il Markdown, mandato come testo, torna con i segni spostati (`**` staccati dalla parola,
-elenchi rinumerati). Quindi un campo `markdown` viaggia **come HTML**, con i due convertitori che ci sono già dopo la 7.1:
-Markdown → HTML con il lettore dell'hub (`mdast` → `hast`, la strada di `react-markdown`), e la risposta HTML → documento ProseMirror
-(il `DOMParser` di `prosemirror-model`, con lo schema del §3.2) → Markdown con lo scrittore del §3.2. Il colore arriva come
-`<span data-colour="ocean">`, il codice nella riga come `<code class="notranslate">` (l'API non traduce quello che ha `notranslate`:
-un nominativo o un codice ICAO restano com'erano). Per questo **la traduzione viene dopo il pezzo 1** (§8): nessun convertitore scritto
-due volte. Un campo semplice viaggia come `plain`.
+elenchi rinumerati). Quindi un campo `markdown` viaggia **come HTML**, e per scriverlo e rileggerlo basta **lo schema del §3.2**, in
+tutti e due i versi: Markdown → documento ProseMirror con il convertitore della 7.1a → HTML con il `DOMSerializer` di `prosemirror-model`
+(il `toDOM` di ogni nodo e segno dello schema); e la risposta HTML → documento con il `DOMParser` dello stesso pacchetto (il suo
+`parseDOM`) → Markdown con lo scrittore del §3.2. Nessuna dipendenza nuova.
+
+- **Le strade scartate** (rilievo 4 del master): `mdast` → `hast` → stringa chiede `hast-util-to-html`, che non è nel lockfile (c'è
+  solo `mdast-util-to-hast`, di riporto); `renderToStaticMarkup` di `MarkdownContent` dà l'HTML disegnato, con le classi di Tailwind di
+  ogni elemento, che l'API rimanda indietro e che il ritorno dovrebbe riconoscere una per una.
+- **Il colore** esce come lo disegna il renderer: un `<span>` con la classe di `textColourClass(colour)`
+  (`shared/ui/textColours.ts`, come in `markdownSyntax.ts`), e il `parseDOM` del segno lo riconosce dalla stessa classe
+  (`isTextColour`). Un attributo inventato per il viaggio (`data-colour`) sarebbe un secondo nome dello stesso colore.
+- **Il codice nella riga** esce come `<code class="notranslate">`: l'API non traduce quello che ha `notranslate`, e un nominativo o un
+  codice ICAO restano com'erano. È il `toDOM` del viaggio, non quello della pagina.
+
+Per questo **la traduzione viene dopo il pezzo 1** (§8): nessun convertitore scritto due volte. Un campo semplice viaggia come
+`plain`.
 
 ### 4.5 La privacy
 
@@ -306,17 +332,20 @@ due volte. Un campo semplice viaggia come `plain`.
 ### 4.6 Tutta la pagina in una volta (domanda 7)
 
 **(a)** Nella 7.4, «Traduci quello che manca» nella barra dell'editor: ogni campo del corpo (e i campi della riga: titolo, riassunto)
-ancora vuoto nella lingua sullo schermo, tradotto dall'altra, come **un passo solo** della storia, con il numero dei campi e dei
-caratteri prima di partire — **raccomandata**: su una pagina di dieci blocchi è quello che toglie il tempo, e la storia la rende
+ancora vuoto nella lingua sullo schermo, tradotto dall'altra, in **una richiesta sola** con la lista dei testi (§4.3) e come **un
+passo solo** della storia, con il numero dei campi e dei caratteri prima di partire; una pagina che passa i 50 000 caratteri o i 1000
+campi si divide in poche richieste, una dopo l'altra, e una che non riesce lascia la pagina com'era — **raccomandata**: su una pagina di dieci blocchi è quello che toglie il tempo, e la storia la rende
 annullabile; **(b)** solo un campo alla volta.
 
 ### 4.7 File del nucleo, nota sua
 
 **File del nucleo**: `Core/Translation/` (nuova), la registrazione in `Program.cs`, il bootstrap (`/api/me`, `translation`),
 `shared/forms/LocaleFields.tsx` (il tasto), lo scrittore della pagina (§3.5), il client generato (`pnpm gen:api`), i file di lingua,
-`docs/DEPLOYING.md`, `docs/FORKING.md`. Le prove: l'endpoint con un `ITranslator` finto (nessuna chiamata vera in CI), il 404 e il
-tasto assente senza la chiave, i rifiuti, il limite; il viaggio del Markdown per HTML con i casi del §3.9. **Nota sua**: no; la
-decisione è la risposta 2 di Carmine del 22 ottobre più la domanda 6 di questo documento.
+`docs/DEPLOYING.md`, `docs/FORKING.md`; con la risposta (a) alla domanda 6, il catalogo dei permessi del nucleo (`Content.Translate`
+globale) e `config/division.json` (le righe di `positionGrants`). Le prove: l'endpoint con un `ITranslator` finto (nessuna chiamata vera
+in CI), il 404 e il tasto assente senza la chiave, i rifiuti, il limite e il 429, nessuna ripetizione verso il servizio, la lista che torna
+nell'ordine; il viaggio del Markdown per HTML con i casi del §3.9. **Nota sua**: no con la risposta (a), che usa la regola dei permessi;
+sì con la (b), che è un'eccezione a quella regola. La decisione è la risposta 2 di Carmine del 22 ottobre più la domanda 6.
 
 ## 5. Le fasce ai lati (voce 10)
 
@@ -425,8 +454,9 @@ dello schema del §3.2 e un tasto della barra comune del §3.6, con lo stesso in
 
 ## 8. L'ordine delle PR
 
-Una PR per riga, ognuna con la sua versione (`Directory.Build.props`). Il nucleo del server e quello del browser in PR separate dove si
-leggono meglio a parte (`CLAUDE.md` §0, regola 6).
+Una PR per riga. **Le PR non toccano `Directory.Build.props`**: per la regola del piano 1.53, che il piano 1.57 ha esteso alla fase 4,
+la MINOR la apre il master una volta, prima della prima PR della coda che porta funzioni nuove. Il nucleo del server e quello del
+browser in PR separate dove si leggono meglio a parte (`CLAUDE.md` §0, regola 6).
 
 | PR | Che cosa | File principali | Dopo |
 |---|---|---|---|
@@ -457,8 +487,11 @@ La 7.1a e la 7.5a toccano file diversi e possono correre accanto, in sessioni di
 5. **Il pannello** (§3.1). (a) **Resta Markdown con i segni**: due vie per la stessa proprietà, la pagina senza segni e il pannello con —
    **raccomandata**, perché il pannello è la strada della tastiera e chi conosce il Markdown la usa; (b) anche il campo del pannello diventa
    uno scrittore senza segni.
-6. **Chi può chiedere una traduzione** (§4.3). (a) **Staff e superadmin**, lo stesso test della guardia del back office — **raccomandata**;
-   (b) un permesso globale `Content.Translate` dato con `positionGrants`.
+6. **Chi può chiedere una traduzione** (§4.3). (a) **Un permesso globale `Content.Translate`** nel catalogo, dall'handler unico, dato con
+   `positionGrants` o con un grant a un VID — **raccomandata**. **Il compromesso**: per darlo a tutto lo staff serve una riga per
+   dipartimento in `division.json` (una dozzina), ma la regola dei permessi resta una e chi spende la quota è un dato; (b) **staff e
+   superadmin** (`IsStaff`), senza permesso: meno righe, ma la prima autorizzazione del server fuori dal catalogo e dall'handler unico
+   (`CLAUDE.md` §2), con una nota sua, e chi scrive con un grant su una riga senza essere staff resta senza tasto.
 7. **Tutta la pagina in una volta** (§4.6). (a) **Sì, «Traduci quello che manca»**, un passo solo della storia, con il conto dei caratteri
    prima — **raccomandata**; (b) solo un campo alla volta.
 8. **Le fasce nel modello** (§5.2). (a) **Una sezione del primo livello con `region`** — **raccomandata**; (b) un oggetto `aside` nella
@@ -479,7 +512,8 @@ La 7.1a e la 7.5a toccano file diversi e possono correre accanto, in sessioni di
 - **§16** (meccanismi generici): un lettore e uno scrittore del Markdown soli, quelli di `MarkdownContent`, per il renderer, lo scrittore
   della pagina e la traduzione (§3.2, §4.4); il contesto di composizione consegna lo scrittore (`Picking.Writer`) come consegna il
   trascinamento; la barra di formattazione è un pezzo solo per il pannello e per la pagina (§3.6); un endpoint scritto a mano in più nel
-  conteggio del §16.6 (`POST /api/translate`).
+  conteggio del §16.6 (`POST /api/translate`, una lista di testi per richiesta); un client verso un servizio a consumo non ritenta
+  (§4.2); con la risposta (a) alla domanda 6, `Content.Translate` è un permesso globale del catalogo, come `Awards.Assign`.
 - **§8.3** (i componenti): l'elenco chiuso resta di ventisei; `MarkdownContent` non cambia, presta il suo lettore.
 - **§10** o **§15**: la traduzione con Azure AI Translator, solo dal server, la chiave nei segreti, facoltativa (§4.2).
 - **§9.7** («Privacy dei membri»): che cosa esce verso Microsoft Translator e quando (§4.5).
