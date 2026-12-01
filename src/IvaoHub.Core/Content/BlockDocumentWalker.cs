@@ -368,7 +368,7 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
             CheckTemplateOnlyKeys(section, isTemplate, errors);
             CheckLayout(section, errors);
             CheckBackground(section, errors);
-            CheckRegion(section, bandsAllowed: bandBlockTypes is not null, errors);
+            CheckRegion(section, bandBlockTypes, isTemplate, errors);
         }
 
         var sourceBytes = 0;
@@ -700,9 +700,15 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
     /// The region of a section, checked like the layout and the ground, from a closed set (design 14 §5.3): a value
     /// outside it, a region on a row, a band on a body that may not have one, and a band that is not one narrow column —
     /// no rows in it, no layout but <c>stacked</c>. Each refusal is filed under the field that is wrong.
-    /// <para>What a band may not hold is the blocks' business, and the loop over the blocks asks it.</para>
+    /// <para>What a band holds is asked twice: here, of what a template lets the page add to it (<c>allowedBlocks</c>, data
+    /// blocks only, or the page made from it would be offered a block its save refuses), and by the loop over the blocks, of
+    /// the blocks it has.</para>
     /// </summary>
-    private static void CheckRegion(BlockDocumentNode section, bool bandsAllowed, List<BlockDocumentError> errors)
+    private static void CheckRegion(
+        BlockDocumentNode section,
+        IReadOnlyCollection<string>? bandBlockTypes,
+        bool isTemplate,
+        List<BlockDocumentError> errors)
     {
         if (section.Node["region"] is not { } region)
         {
@@ -719,12 +725,21 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
         {
             errors.Add(new BlockDocumentError("errors.body.regionNotTopLevel", path));
         }
-        else if (!bandsAllowed)
+        else if (bandBlockTypes is null)
         {
             errors.Add(new BlockDocumentError("errors.body.bandNotHere", path));
         }
         else
         {
+            // Only a template carries the list (on a page CheckTemplateOnlyKeys refuses it already); an entry that is not
+            // text is not a data block either.
+            if (isTemplate
+                && section.Node["allowedBlocks"] is JsonArray allowed
+                && allowed.Any(entry => BlockDocumentNode.TextOf(entry) is not { } type || !bandBlockTypes.Contains(type)))
+            {
+                errors.Add(new BlockDocumentError("errors.body.bandOnlyData", $"{section.Path}.allowedBlocks"));
+            }
+
             if (section.Node["sections"] is JsonArray { Count: > 0 })
             {
                 errors.Add(new BlockDocumentError("errors.body.bandShape", $"{section.Path}.sections"));

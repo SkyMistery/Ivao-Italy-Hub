@@ -1,5 +1,11 @@
 using System.Text.Json.Nodes;
 using IvaoHub.Core.Content;
+using IvaoHub.Core.Division;
+using IvaoHub.Core.Ivao;
+using IvaoHub.Core.Localization;
+using IvaoHub.Modules.Events;
+using IvaoHub.Modules.Events.Staff;
+using IvaoHub.Modules.FlightOps.Tours;
 using Xunit;
 
 namespace IvaoHub.UnitTests;
@@ -182,6 +188,104 @@ public sealed class SideBandsTests
         // And the region is no text of the page, like an alignment.
         Assert.DoesNotContain("end", Walker.ExtractText(body, "en").Split(' '));
     }
+
+    [Fact]
+    public void ATemplateLetsAPageAddOnlyDataBlocksToABand()
+    {
+        // What a template lets the page made from it add to a band is held to the band's rule, or the page would be offered
+        // a block its save refuses (the master's review of #564, point 1).
+        JsonNode? Allowing(string allowed) => JsonNode.Parse($$"""
+        { "schemaVersion": 1, "sections": [ { "id": "s", "region": "start", "allowedBlocks": {{allowed}}, "blocks": [] } ] }
+        """);
+
+        Assert.True(Walker.ValidateEnvelope(Allowing("[\"calendar\", \"newsList\"]"), Known, isTemplate: true, bandBlockTypes: Data).IsValid);
+        Assert.True(Walker.ValidateEnvelope(Allowing("[]"), Known, isTemplate: true, bandBlockTypes: Data).IsValid);
+
+        foreach (var allowed in new[] { "[\"calendar\", \"text\"]", "[5]" })
+        {
+            Assert.Equal(
+                [new BlockDocumentError("errors.body.bandOnlyData", "sections[0].allowedBlocks")],
+                Walker.ValidateEnvelope(Allowing(allowed), Known, isTemplate: true, bandBlockTypes: Data).Errors);
+        }
+
+        // On a page the list is a template's key, refused as such and only as such.
+        Assert.Equal(
+            [new BlockDocumentError("errors.body.templateOnlyKey", "sections[0].allowedBlocks")],
+            Walker.ValidateEnvelope(Allowing("[\"text\"]"), Known, isTemplate: false, bandBlockTypes: Data).Errors);
+    }
+
+    [Fact]
+    public void AnEventsDescriptionHasNoBands()
+    {
+        var registry = new BlockRegistry(CoreBlocks.All);
+        var validator = new EventWriteDtoValidator(Walker, registry);
+        var payload = new EventWriteDto(
+            Kind: "event",
+            PublicSlots: false,
+            PrivateSlots: false,
+            WholeDivision: false,
+            Organizer: EventOrganizer.Division,
+            ExternalUrl: null,
+            Title: Localized<string>.Empty.With("en", "An event"),
+            Slug: "an-event",
+            Summary: Localized<string>.Empty,
+            Body: JsonNode.Parse(WithABand),
+            BannerMediaId: null,
+            VisibleFromUtc: null,
+            BookingOpensAtUtc: null,
+            StartsAtUtc: new DateTime(2027, 1, 1, 18, 0, 0, DateTimeKind.Utc),
+            EndsAtUtc: new DateTime(2027, 1, 1, 21, 0, 0, DateTimeKind.Utc),
+            Visibility: Visibility.Public,
+            RowVersion: default);
+
+        var refusal = Assert.Single(validator.Validate(payload).Errors);
+        Assert.Equal(("Body.sections[1].region", "errors.body.bandNotHere"), (refusal.PropertyName, refusal.ErrorMessage));
+    }
+
+    [Fact]
+    public void ATourBriefingHasNoBands()
+    {
+        var registry = new BlockRegistry(CoreBlocks.All);
+        var validator = new TourWriteDtoValidator(Walker, registry, IvaoRatings.Vocabulary);
+        var payload = new TourWriteDto(
+            OwnerDepartment: Department.FOD,
+            IsTemplate: true,
+            Slug: null,
+            Kind: TourKind.Sequential,
+            Title: Localized<string>.Empty.With("en", "A tour"),
+            Summary: Localized<string>.Empty,
+            Briefing: JsonNode.Parse(WithABand),
+            CoverMediaId: null,
+            BannerMediaId: null,
+            ShowPreview: false,
+            ReleaseAt: null,
+            CloseAt: null,
+            ReportWindowDays: null,
+            Progression: TourProgression.FlyAhead,
+            HubRotationOrder: null,
+            RequiresProcedures: false,
+            DailyLegLimit: null,
+            MinPilotRating: null,
+            ReferenceAircraftIcao: null,
+            RequiredNm: null,
+            AllowedAircraft: null,
+            AwardId: null,
+            RowVersion: default);
+
+        var refusal = Assert.Single(validator.Validate(payload).Errors);
+        Assert.Equal(("Briefing.sections[1].region", "errors.body.bandNotHere"), (refusal.PropertyName, refusal.ErrorMessage));
+    }
+
+    /// <summary>A text of the body and a band on the left with a data block: valid on a page, refused anywhere else.</summary>
+    private const string WithABand = """
+    {
+      "schemaVersion": 1,
+      "sections": [
+        { "id": "body", "blocks": [ { "id": "t", "type": "text", "props": {} } ] },
+        { "id": "band", "region": "start", "blocks": [ { "id": "c", "type": "calendar", "props": {} } ] }
+      ]
+    }
+    """;
 
     [Fact]
     public void TheDataTypesAreTheRegistrysDataBlocks()
