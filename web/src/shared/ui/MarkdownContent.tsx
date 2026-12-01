@@ -6,7 +6,7 @@ import Markdown, {
 } from 'react-markdown';
 
 import { isFollowable } from './followable';
-import { hubMarkdown } from './markdownSyntax';
+import { hubMarkdown, PROSE_CLASSES } from './markdownSyntax';
 
 /** Beside `ELEMENTS`, and for the same reason: nothing here is made again at every render. */
 const PLUGINS = [hubMarkdown] as NonNullable<Options['remarkPlugins']>;
@@ -47,27 +47,18 @@ export function MarkdownContent({ source }: { source: string }) {
  * asked to measure the page in between, left the whole preview without a box.
  */
 const ELEMENTS: Components = {
-  h1: ({ children }) => <h2 className="text-xl font-semibold">{children}</h2>,
-  h2: ({ children }) => <h3 className="text-lg font-semibold">{children}</h3>,
-  h3: ({ children }) => <h4 className="font-semibold">{children}</h4>,
+  h1: ({ children }) => <h2 className={PROSE_CLASSES.headings[0]}>{children}</h2>,
+  h2: ({ children }) => <h3 className={PROSE_CLASSES.headings[1]}>{children}</h3>,
+  h3: ({ children }) => <h4 className={PROSE_CLASSES.headings[2]}>{children}</h4>,
   p: ({ children }) => <p>{children}</p>,
-  ul: ({ children }) => <ul className="list-disc pl-6">{children}</ul>,
-  ol: ({ children }) => <ol className="list-decimal pl-6">{children}</ol>,
-  code: ({ children }) => (
-    <code className="bg-muted text-muted-foreground rounded px-1 py-0.5 text-sm">{children}</code>
-  ),
-  blockquote: ({ children }) => (
-    <blockquote className="border-border text-muted-foreground border-l-2 pl-4">{children}</blockquote>
-  ),
+  ul: ({ children }) => <ul className={PROSE_CLASSES.bulletList}>{children}</ul>,
+  ol: ({ children }) => <ol className={PROSE_CLASSES.orderedList}>{children}</ol>,
+  code: ({ children }) => <code className={PROSE_CLASSES.code}>{children}</code>,
+  blockquote: ({ children }) => <blockquote className={PROSE_CLASSES.blockquote}>{children}</blockquote>,
   a: ({ href, children }) => (
     // An address an editor typed is an outside address: it never carries our referrer, and it
     // never gets a handle on the window it came from.
-    <a
-      href={href}
-      className="text-primary underline underline-offset-2"
-      target="_blank"
-      rel="noreferrer noopener"
-    >
+    <a href={href} className={PROSE_CLASSES.link} target="_blank" rel="noreferrer noopener">
       {children}
     </a>
   ),

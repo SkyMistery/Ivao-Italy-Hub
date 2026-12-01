@@ -27,6 +27,20 @@ interface MarkdownNode {
   position?: { start: { offset?: number }; end: { offset?: number } };
 }
 
+/**
+ * The class of each element `MarkdownContent` draws, written once: the renderer gives them, and the writer in the page
+ * draws its document with the same ones (design of phase 7, §3.2), so the page does not change when somebody starts writing
+ * in it. `headings` goes by the level of the Markdown, `#` first, drawn a level down; `####` and below have none.
+ */
+export const PROSE_CLASSES = {
+  headings: ['text-xl font-semibold', 'text-lg font-semibold', 'font-semibold'],
+  bulletList: 'list-disc pl-6',
+  orderedList: 'list-decimal pl-6',
+  code: 'bg-muted text-muted-foreground rounded px-1 py-0.5 text-sm',
+  blockquote: 'border-border text-muted-foreground border-l-2 pl-4',
+  link: 'text-primary underline underline-offset-2',
+} as const;
+
 /** A name that can be a colour. `:30` of `10:30[1]` is a number, and only ever text. */
 const COLOUR_NAME = /^[a-z]+$/;
 
