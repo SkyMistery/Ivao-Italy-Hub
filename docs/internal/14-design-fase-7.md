@@ -268,6 +268,23 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
     nel lockfile: `unified`, `remark-parse`, `mdast-util-to-markdown`, `@types/mdast`. Gli altri pacchetti di ProseMirror del §3.2
     (`-state`, `-view`, `-commands`, `-keymap`, `-history`, `-schema-list`) li aggiunge la 7.1b, che li usa.
   - Gli elenchi numerati si scrivono `1.`, `2.`, `3.`, come li rinumera la barra del pannello (`markdownEdits.ts`, `renumber`).
+  - **Dalla revisione del master** ([il commento sulla #565](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/565#issuecomment-7314294144)):
+    - ⚠️ **Gli indirizzi si disegnano come li disegna la pagina.** Il giudice di un indirizzo della prosa è uno, `proseAddress` in
+      `markdownSyntax.ts` (uscito da `MarkdownContent`, che ora lo usa), con gli attributi di un link verso fuori, `LINK_ATTRIBUTES`.
+      Il `toDOM` dello schema codifica l'indirizzo come l'HTML del renderer (`normalizeUri`, da cui la dipendenza diretta
+      `micromark-util-sanitize-uri`) e poi lo giudica: un indirizzo che la regola del contenuto rifiuta non è un link neanche
+      nell'editor. Quello che l'autore ha scritto viaggia accanto, inerte, in `data-written`, così il viaggio per HTML della
+      traduzione riporta il testo scritto e il controllo del server al salvataggio lo vede ancora. Il titolo di un link la pagina non
+      lo disegna, e viaggia in `data-title`. Un test confronta, su ogni testo, gli indirizzi, il `target`, il `rel` e i titoli
+      disegnati dal `DOMSerializer` dello schema e da `MarkdownContent`; senza il giudice diventa rosso.
+    - **Un link vuoto se ne va** (`[](/a)` → niente, `x [](/a) y` → `x  y`), normalizzazione accettata: un segno di ProseMirror sta
+      sulle parole, e un link senza parole non ha dove stare; la pagina lo disegnava come un `<a>` vuoto, che nessuno vede e su cui la
+      tastiera si fermava per niente. Un link intorno a un'immagine resta. Un test lo tiene.
+    - **Un titolo si rilegge anche senza `data-level`**, dal suo tag (`h2` → `#`, `h3` → `##`, `h4` → `###`, `h5`, `h6`): se il
+      servizio di traduzione toglie gli attributi `data-*`, l'unica perdita è un `####` che torna `###`. Per la 7.3: controllare che
+      Translator tenga `data-level`, `data-written`, `data-title`, `data-lang` e `data-spread`.
+    - Fra le normalizzazioni anche `***a** b*` → `*__a__ b*`: il corsivo fuori, il grassetto dentro scritto con `__`, perché lo
+      scrittore non mette `**` accanto a `*`; il disegno è lo stesso.
 
 ### 3.10 File del nucleo, nota sua
 
