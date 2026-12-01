@@ -1,24 +1,12 @@
-import Markdown, {
-  defaultUrlTransform,
-  type Components,
-  type Options,
-  type UrlTransform,
-} from 'react-markdown';
+import Markdown, { type Components, type Options, type UrlTransform } from 'react-markdown';
 
-import { isFollowable } from './followable';
-import { hubMarkdown, PROSE_CLASSES } from './markdownSyntax';
+import { hubMarkdown, LINK_ATTRIBUTES, PROSE_CLASSES, proseAddress } from './markdownSyntax';
 
 /** Beside `ELEMENTS`, and for the same reason: nothing here is made again at every render. */
 const PLUGINS = [hubMarkdown] as NonNullable<Options['remarkPlugins']>;
 
-/**
- * A link leads only where the content's rule lets it (#321, point 5), whatever form of Markdown named it: the server refuses
- * the forms its pattern reads when a page is saved, and a link with brackets inside its text, or one by reference, is a form a
- * pattern may miss. The library's own transform let `//elsewhere.example` through. Any other address (a picture's) is the
- * library's to judge, as before.
- */
-const URL_TRANSFORM: UrlTransform = (url, key) =>
-  key === 'href' ? (isFollowable(url) ? url : '') : defaultUrlTransform(url);
+/** The one judge of an address in prose (`proseAddress`), shared with the writer in the page. */
+const URL_TRANSFORM: UrlTransform = (url, key) => proseAddress(url, key === 'href' ? 'href' : 'src');
 
 /**
  * Prose an editor wrote, rendered as prose. The library builds a React tree and never touches
@@ -58,7 +46,7 @@ const ELEMENTS: Components = {
   a: ({ href, children }) => (
     // An address an editor typed is an outside address: it never carries our referrer, and it
     // never gets a handle on the window it came from.
-    <a href={href} className={PROSE_CLASSES.link} target="_blank" rel="noreferrer noopener">
+    <a href={href} className={PROSE_CLASSES.link} {...LINK_ATTRIBUTES}>
       {children}
     </a>
   ),
