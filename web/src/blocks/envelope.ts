@@ -7,8 +7,8 @@ import { z } from 'zod';
  *
  * The backend validates the same shape with `BlockDocumentWalker`. The lists below are the place
  * where they have to agree by hand: they are values inside an opaque document, so the OpenAPI
- * contract cannot carry them. `BlockDocumentWalker.Layouts`, `RenderModes`, `Backgrounds`, `Spans`
- * and `Aligns` are the other half, and the integration test that posts a value the server does not
+ * contract cannot carry them. `BlockDocumentWalker.Layouts`, `RenderModes`, `Backgrounds`, `Spans`,
+ * `Aligns` and `Regions` are the other half, and the integration test that posts a value the server does not
  * know is what keeps the pair honest.
  */
 
@@ -64,6 +64,15 @@ export const ALIGNS = ['left', 'center', 'right'] as const;
 export type Align = (typeof ALIGNS)[number];
 
 const isAlign = (value: unknown): value is Align => ALIGNS.includes(value as Align);
+
+/**
+ * Where a section of the first level stands (design 14 §5.2): in the band on the left (`start`) or on the right (`end`)
+ * of a page; absent, it belongs to the page, as an absent `align` is the left. On the envelope of the section, so that a
+ * body read and saved again keeps it. The server holds the same two in `BlockDocumentWalker.Regions` and refuses one on
+ * a row, a band with rows or columns, a block in a band that is not a data block, and a band on anything but a page.
+ */
+export const REGIONS = ['start', 'end'] as const;
+export type Region = (typeof REGIONS)[number];
 
 /**
  * Whether a block still carries the alignment it had in its own `props` before PR 3.9. Only `buttonGroup` had one, and
@@ -187,6 +196,8 @@ export interface SectionEnvelope {
   /** Template only: which block types may be added here. Null means any. */
   allowedBlocks?: string[] | null | undefined;
   renderMode?: RenderMode | null | undefined;
+  /** The side band this section of the first level stands in, one of `REGIONS`; absent, the page. */
+  region?: Region | null | undefined;
   blocks: BlockEnvelope[];
   sections: SectionEnvelope[];
 }
@@ -206,6 +217,7 @@ export const sectionSchema: z.ZodType<SectionEnvelope> = z.lazy(() =>
     locked: z.boolean().nullish(),
     allowedBlocks: z.array(z.string()).nullish(),
     renderMode: z.enum(RENDER_MODES).nullish(),
+    region: z.enum(REGIONS).nullish(),
     blocks: z.array(blockEnvelopeSchema).default([]),
     sections: z.array(z.lazy(() => sectionSchema)).default([]),
   }),
