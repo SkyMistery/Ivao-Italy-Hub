@@ -142,6 +142,8 @@ const writerCases = [
   '1986\\. Un anno',
   '+ uno',
   '* * *',
+  '[uno](javascript:alert(1)) e ![due](javascript:alert(1)) e [tre](/a	b)',
+  '[con titolo](https://example.org "Il titolo") e ![foto](https://example.org/x.png)',
 ];
 
 const corpus = [...new Set([...seedTexts, ...exampleTexts, ...readerCases, ...writerCases])];
@@ -228,6 +230,49 @@ describe('the schema', () => {
   test('a colour around a link is left outside it, where it does not show, and one inside stays', () => {
     expect(trip(':ocean[[pagina](/about)]')).toBe('[pagina](/about)');
     expect(trip('[:ocean[pagina]](/about)')).toBe('[:ocean[pagina]](/about)');
+  });
+
+  /**
+   * The master's review of #565, point 2: an empty link has no words for a mark to sit on, and goes. The page drew it as an
+   * `<a>` with nothing in it: no reader sees it, and a keyboard stopped on it for nothing. A link around a picture stays.
+   */
+  test('an empty link goes, and a link around a picture stays', () => {
+    expect(trip('[](/a)')).toBe('');
+    expect(trip('x [](/a) y')).toBe('x  y');
+    expect(trip('[![foto](/x.png)](/a)')).toBe('[![foto](/x.png)](/a)');
+  });
+
+  /**
+   * The master's review of #565, point 1: the editor draws every address the way `MarkdownContent` does, so one the content's
+   * rule refuses is no link there either, and a link leads outside the same way.
+   */
+  test.each(cases)('%s draws the addresses MarkdownContent draws', (_, source) => {
+    const addresses = (root: ParentNode) => [
+      ...[...root.querySelectorAll('a')].map((a) =>
+        ['href', 'target', 'rel', 'title'].map((name) => a.getAttribute(name)).join(' | '),
+      ),
+      ...[...root.querySelectorAll('img')].map((img) =>
+        ['src', 'alt', 'title'].map((name) => img.getAttribute(name)).join(' | '),
+      ),
+    ];
+
+    const fromSchema = document.createElement('div');
+    fromSchema.appendChild(
+      DOMSerializer.fromSchema(proseSchema).serializeFragment(markdownToDoc(source).content),
+    );
+    const fromRenderer = document.createElement('div');
+    fromRenderer.innerHTML = drawnHtml(source);
+
+    expect(addresses(fromSchema)).toEqual(addresses(fromRenderer));
+  });
+
+  /** The master's review of #565, point 3: a service that drops `data-level` still gives the headings back. */
+  test('a heading without its level is read by its tag', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<h2>uno</h2><h3>due</h3><h4>tre</h4><h5>cinque</h5><h6>sei</h6>';
+
+    const back = ProseParser.fromSchema(proseSchema).parse(host);
+    expect(docToMarkdown(back)).toBe('# uno\n\n## due\n\n### tre\n\n##### cinque\n\n###### sei');
   });
 
   /** The trip of a translation (§4.4): the document drawn as HTML by the schema is read back as the same document. */
