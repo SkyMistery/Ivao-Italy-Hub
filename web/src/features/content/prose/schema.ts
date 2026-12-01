@@ -1,6 +1,7 @@
+import { normalizeUri } from 'micromark-util-sanitize-uri';
 import { Schema, type DOMOutputSpec } from 'prosemirror-model';
 
-import { PROSE_CLASSES } from '../../../shared/ui/markdownSyntax';
+import { LINK_ATTRIBUTES, PROSE_CLASSES, proseAddress } from '../../../shared/ui/markdownSyntax';
 import { isTextColour, textColourClass } from '../../../shared/ui/textColours';
 
 /**
@@ -28,6 +29,20 @@ const headingSpec = (level: number): DOMOutputSpec => {
   return [tag, { ...(className === undefined ? {} : { class: className }), 'data-level': String(level) }, 0];
 };
 
+/**
+ * ⚠️ An address is drawn the way `MarkdownContent` draws it (`proseAddress`): one the content's rule refuses is no link in the
+ * editor either. What the author wrote is kept beside it, inert, so the document read back from this HTML (the trip of a
+ * translation, §4.4) still says what was written, and the server's check on saving still sees it.
+ */
+const drawnAddress = (written: string, key: 'href' | 'src') => {
+  // Encoded first, as the renderer's own HTML is (`mdast-util-to-hast`), and then judged.
+  const drawn = proseAddress(normalizeUri(written), key);
+  return { [key]: drawn, ...(drawn === written ? {} : { 'data-written': written }) };
+};
+
+const writtenAddress = (dom: HTMLElement, key: 'href' | 'src') =>
+  dom.getAttribute('data-written') ?? dom.getAttribute(key) ?? '';
+
 export const proseSchema = new Schema({
   nodes: {
     doc: { content: 'block+' },
@@ -44,10 +59,14 @@ export const proseSchema = new Schema({
       content: 'inline*',
       attrs: { level: { default: 1, validate: 'number' } },
       defining: true,
-      parseDOM: [1, 2, 3, 4, 5, 6].map((level) => ({
-        tag: `${HEADING_TAGS[level - 1]}[data-level="${level}"]`,
-        attrs: { level },
-      })),
+      parseDOM: [
+        ...[1, 2, 3, 4, 5, 6].map((level) => ({
+          tag: `${HEADING_TAGS[level - 1]}[data-level="${level}"]`,
+          attrs: { level },
+        })),
+        // Without its level (a service that dropped the attribute), a heading is read by its tag, an `h4` as `###`.
+        ...[1, 2, 3, 5, 6].map((level) => ({ tag: HEADING_TAGS[level - 1] ?? 'h6', attrs: { level } })),
+      ],
       toDOM: (node) => headingSpec(node.attrs.level as number),
     },
 
@@ -170,7 +189,7 @@ export const proseSchema = new Schema({
         {
           tag: 'img[src]',
           getAttrs: (dom) => ({
-            src: dom.getAttribute('src') ?? '',
+            src: writtenAddress(dom, 'src'),
             alt: dom.getAttribute('alt'),
             title: dom.getAttribute('title'),
           }),
@@ -179,7 +198,7 @@ export const proseSchema = new Schema({
       toDOM: (node) => [
         'img',
         {
-          src: node.attrs.src as string,
+          ...drawnAddress(node.attrs.src as string, 'src'),
           ...(node.attrs.alt === null ? {} : { alt: node.attrs.alt as string }),
           ...(node.attrs.title === null ? {} : { title: node.attrs.title as string }),
         },
@@ -205,15 +224,17 @@ export const proseSchema = new Schema({
       parseDOM: [
         {
           tag: 'a[href]',
-          getAttrs: (dom) => ({ href: dom.getAttribute('href') ?? '', title: dom.getAttribute('title') }),
+          getAttrs: (dom) => ({ href: writtenAddress(dom, 'href'), title: dom.getAttribute('data-title') }),
         },
       ],
       toDOM: (mark) => [
         'a',
         {
-          href: mark.attrs.href as string,
-          ...(mark.attrs.title === null ? {} : { title: mark.attrs.title as string }),
+          ...drawnAddress(mark.attrs.href as string, 'href'),
+          // The page does not draw a link's title (`MarkdownContent`): it travels beside it, for the trip back.
+          ...(mark.attrs.title === null ? {} : { 'data-title': mark.attrs.title as string }),
           class: PROSE_CLASSES.link,
+          ...LINK_ATTRIBUTES,
         },
         0,
       ],
