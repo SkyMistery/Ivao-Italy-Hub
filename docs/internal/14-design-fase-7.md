@@ -232,6 +232,59 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
   arriva al pannello con i segni giusti; ⌘Z fuori dal campo toglie tutta la scrittura in un passo; una lingua vuota non riceve il testo
   dell'altra.
 - **Il contrasto** e il resto delle misure di `e2e/contrast.spec.ts` non cambiano: lo scrittore disegna con le classi del renderer.
+- **Com'è andata** (PR 7.1a, ramo `feat/7-1a-prose-converter`): **la misura del §3.2 non trova niente che fermi la PR**, quindi nessuna
+  nota sua (§3.10). I 400 testi diversi dei semi (tutte le stringhe di `locales/*/seed.json` e di `seed/**/*.json`, non solo i campi
+  `markdown`) e i 144 degli `example` di ogni blocco, del nucleo e dei moduli, tornano **scritti identici**, carattere per carattere, e
+  quindi con lo stesso HTML statico; un test lo tiene (`prose/markdown.test.ts`). Sui casi costruiti apposta (le righe del 7 novembre, i
+  casi di `MarkdownContent.test.tsx` e una cinquantina di angoli dello scrittore) il disegno è lo stesso e il testo si normalizza come il
+  §3.2 prevede. Le scelte della sessione, tutte dentro il design:
+  - ⚠️ **Le barre inverse delle librerie no.** La metà di scrittura delle due estensioni porta gli escape di tutto GFM e di tutte le
+    direttive, e avrebbe scritto `10\:30`, `Frequenza\:LIRF_APP` e `circa \~30\~ minuti`: proprio il caso che il §3.2 dice di fermare.
+    Lo scrittore tiene solo quelli che servono a questo lettore: i due punti solo dove aprirebbero un colore (`:ocean[`), la tilde solo
+    accanto a un'altra tilde. Restano quelli di CommonMark, innocui e rari: `\*` e `\_` isolati, `\[` (`4 [nota]` → `4 \[nota]`), `\<`
+    davanti all'HTML in una riga, che la pagina disegna come parole. Un test conta le barre: nessun testo dei semi e degli esempi ne
+    guadagna una.
+  - **Un colore intorno a un link resta fuori dal link.** Un documento di ProseMirror ha i segni piatti, quindi `:ocean[[pagina](/about)]`
+    e `[:ocean[pagina]](/about)` sarebbero lo stesso documento; ma la pagina li disegna diversi, perché il link ha il suo colore e un
+    colore intorno non si vede. Il convertitore toglie il colore alle parole del link che ne ha uno intorno (la pagina disegnava già
+    così), e lo tiene dentro il link, dove si vede: anche l'editor, che disegna con l'ordine dei segni, mostra quello che vedrà il
+    visitatore. Il prezzo è in una frase con un link in mezzo, `:ocean[vedi [questa](/a) pagina]`, che si riscrive in tre pezzi.
+  - **Il confronto del disegno** (`prose/drawn.tsx`, solo per le prove) è l'HTML statico di `MarkdownContent` con i blocchi esatti e,
+    dentro una riga, l'insieme dei segni di ogni pezzo di testo invece del loro annidamento (`<strong><em>` e `<em><strong>` sono la
+    stessa parola): il colore no, è quello più interno fra colore, link e codice, come lo risolve il foglio di stile. Due mutazioni lo
+    provano: senza la regola del colore intorno al link, e con gli escape delle librerie, le prove diventano rosse.
+  - **Lo schema** ha anche i nodi che la barra non ha: titoli da 1 a 6, codice in blocco, riga orizzontale, immagine, a capo forzato,
+    l'HTML su righe sue (`html_block`, disegnato come parole). Un a capo morbido è un `\n` nel testo, come lo dà il lettore. Il link a
+    una definizione (`[a][r]`) torna link in riga e la definizione sparisce, con lo stesso disegno. `spread` sugli elenchi e sulle voci
+    tiene la riga vuota che fa disegnare i paragrafi di un elenco come paragrafi. Ogni nodo si disegna come HTML e si rilegge uguale
+    (il viaggio della traduzione, §4.4, provato su tutti i testi): per questo `###` e `####`, che la pagina disegna tutti e due `h4`,
+    portano `data-level`, e il codice il suo linguaggio in `data-lang`.
+  - **Dove vivono le due metà.** Il lettore resta `hubMarkdown` in `shared/ui/markdownSyntax.ts`; lettore e scrittore dell'albero
+    (`readMarkdown`, `writeMarkdown`) stanno accanto, in `shared/ui/markdownTree.ts`, e non in `markdownSyntax.ts` come diceva il §3.10:
+    `MarkdownContent` importa quello, e la pagina di un visitatore avrebbe scaricato lo scrittore. Le classi di ogni elemento sono ora
+    scritte una volta, `PROSE_CLASSES` in `markdownSyntax.ts`, e `MarkdownContent` le legge da lì: lo stesso disegno, non un componente
+    nuovo. ProseMirror e lo scrittore non sono nel bundle (nessuna schermata li importa ancora: la 7.1b lo farà nel pezzo dell'editor).
+  - **I pacchetti**: `prosemirror-model` (MIT, 1.25.13, con `orderedmap`), e diretti quelli che arrivavano di riporto, alle versioni già
+    nel lockfile: `unified`, `remark-parse`, `mdast-util-to-markdown`, `@types/mdast`. Gli altri pacchetti di ProseMirror del §3.2
+    (`-state`, `-view`, `-commands`, `-keymap`, `-history`, `-schema-list`) li aggiunge la 7.1b, che li usa.
+  - Gli elenchi numerati si scrivono `1.`, `2.`, `3.`, come li rinumera la barra del pannello (`markdownEdits.ts`, `renumber`).
+  - **Dalla revisione del master** ([il commento sulla #565](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/565#issuecomment-7314294144)):
+    - ⚠️ **Gli indirizzi si disegnano come li disegna la pagina.** Il giudice di un indirizzo della prosa è uno, `proseAddress` in
+      `markdownSyntax.ts` (uscito da `MarkdownContent`, che ora lo usa), con gli attributi di un link verso fuori, `LINK_ATTRIBUTES`.
+      Il `toDOM` dello schema codifica l'indirizzo come l'HTML del renderer (`normalizeUri`, da cui la dipendenza diretta
+      `micromark-util-sanitize-uri`) e poi lo giudica: un indirizzo che la regola del contenuto rifiuta non è un link neanche
+      nell'editor. Quello che l'autore ha scritto viaggia accanto, inerte, in `data-written`, così il viaggio per HTML della
+      traduzione riporta il testo scritto e il controllo del server al salvataggio lo vede ancora. Il titolo di un link la pagina non
+      lo disegna, e viaggia in `data-title`. Un test confronta, su ogni testo, gli indirizzi, il `target`, il `rel` e i titoli
+      disegnati dal `DOMSerializer` dello schema e da `MarkdownContent`; senza il giudice diventa rosso.
+    - **Un link vuoto se ne va** (`[](/a)` → niente, `x [](/a) y` → `x  y`), normalizzazione accettata: un segno di ProseMirror sta
+      sulle parole, e un link senza parole non ha dove stare; la pagina lo disegnava come un `<a>` vuoto, che nessuno vede e su cui la
+      tastiera si fermava per niente. Un link intorno a un'immagine resta. Un test lo tiene.
+    - **Un titolo si rilegge anche senza `data-level`**, dal suo tag (`h2` → `#`, `h3` → `##`, `h4` → `###`, `h5`, `h6`): se il
+      servizio di traduzione toglie gli attributi `data-*`, l'unica perdita è un `####` che torna `###`. Per la 7.3: controllare che
+      Translator tenga `data-level`, `data-written`, `data-title`, `data-lang` e `data-spread`.
+    - Fra le normalizzazioni anche `***a** b*` → `*__a__ b*`: il corsivo fuori, il grassetto dentro scritto con `__`, perché lo
+      scrittore non mette `**` accanto a `*`; il disegno è lo stesso.
 
 ### 3.10 File del nucleo, nota sua
 
