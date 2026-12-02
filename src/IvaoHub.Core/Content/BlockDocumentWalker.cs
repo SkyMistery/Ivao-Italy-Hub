@@ -122,6 +122,21 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
     public static readonly IReadOnlyList<string> Backgrounds =
         ["none", "muted", "accent", "brand", "deep", "dark", "aurora", "image"];
 
+    /// <summary>
+    /// Where a section of the first level stands: in the band on the left (<c>start</c>) or on the right (<c>end</c>) of
+    /// the page; absent, it belongs to the page, as an absent <c>align</c> is the left (design 14 §5.2, Carmine's answer 8).
+    /// A band is the sections that carry its region, in the order of the body. On the envelope of the section, so every
+    /// check that walks the sections — the known type, a block's audience, the pictures, the frozen capture, the search,
+    /// the size — sees a band without being taught to, and <see cref="SupportedSchemaVersion"/> stays 1: a body written
+    /// before has no bands.
+    /// <para>The other half is <c>REGIONS</c> in <c>web/src/blocks/envelope.ts</c>, and the two agree by hand like the
+    /// layouts and the grounds do: the integration test that posts a region the server does not know keeps them agreeing.</para>
+    /// </summary>
+    public static readonly IReadOnlyList<string> Regions = ["start", "end"];
+
+    /// <summary>The layout of a band: one column, because a band is narrow (design 14 §5.3).</summary>
+    private const string BandLayout = "stacked";
+
     /// <summary>The background that needs a file of the library, named by the section's own <c>mediaId</c>.</summary>
     private const string BackgroundImage = "image";
 
@@ -308,10 +323,17 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
     /// against: the registry is composed by the modules and does not exist yet in F4.
     /// </param>
     /// <param name="isTemplate">Whether the row being validated is a template.</param>
+    /// <param name="bandBlockTypes">
+    /// The types a side band may hold — the data blocks, <see cref="BlockRegistry.DataTypes"/> — when the body may have
+    /// bands at all; <c>null</c>, the default, when it may not, and then a section with a <c>region</c> is refused
+    /// (<c>errors.body.bandNotHere</c>). Only the save of a page passes them (design 14 §5.3, Carmine's answer 9): a news
+    /// item, a document, a dashboard, an event's description and a tour's briefing never do.
+    /// </param>
     public BlockDocumentValidation ValidateEnvelope(
         JsonNode? body,
         IReadOnlyCollection<string>? knownBlockTypes = null,
-        bool isTemplate = false)
+        bool isTemplate = false,
+        IReadOnlyCollection<string>? bandBlockTypes = null)
     {
         if (body is not JsonObject root)
         {
@@ -346,6 +368,7 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
             CheckTemplateOnlyKeys(section, isTemplate, errors);
             CheckLayout(section, errors);
             CheckBackground(section, errors);
+            CheckRegion(section, bandBlockTypes, isTemplate, errors);
         }
 
         var sourceBytes = 0;
@@ -361,6 +384,11 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
             else if (knownBlockTypes is not null && !knownBlockTypes.Contains(block.Type))
             {
                 errors.Add(new BlockDocumentError("errors.body.blockTypeUnknown", block.Path));
+            }
+            else if (bandBlockTypes is not null && IsBand(section) && !bandBlockTypes.Contains(block.Type))
+            {
+                // Decided by the kind of the block's C# half, never by its props (design 14 §5.3).
+                errors.Add(new BlockDocumentError("errors.body.bandOnlyData", block.Path));
             }
 
             CheckRenderMode(block, errors);
@@ -656,6 +684,74 @@ public sealed class BlockDocumentWalker(IReadOnlyCollection<string> locales)
         if (IsUnknown(section.Node["background"], Backgrounds))
         {
             errors.Add(new BlockDocumentError("errors.body.backgroundUnknown", $"{section.Path}.background"));
+        }
+    }
+
+    /// <summary>
+    /// Whether a section is a side band: a section of the first level whose <c>region</c> is one of <see cref="Regions"/>.
+    /// A region anywhere else is refused by <see cref="CheckRegion"/>, and such a section is not a band.
+    /// </summary>
+    private static bool IsBand(BlockDocumentNode section) =>
+        section.Depth == 1
+        && section.Node["region"] is { } region
+        && !IsUnknown(region, Regions);
+
+    /// <summary>
+    /// The region of a section, checked like the layout and the ground, from a closed set (design 14 §5.3): a value
+    /// outside it, a region on a row, a band on a body that may not have one, and a band that is not one narrow column —
+    /// no rows in it, no layout but <c>stacked</c>. Each refusal is filed under the field that is wrong.
+    /// <para>What a band holds is asked twice: here, of what a template lets the page add to it (<c>allowedBlocks</c>, data
+    /// blocks only, or the page made from it would be offered a block its save refuses), and by the loop over the blocks, of
+    /// the blocks it has.</para>
+    /// </summary>
+    private static void CheckRegion(
+        BlockDocumentNode section,
+        IReadOnlyCollection<string>? bandBlockTypes,
+        bool isTemplate,
+        List<BlockDocumentError> errors)
+    {
+        if (section.Node["region"] is not { } region)
+        {
+            return;
+        }
+
+        var path = $"{section.Path}.region";
+
+        if (IsUnknown(region, Regions))
+        {
+            errors.Add(new BlockDocumentError("errors.body.regionUnknown", path));
+        }
+        else if (section.Depth > 1)
+        {
+            errors.Add(new BlockDocumentError("errors.body.regionNotTopLevel", path));
+        }
+        else if (bandBlockTypes is null)
+        {
+            errors.Add(new BlockDocumentError("errors.body.bandNotHere", path));
+        }
+        else
+        {
+            // Only a template carries the list (on a page CheckTemplateOnlyKeys refuses it already); an entry that is not
+            // text is not a data block either.
+            if (isTemplate
+                && section.Node["allowedBlocks"] is JsonArray allowed
+                && allowed.Any(entry => BlockDocumentNode.TextOf(entry) is not { } type || !bandBlockTypes.Contains(type)))
+            {
+                errors.Add(new BlockDocumentError("errors.body.bandOnlyData", $"{section.Path}.allowedBlocks"));
+            }
+
+            if (section.Node["sections"] is JsonArray { Count: > 0 })
+            {
+                errors.Add(new BlockDocumentError("errors.body.bandShape", $"{section.Path}.sections"));
+            }
+
+            // A layout the server does not know is the layout's refusal; a known one with columns is the band's.
+            if (BlockDocumentNode.TextOf(section.Node["layout"]) is { } layout
+                && Layouts.Contains(layout, StringComparer.Ordinal)
+                && !string.Equals(layout, BandLayout, StringComparison.Ordinal))
+            {
+                errors.Add(new BlockDocumentError("errors.body.bandShape", $"{section.Path}.layout"));
+            }
         }
     }
 

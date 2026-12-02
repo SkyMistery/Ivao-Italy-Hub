@@ -131,6 +131,7 @@ public sealed class BlockRegistry
 
         All = [.. _byType.Values.OrderBy(descriptor => descriptor.Type, StringComparer.Ordinal)];
         Types = [.. All.Select(descriptor => descriptor.Type)];
+        DataTypes = [.. All.Where(descriptor => descriptor.Kind == BlockKind.Data).Select(descriptor => descriptor.Type)];
     }
 
     /// <summary>Every descriptor, in a stable order so the bootstrap payload does not churn.</summary>
@@ -138,6 +139,12 @@ public sealed class BlockRegistry
 
     /// <summary>The type names, as the envelope validator wants them.</summary>
     public IReadOnlyCollection<string> Types { get; }
+
+    /// <summary>
+    /// The types of the data blocks, the only ones a side band holds (design 14 §5.3): read off each block's
+    /// <see cref="IBlockDescriptor.Kind"/>, so the envelope validator never looks inside <c>props</c> to tell.
+    /// </summary>
+    public IReadOnlyCollection<string> DataTypes { get; }
 
     public IBlockDescriptor? Find(string? type) =>
         type is not null && _byType.TryGetValue(type, out var descriptor) ? descriptor : null;

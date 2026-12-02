@@ -69,7 +69,12 @@
       "sourceNotPermitted": "Per aggiungere o cambiare il codice di un blocco interattivo serve il permesso di inserire codice.",
       "spanUnknown": "Questo blocco ha una larghezza che una dashboard non ha.",
       "alignUnknown": "Questo blocco chiede un allineamento che non esiste: a sinistra, al centro o a destra.",
-      "blockAudience": "Questo blocco è per meno lettori della pagina: toglilo, oppure rendi la pagina visibile a meno persone."
+      "blockAudience": "Questo blocco è per meno lettori della pagina: toglilo, oppure rendi la pagina visibile a meno persone.",
+      "regionUnknown": "Questa sezione chiede un posto della pagina che non esiste: la fascia a sinistra, la fascia a destra o la pagina.",
+      "regionNotTopLevel": "Solo una sezione della pagina può essere una fascia ai lati, non una sezione dentro un'altra.",
+      "bandShape": "Una fascia ai lati è una colonna stretta: niente sezioni dentro e niente colonne.",
+      "bandOnlyData": "Una fascia ai lati porta solo blocchi di dati. Sposta questo blocco nella pagina.",
+      "bandNotHere": "Solo una pagina ha le fasce ai lati. Sposta questa sezione nel corpo, oppure toglila."
     },
     "content": {
       "templateNotPublishable": "Un template non si pubblica: creane una pagina e pubblica quella.",
