@@ -730,6 +730,11 @@
       "rowBelow": "+ row below",
       "untitledRow": "Untitled row",
       "addHere": "+ Add here",
+      "write": {
+        "label": "The text of the block",
+        "empty": "Write here",
+        "missing": "Nothing in {{language}} yet — in {{other}}: “{{text}}”"
+      },
       "blankBlock": "{{block}} — nothing written yet. Fill it in on the right.",
       "dropHere": "Drop here",
       "tileWidth": {

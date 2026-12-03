@@ -730,6 +730,11 @@
       "rowBelow": "+ riga sotto",
       "untitledRow": "Riga senza titolo",
       "addHere": "+ Aggiungi qui",
+      "write": {
+        "label": "Il testo del blocco",
+        "empty": "Scrivi qui",
+        "missing": "In {{language}} non c'è ancora — in {{other}}: «{{text}}»"
+      },
       "blankBlock": "{{block}}: ancora vuoto. Compilalo nel pannello a destra.",
       "dropHere": "Lascia qui",
       "tileWidth": {

@@ -473,6 +473,7 @@ export function BlockProperties({
   onResize,
   dashboard = false,
   captures = true,
+  outsideWrites = 0,
 }: {
   block: BlockEnvelope;
   section: SectionEnvelope;
@@ -507,6 +508,11 @@ export function BlockProperties({
   dashboard?: boolean;
   /** Whether a data block of this body can be captured at all: without it, no live/frozen choice (`BodyEditor`). */
   captures?: boolean;
+  /**
+   * How many writes have reached the body from outside the form — a text written in the page (design of phase 7, §3.7), an
+   * undo, a redo: one more draws the form again.
+   */
+  outsideWrites?: number;
 }) {
   const { t, i18n } = useTranslation();
   const read = useLocalized();
@@ -516,10 +522,14 @@ export function BlockProperties({
   // with. So it is drawn again whenever the block's table is not the one the form itself last wrote (`table`, its mark),
   // and only then: what is typed into the form is that table, and nothing is drawn again under somebody typing, a heading
   // included.
+  //
+  // ⚠️ And for the same reason after every write from the page (design of phase 7, §3.7), and after an undo or a redo: the
+  // text written in the block, where the page draws it, or the one the undo brought back, is not the one the form holds, and
+  // the next keystroke here would take it back.
   const tableNow = registration?.editedAsGrid === true ? tableMarkOf(block.props) : 0;
-  const [formTable, setFormTable] = useState({ table: tableNow, drawing: 0 });
-  if (formTable.table !== tableNow) {
-    setFormTable({ table: tableNow, drawing: formTable.drawing + 1 });
+  const [formTable, setFormTable] = useState({ table: tableNow, page: outsideWrites, drawing: 0 });
+  if (formTable.table !== tableNow || formTable.page !== outsideWrites) {
+    setFormTable({ table: tableNow, page: outsideWrites, drawing: formTable.drawing + 1 });
   }
 
   // The collections a list block may name, of every department, grouped by the department that

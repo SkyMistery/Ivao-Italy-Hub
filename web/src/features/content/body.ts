@@ -50,6 +50,44 @@ export function updateBlock(body: Body, id: string, patch: Partial<BlockEnvelope
   };
 }
 
+/**
+ * The props of a block with one language of one translated field written (design of phase 7, §3.5): the writer in the page
+ * writes the language on screen, and the others stay as they were. `path` is the field's, `text` or `cards.2.title`.
+ */
+export function writtenAt(
+  props: Record<string, unknown>,
+  path: string,
+  locale: string,
+  text: string,
+): Record<string, unknown> {
+  const [step, ...rest] = path.split('.');
+  if (step === undefined) {
+    return props;
+  }
+
+  const here = props[step];
+
+  if (rest.length === 0) {
+    const value = here !== null && typeof here === 'object' && !Array.isArray(here) ? here : {};
+    return { ...props, [step]: { ...value, [locale]: text } };
+  }
+
+  if (Array.isArray(here)) {
+    const index = Number(rest[0]);
+    const entry: unknown = here[index];
+    if (!Number.isInteger(index) || entry === null || typeof entry !== 'object') {
+      return props;
+    }
+    const list = [...(here as unknown[])];
+    list[index] = writtenAt(entry as Record<string, unknown>, rest.slice(1).join('.'), locale, text);
+    return { ...props, [step]: list };
+  }
+
+  return here !== null && typeof here === 'object'
+    ? { ...props, [step]: writtenAt(here as Record<string, unknown>, rest.join('.'), locale, text) }
+    : props;
+}
+
 export function findSection(body: Body, id: string): SectionEnvelope | undefined {
   for (const section of body.sections) {
     const found = section.id === id ? section : findSection({ ...body, sections: section.sections }, id);
