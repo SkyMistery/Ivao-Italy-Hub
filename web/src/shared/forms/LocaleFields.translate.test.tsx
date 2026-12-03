@@ -18,23 +18,26 @@ import { TranslationOffer } from './TranslationOffer';
  */
 
 const LOCALES = ['en', 'it'] as const;
-const labels = { test: { fields: { title: 'Title', body: 'Body' } } };
+const labels = { test: { fields: { title: 'Title', subtitle: 'Subtitle', body: 'Body' } } };
 
 const plain = z.object({ title: localized() });
 const markdown = z.object({ body: localized().meta({ multiline: true, markdown: true }) });
 
 type Answer = { data?: unknown; error?: unknown; status: number };
 
-let answer: (body: { texts: string[] }) => Answer = ({ texts }) => ({
+let answer: (body: { texts: string[] }) => Answer | Promise<Answer> = ({ texts }) => ({
   data: { texts: texts.map((text) => `[it] ${text}`) },
   status: 200,
 });
 const post = vi.fn(
-  (_: string, init: { body: { from: string; to: string; format: string; texts: string[] } }) => {
-    const { data, error, status } = answer(init.body);
-    return Promise.resolve({ data, error, response: new Response(null, { status }) });
+  async (_: string, init: { body: { from: string; to: string; format: string; texts: string[] } }) => {
+    const { data, error, status } = await answer(init.body);
+    return { data, error, response: new Response(null, { status }) };
   },
 );
+
+// The trip the root hands down (`routes/__root.tsx`), loaded the same way.
+const loadTrip = () => import('../../features/content/prose/travel');
 
 beforeEach(() => {
   localStorage.removeItem(PRIVACY_SEEN_KEY);
@@ -49,7 +52,7 @@ afterEach(() => {
 
 function renderForm(schema: z.ZodObject, defaults: Record<string, unknown>, offered = true) {
   return renderWithProviders(
-    <TranslationOffer offered={offered}>
+    <TranslationOffer loadTrip={offered ? loadTrip : null}>
       <SchemaForm
         schema={schema}
         defaults={defaults}
@@ -160,4 +163,40 @@ test('the members limit is said in its own words', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent(/Too many requests/);
   expect(screen.getByRole('textbox')).toHaveValue('');
+});
+
+test('an answer that comes after the member wrote in that language is left out, and the field says so', async () => {
+  let deliver: (value: Answer) => void = () => undefined;
+  answer = () => new Promise<Answer>((resolve) => (deliver = resolve));
+  renderForm(plain, { title: { en: 'Flight plan', it: '' } });
+  const user = await openItalian();
+
+  await user.click(screen.getByRole('button', { name: 'Translate from English' }));
+  await user.type(screen.getByRole('textbox'), 'Piano');
+  deliver({ data: { texts: ['[it] Flight plan'] }, status: 200 });
+
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'The field changed while the translation was coming',
+  );
+  expect(screen.getByRole('textbox')).toHaveValue('Piano');
+});
+
+test('the privacy sentence is one for the whole form: once said, no field says it again', async () => {
+  const both = z.object({ title: localized(), subtitle: localized() });
+  renderForm(both, {
+    title: { en: 'Flight plan', it: '' },
+    subtitle: { en: 'Before departure', it: '' },
+  });
+  const user = userEvent.setup();
+  for (const tab of screen.getAllByRole('tab', { name: /Italian/ })) {
+    await user.click(tab);
+  }
+  expect(screen.getAllByText('The text is sent to Microsoft Translator to be translated.')).toHaveLength(2);
+
+  await user.click(screen.getAllByRole('button', { name: 'Translate from English' })[0]!);
+  await waitFor(() =>
+    expect(
+      screen.queryByText('The text is sent to Microsoft Translator to be translated.'),
+    ).not.toBeInTheDocument(),
+  );
 });

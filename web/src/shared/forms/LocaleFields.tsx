@@ -7,14 +7,11 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { LocaleTabs } from './LocaleTabs';
 import { MarkdownField } from './MarkdownField';
 import type { Suggestion } from './schema';
-import {
-  privacySeen,
-  rememberPrivacySeen,
-  translateField,
-  useTranslationOffer,
-  type FieldToTranslate,
-} from './translation';
+import { translateField, useTranslationOffer, type FieldToTranslate } from './translation';
 import { describeProblem } from './useProblemDetails';
+
+/** A field asked for, with what its target held when the member pressed: an answer to a field changed since is left out. */
+type Asked = FieldToTranslate & { readonly before: string };
 
 /**
  * One translated field, a tab per language of the division. A field is a single JSON column and
@@ -26,7 +23,8 @@ import { describeProblem } from './useProblemDetails';
  * start from it rather than from nothing. Next to it, where the installation offers it and the member
  * holds `Content.Translate`, the translate button (design of phase 7, §4.1): the other language's text
  * goes to the service, the translation comes back into this one, and whoever writes reads it before
- * saving. A refusal leaves the field as it was.
+ * saving. A refusal leaves the field as it was, and so does an answer that arrives after the member has
+ * written in that language meanwhile: what they wrote wins, and the field says the translation was left out.
  */
 export function LocaleFields({
   path,
@@ -51,19 +49,29 @@ export function LocaleFields({
   error: string | undefined;
 }) {
   const { t, i18n } = useTranslation();
-  const { register, control, setValue } = useFormContext();
+  const { register, control, setValue, getValues } = useFormContext();
   const value = (useWatch({ control, name: path }) ?? {}) as Record<string, string>;
-  const offered = useTranslationOffer();
+  const offer = useTranslationOffer();
 
-  // What leaves the hub is said next to the button until the member has pressed it once (§4.5); then it stays in its title.
-  const [privacyToSay, setPrivacyToSay] = useState(() => !privacySeen());
+  // The language whose answer was left out because the member wrote there while it was coming.
+  const [leftOut, setLeftOut] = useState<string | null>(null);
 
   const translation = useMutation({
-    mutationFn: translateField,
+    mutationFn: async (asked: Asked) => {
+      if (offer === null) {
+        throw new Error('Translation is not offered here.');
+      }
+      return translateField(asked, offer.loadTrip);
+    },
+    onMutate: () => setLeftOut(null),
     onSuccess: (translated, asked) => {
-      setValue(`${path}.${asked.to}`, translated, { shouldDirty: true, shouldValidate: true });
-      rememberPrivacySeen();
-      setPrivacyToSay(false);
+      offer?.sayPrivacyNoMore();
+      const target = `${path}.${asked.to}`;
+      if (((getValues(target) as string | undefined) ?? '') !== asked.before) {
+        setLeftOut(asked.to);
+        return;
+      }
+      setValue(target, translated, { shouldDirty: true, shouldValidate: true });
     },
   });
 
@@ -83,7 +91,7 @@ export function LocaleFields({
       error={error}
       renderContent={(locale) => {
         const sources = locales.filter((other) => other !== locale && written(other));
-        const asked: FieldToTranslate | undefined = translation.variables;
+        const asked: Asked | undefined = translation.variables;
         // The answer of a request belongs to the tab it was asked for: another tab neither waits for it nor shows its refusal.
         const here = asked?.to === locale;
         const problem = here ? describeProblem(translation.error, t, i18n.language) : null;
@@ -115,7 +123,7 @@ export function LocaleFields({
                   {t('form.copyFrom', { language: nameOf(other) })}
                 </Button>
               ))}
-              {offered &&
+              {offer !== null &&
                 sources.map((other) => (
                   <Button
                     key={`translate-${other}`}
@@ -125,7 +133,13 @@ export function LocaleFields({
                     title={t('form.translate.privacy')}
                     disabled={translation.isPending}
                     onClick={() =>
-                      translation.mutate({ text: value[other] ?? '', from: other, to: locale, markdown })
+                      translation.mutate({
+                        text: value[other] ?? '',
+                        from: other,
+                        to: locale,
+                        markdown,
+                        before: value[locale] ?? '',
+                      })
                     }
                   >
                     {translation.isPending && here && asked.from === other
@@ -135,7 +149,10 @@ export function LocaleFields({
                 ))}
             </div>
 
-            {offered && sources.length > 0 && privacyToSay && <Subtle>{t('form.translate.privacy')}</Subtle>}
+            {offer !== null && sources.length > 0 && offer.privacyToSay && (
+              <Subtle>{t('form.translate.privacy')}</Subtle>
+            )}
+            {leftOut === locale && <Subtle role="status">{t('form.translate.leftOut')}</Subtle>}
             {problem !== null && (
               <p role="alert" className="text-destructive text-sm">
                 {problem}

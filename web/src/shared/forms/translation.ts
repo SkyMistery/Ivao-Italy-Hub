@@ -20,11 +20,31 @@ export function offersTranslation(bootstrap: Bootstrap): boolean {
   return bootstrap.translation && holdsPermissionAnywhere(bootstrap, TRANSLATE_PERMISSION);
 }
 
-/** Whether the button is offered below: given by `TranslationOffer`, false where nothing gives it (a test, the embed frame). */
-export const OfferContext = createContext(false);
+/** The trip of a Markdown field as HTML (§4.4): `features/content/prose/travel.ts`, the only one there is. */
+export interface MarkdownTrip {
+  markdownToHtml(source: string): string;
+  htmlToMarkdown(html: string): string;
+}
 
-/** Whether this member may ask for a translation here. */
-export function useTranslationOffer(): boolean {
+/**
+ * How the trip is loaded, handed down by the root (`routes/__root.tsx`): `shared/` does not reach into `features/`, and the
+ * trip, which carries ProseMirror, is loaded only when somebody presses on a Markdown field.
+ */
+export type LoadMarkdownTrip = () => Promise<MarkdownTrip>;
+
+/** What a field needs to offer translation; `null` when it is not offered. */
+export interface TranslationOfferValue {
+  readonly loadTrip: LoadMarkdownTrip;
+  /** What leaves the hub is said next to the button until the member has pressed it once, in any field (§4.5). */
+  readonly privacyToSay: boolean;
+  readonly sayPrivacyNoMore: () => void;
+}
+
+/** Given by `TranslationOffer`; `null` where nothing gives it — a test, the frame of an interactive block. */
+export const OfferContext = createContext<TranslationOfferValue | null>(null);
+
+/** What this field may offer: `null` when the button is not drawn. */
+export function useTranslationOffer(): TranslationOfferValue | null {
   return useContext(OfferContext);
 }
 
@@ -38,12 +58,14 @@ export interface FieldToTranslate {
 
 /**
  * Asks the hub for the translation of one field, a list of one (§4.3). A Markdown field goes out as the HTML of the schema of
- * §3.2 and comes back through it; the trip is loaded only when somebody presses, so ProseMirror stays out of the bundle of
- * every form. A refusal is thrown as the `ApiError` every call throws: the 503 of a service that does not translate, the 429
- * of the members' limit.
+ * §3.2 and comes back through it. A refusal is thrown as the `ApiError` every call throws: the 503 of a service that does not
+ * translate, the 429 of the members' limit.
  */
-export async function translateField({ text, from, to, markdown }: FieldToTranslate): Promise<string> {
-  const trip = markdown ? await import('../../features/content/prose/travel') : null;
+export async function translateField(
+  { text, from, to, markdown }: FieldToTranslate,
+  loadTrip: LoadMarkdownTrip,
+): Promise<string> {
+  const trip = markdown ? await loadTrip() : null;
 
   const answer = unwrap(
     await api.POST('/api/translate', {

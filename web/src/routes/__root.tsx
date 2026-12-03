@@ -11,6 +11,12 @@ import { DivisionTitle } from '../shared/seo/PageMetadata';
 import { NotFound, RouteError } from '../shared/ui';
 
 /**
+ * The trip of a Markdown field to the translator (design of phase 7, §4.4), handed to the forms from here so that `shared/`
+ * does not reach into `features/`; loaded only when somebody presses, so ProseMirror stays out of every form's bundle.
+ */
+const loadMarkdownTrip = () => import('../features/content/prose/travel');
+
+/**
  * The root of the route tree, and the only place the bootstrap is loaded.
  *
  * `GET /api/me` answers everything the client needs in order to draw itself — the division, the
@@ -81,7 +87,7 @@ function Root() {
   return (
     <DivisionTitle division={bootstrap.division}>
       {/* Whether a translated field offers «Translate from …» (design of phase 7, §4.1): the installation and the member. */}
-      <TranslationOffer offered={offersTranslation(bootstrap)}>
+      <TranslationOffer loadTrip={offersTranslation(bootstrap) ? loadMarkdownTrip : null}>
         <Outlet />
       </TranslationOffer>
     </DivisionTitle>
