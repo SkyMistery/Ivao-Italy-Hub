@@ -61,6 +61,7 @@ import {
   TABLE_ROW_STYLES,
 } from './schemas';
 import { siteMapTree, type SiteMapData, type SiteMapNode } from './siteMap';
+import { Written } from './written';
 
 /**
  * How the blocks of the core are drawn (design M0 §5.4, design M1 §1). All but one draw what an
@@ -228,7 +229,11 @@ function accentOf(props: Record<string, unknown>): (typeof ACCENTS)[number] {
 
 export function HeadingBlock({ props }: BlockComponentProps) {
   const read = useLocalized();
-  const written = read(text(props, 'text'));
+  const written = (
+    <Written field="text" as="line">
+      {read(text(props, 'text'))}
+    </Written>
+  );
   const level = typeof props.level === 'number' ? props.level : 2;
 
   switch (level) {
@@ -247,7 +252,11 @@ export function HeadingBlock({ props }: BlockComponentProps) {
 
 export function TextBlock({ props }: BlockComponentProps) {
   const read = useLocalized();
-  return <MarkdownContent source={read(text(props, 'markdown'))} />;
+  return (
+    <Written field="markdown" as="prose">
+      <MarkdownContent source={read(text(props, 'markdown'))} />
+    </Written>
+  );
 }
 
 // ---- callout ---------------------------------------------------------------------------------
@@ -286,9 +295,17 @@ export function CalloutBlock({ props }: BlockComponentProps) {
   return (
     <AlertRoot variant={variant} className={className}>
       <Icon aria-hidden className="size-4" />
-      {title === '' ? null : <AlertTitle>{title}</AlertTitle>}
+      {title === '' ? null : (
+        <AlertTitle>
+          <Written field="title" as="line">
+            {title}
+          </Written>
+        </AlertTitle>
+      )}
       <AlertDescription className={title === '' ? 'mt-0' : undefined}>
-        <MarkdownContent source={read(text(props, 'text'))} />
+        <Written field="text" as="prose">
+          <MarkdownContent source={read(text(props, 'text'))} />
+        </Written>
       </AlertDescription>
     </AlertRoot>
   );

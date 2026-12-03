@@ -5,6 +5,8 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -40,6 +42,7 @@ import {
   type SortableBinding,
 } from './picking';
 import { sizeOf, snapped } from './size';
+import { BlockWritingContext, type WritingState } from './writing';
 
 /**
  * Drawing a page. The same component renders the published version for a visitor and the draft in
@@ -958,6 +961,26 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
   const { t } = useTranslation();
   const registration = registry.blocks.find((candidate) => candidate.type === block.type);
 
+  // Which of its texts is being written where the page draws it (design of phase 7, §3.3), and where the writer's bar goes.
+  // Only while the block is picked, and only where the editor hands a writer: let go of it, or a locked body, and nothing is.
+  const picked = picking?.selected === block.id;
+  const writes = picking?.Writer !== undefined && picking.onWrite !== undefined;
+  const [writing, setWriting] = useState<WritingState | null>(null);
+  const [writersBar, setWritersBar] = useState<HTMLElement | null>(null);
+  if (writing !== null && (!picked || !writes)) {
+    setWriting(null);
+  }
+
+  // The door of a block with nothing written in it (§3.5): its first text drawn takes the cursor. A block whose component
+  // has no text written in the page (a button, a picture) has none to take it, and goes back to its placeholder before the
+  // page is painted — its children's effects run before this one.
+  const claimed = useRef(false);
+  useLayoutEffect(() => {
+    if (writing !== null && writing.field === null && !claimed.current) {
+      setWriting(null);
+    }
+  }, [writing]);
+
   const content =
     registration === undefined ? (
       staff ? (
@@ -1011,17 +1034,36 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
     picking.selected === block.id ? (picking.actions?.({ kind: 'block', id: block.id }) ?? []) : [];
 
   // Nothing written in it yet: a placeholder in its place, so a block just added is seen to be
-  // there. Gone the moment something is written (`Picking.blank`).
+  // there. Gone the moment something is written (`Picking.blank`), and while somebody writes in it.
   const blank = picking.blank?.(block) ?? null;
   const shown =
-    blank === null ? (
+    blank === null || writing !== null ? (
       drawn
     ) : (
-      <div className="border-border text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm">
+      <div
+        data-blank=""
+        className="border-border text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm"
+      >
         {registration === undefined ? null : <registration.icon aria-hidden className="size-4 shrink-0" />}
         <span>{t('content.editor.blankBlock', { block: blank })}</span>
       </div>
     );
+
+  // What the `Written` texts of this block are told: which one is written, where its bar goes, and how to stop.
+  const blockWriting = {
+    block,
+    writing,
+    bar: writersBar,
+    claim: (field: string) => {
+      claimed.current = true;
+      setWriting((now) => (now !== null && now.field === null ? { field, at: null } : now));
+    },
+    stop: () => setWriting(null),
+  };
+
+  // The text a click landed on, when it is one the page writes (`Written`), of this block picked.
+  const textOf = (target: EventTarget): Element | null =>
+    writes && picked && target instanceof Element ? target.closest('[data-written]') : null;
 
   const draw = (draggable: SortableBinding | null) => (
     <div
@@ -1029,9 +1071,13 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
       {...(picking.selected === block.id ? { 'data-picked': '' } : {})}
       {...(draggable === null ? {} : { ref: draggable.setNodeRef, style: draggable.style })}
       className={`relative rounded-sm ${ring(picking, block.id)}`}
-      // A double click opens the block: picked, and the cursor in its first field.
+      // A double click opens the block: picked, and the cursor in its first field. On a text the page writes, the two
+      // clicks of it have already picked the block and put the cursor in the text (§3.3): it stays there.
       onDoubleClick={(event) => {
         event.stopPropagation();
+        if (textOf(event.target) !== null) {
+          return;
+        }
         picking.onOpen?.('block', block.id);
       }}
       // ⚠️ The **capture** phase, and both `preventDefault` and `stopPropagation`. A block is not
@@ -1040,24 +1086,68 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
       // of carrying whoever is composing out of the editor with unsaved changes — and stopping it
       // there is what leaves the section pickable by its own space. The bar of commands drawn on a
       // picked block is the one thing inside it that is meant to be clicked, and is let through.
+      //
+      // And a second road through (design of phase 7, §3.3): on a block already picked, a click on one of its texts the
+      // page writes starts writing there, at the point clicked, and a click on the placeholder of a block with nothing
+      // written in it starts in its first text; a click inside the writer is the writer's own, and goes on to it. The
+      // first click on a block still only picks it.
       onClickCapture={(event) => {
         if (event.target instanceof Element && event.target.closest('[data-chrome]') !== null) {
           return;
         }
 
+        const text = textOf(event.target);
+        if (text?.hasAttribute('data-writing') === true) {
+          event.stopPropagation();
+          return;
+        }
+
         stopClick(event);
+
+        const field = text?.getAttribute('data-written') ?? null;
+        if (field !== null) {
+          setWriting({ field, at: { x: event.clientX, y: event.clientY } });
+          return;
+        }
+
+        if (
+          writes &&
+          picked &&
+          blank !== null &&
+          event.target instanceof Element &&
+          event.target.closest('[data-blank]') !== null
+        ) {
+          claimed.current = false;
+          setWriting({ field: null, at: null });
+          return;
+        }
+
         picking.onPick('block', block.id);
       }}
     >
+      {/* ⚠️ The drawing first, the commands after it: both bars are out of the flow, so the order changes nothing on screen,
+          but a heading of Atmosphere drops its top margin only as the first child (`first:mt-0`), and a bar before it made
+          the heading jump down when the block was picked — and the second click of a double click land on nothing (§3.3). */}
+      <BlockWritingContext.Provider value={blockWriting}>{shown}</BlockWritingContext.Provider>
       {picking.selected === block.id ? (
-        <PickedBar
-          name={registration === undefined ? block.type : t(registration.editorLabelKey)}
-          actions={actions}
-          // A block nothing may be done to — one of a locked section — is not dragged either.
-          handle={actions.length === 0 ? undefined : draggable?.handle}
-        />
+        writing === null ? (
+          <PickedBar
+            name={registration === undefined ? block.type : t(registration.editorLabelKey)}
+            actions={actions}
+            // A block nothing may be done to — one of a locked section — is not dragged either.
+            handle={actions.length === 0 ? undefined : draggable?.handle}
+          />
+        ) : (
+          // While somebody writes, the writer's bar takes the place of the block's commands (§3.6): a block being written
+          // is not dragged. Above its corner and out of the flow, so nothing on the page moves when it appears.
+          <div
+            ref={setWritersBar}
+            data-chrome=""
+            className="absolute right-2 bottom-[calc(100%+0.25rem)] z-40 max-w-[calc(100%-1rem)]"
+            onClick={(event) => event.stopPropagation()}
+          />
+        )
       ) : null}
-      {shown}
     </div>
   );
 
