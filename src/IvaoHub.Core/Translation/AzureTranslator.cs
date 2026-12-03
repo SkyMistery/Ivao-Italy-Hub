@@ -18,7 +18,7 @@ namespace IvaoHub.Core.Translation;
 /// <para>What leaves the hub is the texts and the two languages, and nothing else (§4.5): no VID, no name of whoever asks, no
 /// identifier of the row.</para>
 /// </summary>
-public sealed class AzureTranslator(HttpClient http, IOptions<TranslatorOptions> options, ILogger<AzureTranslator> logger)
+public sealed class AzureTranslator(HttpClient http, IOptionsMonitor<TranslatorOptions> options, ILogger<AzureTranslator> logger)
     : ITranslator
 {
     /// <summary>The header of the key, named by the service.</summary>
@@ -38,7 +38,8 @@ public sealed class AzureTranslator(HttpClient http, IOptions<TranslatorOptions>
         ArgumentNullException.ThrowIfNull(to);
         ArgumentNullException.ThrowIfNull(texts);
 
-        var settings = options.Value;
+        // The monitor, not a snapshot: a key written into secrets/ counts without a restart, as /api/me and the endpoint read it.
+        var settings = options.CurrentValue;
         if (!settings.IsConfigured)
         {
             throw new TranslationUnavailableException("The translation service is not configured.");
@@ -63,16 +64,16 @@ public sealed class AzureTranslator(HttpClient http, IOptions<TranslatorOptions>
                     string.Create(CultureInfo.InvariantCulture, $"The translation service answered {(int)response.StatusCode}."));
             }
 
-            var results = await response.Content.ReadFromJsonAsync<List<TranslatedText>>(cancellationToken);
+            var results = await response.Content.ReadFromJsonAsync<List<TranslatedText?>>(cancellationToken);
             if (results is null
                 || results.Count != texts.Count
-                || results.Any(result => result.Translations is not [{ Text: not null }]))
+                || results.Any(result => result?.Translations is not [{ Text: not null }]))
             {
                 logger.LogWarning("The translation service answered {Count} results for {Expected} texts.", results?.Count ?? 0, texts.Count);
                 throw new TranslationUnavailableException("The translation service did not answer one translation per text.");
             }
 
-            return [.. results.Select(result => result.Translations![0].Text!)];
+            return [.. results.Select(result => result!.Translations![0].Text!)];
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested
             && (OutboundFailure.CouldNotReach(exception) || exception is JsonException))

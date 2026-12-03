@@ -21,7 +21,7 @@ namespace IvaoHub.IntegrationTests;
 /// <summary>
 /// <c>POST /api/translate</c> (design <c>14-design-fase-7.md</c> §4.2–§4.3): with a key, a double of the translator answers and
 /// nothing ever reaches Azure; without one, the address does not exist and <c>/api/me</c> says so. Who asks holds
-/// <c>Content.Translate</c>, from their position or from a grant. VIDs 774001–774004; no row is written but the users and one
+/// <c>Content.Translate</c>, from their position or from a grant. VIDs 774001–774005; no row is written but the users and one
 /// grant, which stay the same from run to run.
 /// </summary>
 [Collection(MariaDbCollection.Name)]
@@ -31,6 +31,7 @@ public sealed class TranslationEndpointTests(MariaDbFixture mariaDb) : IAsyncLif
     private const int AdvisorVid = 774002;
     private const int MemberVid = 774003;
     private const int GrantedMemberVid = 774004;
+    private const int SuperadminVid = 774005;
 
     private static readonly Uri Translate = new(TranslationEndpoints.Pattern, UriKind.Relative);
     private static readonly Uri Me = new("/api/me", UriKind.Relative);
@@ -49,6 +50,7 @@ public sealed class TranslationEndpointTests(MariaDbFixture mariaDb) : IAsyncLif
         await SeedUserAsync(AdvisorVid, "IT-EA1", token);
         await SeedUserAsync(MemberVid, null, token);
         await SeedUserAsync(GrantedMemberVid, null, token);
+        await SeedUserAsync(SuperadminVid, null, token, isSuperadmin: true);
         await GrantAsync(GrantedMemberVid, CorePermissions.ContentTranslate, Department.TD, token);
     }
 
@@ -85,7 +87,8 @@ public sealed class TranslationEndpointTests(MariaDbFixture mariaDb) : IAsyncLif
     {
         var token = TestContext.Current.CancellationToken;
 
-        foreach (var vid in new[] { CoordinatorVid, AdvisorVid, GrantedMemberVid })
+        // The superadmin holds every permission, this one too, with no position and no grant.
+        foreach (var vid in new[] { CoordinatorVid, AdvisorVid, GrantedMemberVid, SuperadminVid })
         {
             using var client = await SignedInAsync(_withKey, vid, token);
             using var allowed = await PlainAsync(client, "ciao", token);
@@ -221,7 +224,7 @@ public sealed class TranslationEndpointTests(MariaDbFixture mariaDb) : IAsyncLif
         return client;
     }
 
-    private async Task SeedUserAsync(int vid, string? position, CancellationToken cancellationToken)
+    private async Task SeedUserAsync(int vid, string? position, CancellationToken cancellationToken, bool isSuperadmin = false)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<HubDbContext>();
@@ -236,7 +239,7 @@ public sealed class TranslationEndpointTests(MariaDbFixture mariaDb) : IAsyncLif
 
         user.FirstName = "Test";
         user.LastName = "Translation";
-        user.IsSuperadmin = false;
+        user.IsSuperadmin = isSuperadmin;
         user.IsStaff = position is not null;
         user.SecurityStamp = SuperadminService.NewStamp();
         user.UpdatedAt = clock.UtcNow;

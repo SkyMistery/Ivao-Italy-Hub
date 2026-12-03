@@ -76,7 +76,7 @@ public static class TranslationEndpoints
 
     private static async Task<IResult> TranslateAsync(
         TranslationRequestDto body,
-        IOptions<TranslatorOptions> translator,
+        IOptionsMonitor<TranslatorOptions> translator,
         IOptions<DivisionOptions> division,
         ITranslator service,
         ICurrentUser currentUser,
@@ -84,7 +84,7 @@ public static class TranslationEndpoints
         HttpContext http)
     {
         // An installation without a key offers no translation: the address does not exist for it (§4.2).
-        if (!translator.Value.IsConfigured)
+        if (!translator.CurrentValue.IsConfigured)
         {
             return TypedResults.NotFound();
         }
