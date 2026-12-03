@@ -10,8 +10,9 @@ import { proseSchema } from './schema';
  * HTML (`DOMSerializer`), and the answer HTML → document (`DOMParser`) → Markdown (`docToMarkdown`). No new dependency, no
  * second converter.
  *
- * ⚠️ Code — in a line or in a block — goes out marked `notranslate`, which the service leaves as it is: a callsign or an ICAO
- * code stays what it was. That is the `toDOM` of the trip, not of the page, so it lives here and the schema does not change.
+ * ⚠️ Code — in a line or in a block — and HTML written on lines of its own go out marked `notranslate`, which the service
+ * leaves as it is: a callsign or an ICAO code stays what it was. That is the `toDOM` of the trip, not of the page, so it lives
+ * here and the schema does not change.
  */
 
 const NO_TRANSLATE = 'notranslate';
@@ -31,6 +32,8 @@ const travel = new DOMSerializer(
         },
         ['code', 0],
       ] satisfies DOMOutputSpec,
+    // HTML written on lines of its own, which the page draws as the words that were written: not words to translate.
+    html_block: () => ['div', { 'data-html': '', class: NO_TRANSLATE }, 0] satisfies DOMOutputSpec,
   },
   {
     ...marks,
@@ -42,8 +45,10 @@ const parser = ProseParser.fromSchema(proseSchema);
 
 /** A Markdown text as the HTML the service is sent. */
 export function markdownToHtml(source: string): string {
-  const host = document.createElement('div');
-  host.appendChild(travel.serializeFragment(markdownToDoc(source).content));
+  // Built in a document of its own: in the page's, a picture starts loading as soon as its element exists.
+  const inert = document.implementation.createHTMLDocument('');
+  const host = inert.createElement('div');
+  host.appendChild(travel.serializeFragment(markdownToDoc(source).content, { document: inert }));
   return host.innerHTML;
 }
 

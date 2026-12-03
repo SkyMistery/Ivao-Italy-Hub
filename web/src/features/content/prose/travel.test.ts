@@ -33,6 +33,14 @@ describe('the trip of a translation', () => {
     expect(html).toContain('<pre class="notranslate"><code>LIRF 121.7</code></pre>');
   });
 
+  test('HTML written on lines of its own goes out marked too, and comes back as it was', () => {
+    const source = '<div>\nLIRF 121.7\n</div>\n\ndopo';
+    const html = markdownToHtml(source);
+
+    expect(html).toContain('<div data-html="" class="notranslate">');
+    expect(htmlToMarkdown(html)).toBe(written(source));
+  });
+
   test('the translated words come back with their marks', () => {
     expect(
       htmlToMarkdown('<p><strong>Welcome</strong> to the <em>division</em></p><ul><li><p>one</p></li></ul>'),
