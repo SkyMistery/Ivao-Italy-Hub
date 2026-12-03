@@ -301,9 +301,15 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
     `Written` (un pulsante) torna al segnaposto prima che la pagina si dipinga (`useLayoutEffect`).
   - **Lo scrittore** (`features/content/prose/PageWriter.tsx`) parte da `props[campo][lingua sullo schermo]`; vuoto, mostra
     «In inglese non c'è ancora — in italiano: «…»» e, nella barra, «Copia dall'italiano», che è una scrittura come le altre.
+    Il testo dell'altra lingua è citato come si legge, senza i segni del Markdown (`plainOf`).
     Scrive solo se il documento è cambiato (`docChanged`): aprire e uscire non riscrive il blocco. Una pausa è quella del
     pannello (150 ms). Un `line` ha uno schema suo (`prose/line.ts`, `doc: text*`), testo semplice, senza barra; Invio ed Esc
     escono. La barra va in un posto che `BlockView` le dà al posto di `PickedBar` (un portal), sopra l'angolo del blocco.
+    ⚠️ **Sotto, se sopra non c'è posto**: il primo blocco della prima sezione ha sopra di sé circa 30 px d'aria, la barra
+    è alta 38 px e il riquadro dell'anteprima taglia, quindi la barra veniva tagliata in alto. `WritersBarSlot` misura l'aria
+    fra il blocco e il primo antenato che taglia (mai il posto della barra stessa, che la farebbe saltare avanti e
+    indietro) e, se non basta, mette la barra sotto il blocco; l'e2e lo controlla, e una mutazione che la tiene sempre
+    sopra lo fa fallire.
   - ⚠️ **Il portal e l'albero di React.** Un clic nella barra, o nelle sue due liste, risale l'albero di React — non il DOM —
     fino alla sezione intorno al blocco, che lo prendeva come una scelta di sé e chiudeva la scrittura. La barra ferma `click`
     e `dblclick` come fa `PickedBar`. Allo stesso modo l'uscita per il fuoco: `onBlur` arma un'uscita a tempo zero, `onFocus`
