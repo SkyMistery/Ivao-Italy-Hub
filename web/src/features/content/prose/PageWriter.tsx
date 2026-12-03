@@ -214,7 +214,7 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
       : t('content.editor.write.missing', {
           language: nameOf(locale),
           other: nameOf(other.locale),
-          text: excerpt(other.text),
+          text: excerpt(mode === 'prose' ? plainOf(other.text) : other.text),
         });
 
   const Frame = mode === 'line' ? 'span' : 'div';
@@ -285,6 +285,12 @@ const PAUSE = 150;
 
 /** The frame `MarkdownContent` draws a text in, so that the page does not move when the writer takes its place. */
 const PROSE_FRAME = 'flex flex-col gap-3 leading-relaxed';
+
+/** A Markdown text as it reads, without its signs: what the hint quotes of the other language. */
+function plainOf(markdown: string): string {
+  const doc = markdownToDoc(markdown);
+  return doc.textBetween(0, doc.content.size, ' ', ' ');
+}
 
 /** The beginning of the other language's text, on one line. */
 function excerpt(text: string): string {

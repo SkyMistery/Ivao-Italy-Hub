@@ -60,10 +60,13 @@ test('opened and left with nothing written, it writes nothing: a block is rewrit
   expect(onWrite).not.toHaveBeenCalled();
 });
 
-test('a language still empty says what the other has, and copies it as a write of this one', () => {
-  const { onWrite } = writer({ value: '', others: [{ locale: 'it', text: 'Chi **siamo**' }] });
+const ITALIAN = 'Chi **siamo**\n\n- noi';
 
-  expect(screen.getByText(/Chi \*\*siamo\*\*/)).toBeInTheDocument();
+test('a language still empty says what the other has, and copies it as a write of this one', () => {
+  const { onWrite } = writer({ value: '', others: [{ locale: 'it', text: ITALIAN }] });
+
+  // As it reads, without the Markdown's signs, on one line.
+  expect(screen.getByText(/Chi siamo noi/)).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: /Italian/ }));
   act(() => {
@@ -71,7 +74,7 @@ test('a language still empty says what the other has, and copies it as a write o
   });
 
   expect(onWrite).toHaveBeenCalledTimes(1);
-  expect(onWrite.mock.calls[0]?.[0]).toBe('Chi **siamo**');
+  expect(onWrite.mock.calls[0]?.[0]).toBe(ITALIAN);
 });
 
 test('every write of one stay is the same gesture, and the one left in the pause goes on the way out', () => {
