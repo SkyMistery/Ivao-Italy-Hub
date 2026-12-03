@@ -501,6 +501,25 @@ per HTML. Nessuna nota sua.
   toccano la pagina). Che Microsoft tenga `data-level`, `data-written`, `data-title`, `data-lang` e `data-spread` (§3.9) **non è
   verificato** senza una chiave: se li toglie, si perde quello che la 7.1a ha già detto (un `####` che torna `###`, l'indirizzo
   scritto dove la pagina ne disegna un altro).
+- **La revisione** ([commento del master](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/568#issuecomment-7379884377)):
+  - `shared/` non importa più da `features/`: `shared/forms/translation.ts` conosce solo la forma del viaggio
+    (`MarkdownTrip`, `LoadMarkdownTrip`), e il caricatore — l'`import()` di `travel.ts` — lo scrive la radice
+    (`routes/__root.tsx`), che lo passa a `TranslationOffer` (`loadTrip`, `null` quando il tasto non si offre).
+  - Anche l'HTML scritto su righe sue (`html_block`) parte `notranslate`: la pagina lo disegna come parole scritte, non da
+    tradurre.
+  - `markdownToHtml` scrive l'HTML in un documento suo (`document.implementation.createHTMLDocument`), non in quello della
+    pagina, dove un'immagine comincia a caricarsi appena il suo elemento esiste.
+  - **Una risposta che arriva dopo che chi scrive ha scritto in quella lingua resta fuori**: il campo ricorda che cosa c'era
+    quando si è premuto, e se ora c'è altro la traduzione non entra e il campo lo dice (`form.translate.leftOut`). Si è scelto
+    questo e non il campo fermo durante la richiesta: chi scrive non perde la tastiera mentre il servizio risponde.
+  - La frase della privacy è **uno stato per tutto l'albero**, in `TranslationOffer`: tradotto un campo, non la dice più nessuno.
+  - Il comportamento «la traduzione sostituisce un campo già scritto, senza chiedere» **resta com'è** finché Carmine non
+    risponde: la domanda gliela porta il master.
+  - Prove nuove: `translation.test.ts` (`offersTranslation`: chiave e permesso, anche da un grant su una riga; senza chiave
+    niente; senza permesso niente), in `travel.test.ts` l'`html_block` `notranslate` con andata e ritorno, e in
+    `LocaleFields.translate.test.tsx` la risposta lasciata fuori (presa da una mutazione che toglie il controllo) e la frase
+    della privacy detta una volta per due campi. La prova di `LocaleFields` carica il viaggio come la radice: è una prova, che
+    compone quello che compone la radice.
 
 ## 5. Le fasce ai lati (voce 10)
 
