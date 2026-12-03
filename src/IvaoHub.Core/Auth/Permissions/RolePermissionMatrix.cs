@@ -23,6 +23,7 @@ public static class RolePermissionMatrix
         [
             CorePermissions.ContentView,
             CorePermissions.ContentEdit,
+            CorePermissions.ContentTranslate,
             CorePermissions.ContentPublish,
             CorePermissions.ContentManageTemplates,
             CorePermissions.LinksView,
@@ -41,6 +42,7 @@ public static class RolePermissionMatrix
         [
             CorePermissions.ContentView,
             CorePermissions.ContentEdit,
+            CorePermissions.ContentTranslate,
             CorePermissions.ContentPublish,
             CorePermissions.ContentManageTemplates,
             CorePermissions.LinksView,
@@ -59,6 +61,7 @@ public static class RolePermissionMatrix
         [
             CorePermissions.ContentView,
             CorePermissions.ContentEdit,
+            CorePermissions.ContentTranslate,
             CorePermissions.LinksView,
             CorePermissions.LinksEdit,
             CorePermissions.MediaView,
