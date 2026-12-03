@@ -463,6 +463,41 @@ si leggono meglio a parte: la **7.3a** è il nucleo del server (questa), la **7.
   (`AzureTranslatorTests`); nessuna chiama Azure, e in nessun posto c'è una chiave vera. Il controllo del §3.9 per la 7.3 — che
   Translator tenga gli attributi `data-*` — resta della 7.3b e, senza una chiave, **non è verificato**.
 
+**Com'è andata** (PR 7.3b, ramo `feat/7-3b-translate-button`, in coda dopo la 7.3a). Il tasto nel form generato e il viaggio
+per HTML. Nessuna nota sua.
+
+- **Il tasto**: «Translate from English» / «Traduci da inglese», sotto ogni campo tradotto di `LocaleFields`, accanto a «Copia da»
+  e alle stesse condizioni (l'altra lingua è scritta), e solo se l'installazione ha la chiave e chi scrive ha `Content.Translate`
+  da qualche parte (`offersTranslation`, in `shared/forms/translation.ts`). Il testo italiano è «Traduci da {lingua}» e non
+  «Traduci dall'italiano» del §4.1: è la forma di «Copia da» accanto, e regge ogni lingua che una divisione aggiunge
+  («dall'tedesco» no). La traduzione **sostituisce** quello che c'è nella lingua aperta, come la copia; il campo diventa sporco e
+  chi scrive la rilegge prima di salvare. Mentre aspetta, il tasto dice «Traduzione in corso…» e tutti i tasti di traduzione del
+  campo si fermano. Un rifiuto lascia il campo com'era e lo dice sotto i tasti, con `describeProblem`: il 503 con il titolo che
+  il server ha già scritto nella lingua di chi chiede, il 429 con le parole del limite dei membri (`errors.tooManyRequests.title`).
+- **Chi lo vede** arriva al form come il nome della divisione arriva al titolo della scheda: un contesto dato **una volta alla
+  radice** (`TranslationOffer` in `routes/__root.tsx`, da `/api/me`), letto da `useTranslationOffer`. Nessuna schermata passa una
+  proprietà nuova a `SchemaForm`; dove nessuno lo dà (una prova, la cornice di un blocco interattivo) il tasto non c'è.
+- **Il viaggio** (§4.4) è `features/content/prose/travel.ts`, accanto allo schema della 7.1a, che **non cambia**:
+  `markdownToHtml` con un `DOMSerializer` del viaggio costruito sui nodi e i segni dello schema, dove il codice nella riga è
+  `<code class="notranslate">` e il codice in blocco `<pre class="notranslate">`; `htmlToMarkdown` con il `DOMParser` dello schema
+  e `preserveWhitespace: 'full'`, come la prova della 7.1a. ⚠️ La risposta del servizio si legge in un documento suo (il
+  `DOMParser` del browser), che non esegue script e non carica immagini: un `innerHTML` su un `div`, anche staccato, carica le
+  immagini e ne esegue gli `onerror`.
+- **ProseMirror resta fuori dal bundle dei form**: `translateField` carica il viaggio con un `import()` solo quando qualcuno preme
+  un campo Markdown. La build lo mette in un pezzo suo (`travel-*.js`, 84 kB, 26 kB compressi).
+- **La frase della privacy** (§4.5) sta accanto al tasto finché chi scrive non ha tradotto una volta, poi resta nel `title` del
+  tasto: «la prima volta che compare» letto come «finché non l'ha usato». Il ricordo è in `localStorage`
+  (`hub.translation.privacySeen`), come le larghezze dei pannelli dell'editor, e senza `localStorage` la frase resta sempre.
+- **Fuori da questa PR**: il tasto nello scrittore della pagina sulla lingua vuota (§4.1, §3.5) è dei file della 7.1b
+  (`Written`, `BodyEditor`), che corre accanto: viene dopo il suo merge, con la 7.4 che tocca già `BodyEditor`.
+- **Le prove**: `LocaleFields.translate.test.tsx` (nessun tasto senza l'offerta; un campo semplice va `plain` e torna nella lingua
+  vuota; la frase sparisce dopo il primo uso e resta nel `title`; un campo Markdown va `html` con il codice `notranslate` e torna
+  Markdown; il 503 e il 429 lasciano il campo com'era e lo dicono), con `api.POST` finto; `travel.test.ts` (andata e ritorno di
+  nove forme, il `notranslate`, una risposta senza gli attributi `data-*`, una risposta con uno script e un `onerror` che non
+  toccano la pagina). Che Microsoft tenga `data-level`, `data-written`, `data-title`, `data-lang` e `data-spread` (§3.9) **non è
+  verificato** senza una chiave: se li toglie, si perde quello che la 7.1a ha già detto (un `####` che torna `###`, l'indirizzo
+  scritto dove la pagina ne disegna un altro).
+
 ## 5. Le fasce ai lati (voce 10)
 
 ### 5.1 Che cosa
