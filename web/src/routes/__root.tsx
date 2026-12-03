@@ -3,6 +3,8 @@ import { Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 
 import { createBuildWatch } from '../app/newBuild';
 import { bootstrapQuery } from '../features/me/queries';
+import { offersTranslation } from '../shared/forms/translation';
+import { TranslationOffer } from '../shared/forms/TranslationOffer';
 import { useDivisionLanguage } from '../shared/i18n/useDivisionLanguage';
 import { setDateFormat } from '../shared/i18n/useMoment';
 import { DivisionTitle } from '../shared/seo/PageMetadata';
@@ -78,7 +80,10 @@ function Root() {
 
   return (
     <DivisionTitle division={bootstrap.division}>
-      <Outlet />
+      {/* Whether a translated field offers «Translate from …» (design of phase 7, §4.1): the installation and the member. */}
+      <TranslationOffer offered={offersTranslation(bootstrap)}>
+        <Outlet />
+      </TranslationOffer>
     </DivisionTitle>
   );
 }

@@ -123,6 +123,11 @@
   "form": {
     "empty": "Vuoto",
     "copyFrom": "Copia da {{language}}",
+    "translate": {
+      "from": "Traduci da {{language}}",
+      "pending": "Traduzione in corso…",
+      "privacy": "Il testo viene mandato a Microsoft Translator per la traduzione."
+    },
     "markdown": {
       "bar": "Formattazione del testo",
       "bold": "Grassetto (Ctrl+B)",
