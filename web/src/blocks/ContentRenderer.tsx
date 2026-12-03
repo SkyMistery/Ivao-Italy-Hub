@@ -1139,13 +1139,8 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
           />
         ) : (
           // While somebody writes, the writer's bar takes the place of the block's commands (§3.6): a block being written
-          // is not dragged. Above its corner and out of the flow, so nothing on the page moves when it appears.
-          <div
-            ref={setWritersBar}
-            data-chrome=""
-            className="absolute right-2 bottom-[calc(100%+0.25rem)] z-40 max-w-[calc(100%-1rem)]"
-            onClick={(event) => event.stopPropagation()}
-          />
+          // is not dragged.
+          <WritersBarSlot onSlot={setWritersBar} />
         )
       ) : null}
     </div>
@@ -1159,6 +1154,63 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
       {draw}
     </Draggable>
   );
+}
+
+/**
+ * Where the writer's bar goes (design of phase 7, §3.6): above the corner of the block and out of the flow, so nothing on the
+ * page moves when it appears, and the text being written is not under it.
+ *
+ * ⚠️ Unless there is no room above: the first block of the first section sits against the preview's frame, which clips, and
+ * the air above it is lower than the bar. Then the bar goes under the block. Measured on the block and on the nearest
+ * ancestor that clips, never on the bar's own place, which would move it back and forth.
+ */
+function WritersBarSlot({ onSlot }: { onSlot: (element: HTMLElement | null) => void }) {
+  const own = useRef<HTMLDivElement | null>(null);
+  const [below, setBelow] = useState(false);
+
+  useEffect(() => {
+    const slot = own.current;
+    const block = slot?.parentElement;
+    if (slot === null || block === null || block === undefined) {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      const frame = clippingAncestor(block);
+      const room = block.getBoundingClientRect().top - Math.max(frame?.getBoundingClientRect().top ?? 0, 0);
+      setBelow(room < slot.offsetHeight + BAR_GAP);
+    });
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={(element) => {
+        own.current = element;
+        onSlot(element);
+      }}
+      data-chrome=""
+      className={`absolute right-2 z-40 max-w-[calc(100%-1rem)] ${
+        below ? 'top-[calc(100%+0.25rem)]' : 'bottom-[calc(100%+0.25rem)]'
+      }`}
+      onClick={(event) => event.stopPropagation()}
+    />
+  );
+}
+
+/** The gap between a block and the writer's bar, in pixels: the `0.25rem` of its classes. */
+const BAR_GAP = 4;
+
+/** The nearest ancestor that cuts what goes past its edge, if any. */
+function clippingAncestor(element: HTMLElement): HTMLElement | null {
+  for (let current = element.parentElement; current !== null; current = current.parentElement) {
+    const style = getComputedStyle(current);
+    if (/hidden|clip|auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) {
+      return current;
+    }
+  }
+  return null;
 }
 
 /** What says "this one". Two pixels away from the thing, so nothing on the page moves. */

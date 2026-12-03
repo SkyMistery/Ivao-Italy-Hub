@@ -90,12 +90,19 @@ test('a text with bold and a list written in the page reaches the panel with the
   await text.click();
   await expect(writer(page)).toBeFocused();
 
+  // The first block of the first section has less air above it than the bar is tall, and the preview's frame clips: the bar
+  // goes under the block, whole.
+  const bar = page.locator('[data-picked] > [data-chrome]').getByRole('toolbar', { name: words.bar });
+  const section = page.locator('section').filter({ has: page.locator('[data-picked]') });
+  await expect(bar).toBeVisible();
+  const [barBox, sectionBox] = await Promise.all([bar.boundingBox(), section.boundingBox()]);
+  expect(barBox!.y).toBeGreaterThanOrEqual(sectionBox!.y);
+
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.press('ControlOrMeta+b');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('first');
-  const bar = page.locator('[data-picked] > [data-chrome]').getByRole('toolbar', { name: words.bar });
   await bar.getByRole('button', { name: words.bullets }).click();
   await page.keyboard.press('Enter');
   await page.keyboard.type('second');
