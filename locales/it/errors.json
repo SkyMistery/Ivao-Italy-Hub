@@ -15,6 +15,16 @@
     "tooManyRequests": {
       "title": "Troppe richieste in poco tempo: aspetta un minuto e riprova"
     },
+    "translation": {
+      "unavailable": "La traduzione non è disponibile adesso: riprova più tardi o scrivila.",
+      "localeUnknown": "Non è una lingua della divisione.",
+      "sameLocale": "Traduci in una lingua diversa da quella in cui il testo è scritto.",
+      "formatUnknown": "Un testo si traduce come parole semplici o come HTML.",
+      "nothingToTranslate": "Non c'è niente da tradurre.",
+      "textEmpty": "Un testo vuoto non ha niente da tradurre.",
+      "tooManyTexts": "Una richiesta traduce al massimo mille testi.",
+      "tooLong": "Una richiesta traduce al massimo cinquantamila caratteri."
+    },
     "required": "Questo campo è obbligatorio.",
     "invalid": "Questo valore non è valido.",
     "localized": {

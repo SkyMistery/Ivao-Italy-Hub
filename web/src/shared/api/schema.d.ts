@@ -71,6 +71,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Translate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -4930,6 +4946,7 @@ export interface components {
             navigation: components["schemas"]["BootstrapNavigation"];
             registries: components["schemas"]["BootstrapRegistries"];
             calendarKinds: components["schemas"]["BootstrapCalendarKind"][];
+            translation: boolean;
             version: string;
             commit: null | string;
         };
@@ -11824,6 +11841,21 @@ export interface components {
          * @enum {unknown}
          */
         TransferStatus: "Pending" | "Approved" | "Refused" | "Withdrawn";
+        /** @description The translations, one per text asked, in the same order. */
+        TranslationDto: {
+            texts: string[];
+        };
+        /** @description What the browser asks to translate: a list of texts, from one language of the division to another. */
+        TranslationRequestDto: {
+            /** @description The language the texts are written in. */
+            from: string;
+            /** @description The language they are wanted in. */
+            to: string;
+            /** @description `plain` for a field of words, `html` for a Markdown field, which travels as HTML (§4.4). */
+            format: string;
+            /** @description The texts, in the order the answer keeps. */
+            texts: string[];
+        };
         /** @description What the staff send to take a booking not flown out of its pilot's record (§3.7): why. */
         UnflownExcuse: {
             note: null | string;
@@ -12029,6 +12061,64 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Translate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranslationRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

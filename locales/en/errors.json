@@ -15,6 +15,16 @@
     "tooManyRequests": {
       "title": "Too many requests in a short time: wait a minute and try again"
     },
+    "translation": {
+      "unavailable": "Translation is not available right now: try again later, or write it yourself.",
+      "localeUnknown": "That is not a language of the division.",
+      "sameLocale": "Translate into a language other than the one the text is written in.",
+      "formatUnknown": "A text is translated as plain words or as HTML.",
+      "nothingToTranslate": "There is nothing to translate.",
+      "textEmpty": "An empty text has nothing to translate.",
+      "tooManyTexts": "One request translates a thousand texts at most.",
+      "tooLong": "One request translates fifty thousand characters at most."
+    },
     "required": "This field is required.",
     "invalid": "This value is not valid.",
     "localized": {

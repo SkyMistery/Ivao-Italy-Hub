@@ -64,6 +64,7 @@ function bootstrap(user: Bootstrap['user']): Bootstrap {
     navigation: { public: [], footer: [], staff: [] },
     registries: { blocks: [], permissions: [], screens: [] },
     calendarKinds: [],
+    translation: false,
     version: '0.0.0-test',
     commit: null,
   };

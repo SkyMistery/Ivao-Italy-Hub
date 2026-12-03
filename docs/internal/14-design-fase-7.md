@@ -495,6 +495,119 @@ nell'ordine; il permesso nella matrice (chi lo ha dalla posizione, chi con un gr
 casi del §3.9. **Nota sua**: no, la risposta (c) usa il meccanismo dei permessi com'è. La decisione è la risposta 2 di Carmine del 22
 ottobre più la risposta 6 del §9.
 
+**Com'è andata** (PR 7.3a, ramo `feat/7-3a-translator`). La 7.3 è **due PR**, come il §8 e `CLAUDE.md` §0 regola 6 chiedono dove
+si leggono meglio a parte: la **7.3a** è il nucleo del server (questa), la **7.3b** (`feat/7-3b-translate-button`) il tasto in
+`LocaleFields` e il viaggio per HTML, in coda dopo la 7.3a. Nessuna nota sua: le scelte sotto stanno tutte dentro il design.
+
+- **`Core/Translation/`**: `ITranslator` (una lista di testi, `TranslationFormat.Plain` o `Html`, la stessa lista nello stesso
+  ordine al ritorno, `TranslationUnavailableException` quando il servizio non traduce), `AzureTranslator` (l'API v3, la chiave e
+  la regione negli header `Ocp-Apim-Subscription-Key` e `-Region`, il corpo `[{ "Text": … }]` e nient'altro), `TranslatorOptions`
+  (`Key`, `Region`, `Endpoint` col valore pubblico), `TranslationServiceCollectionExtensions` (`AddTranslation`) e
+  `TranslationEndpoints`. ⚠️ **Il client non ritenta**: `AddStandardResilienceHandler` con `Retry.DisableForUnsafeHttpMethods()`;
+  un test lo prova col client registrato come lo registra l'hub e la rete finta in fondo (`AzureTranslatorTests`): 429, 403, 401,
+  500, 503 e una rete che non risponde arrivano **una volta** al servizio e diventano subito «non disponibile». La mutazione è
+  provata: senza `DisableForUnsafeHttpMethods` quattro casi diventano rossi (429, 500, 503 e la rete che non risponde, che il
+  gestore standard ripete; 401 e 403 non li ripete comunque).
+- ⚠️ **«Il servizio non si registra» è diventato «il servizio non si usa».** Il §4.2 diceva che senza la chiave il servizio non
+  si registra; ma l'hub decide quando costruisce gli oggetti e mai quando li registra (`AddIvaoIntegration` lo spiega: un host
+  di prova e un'installazione aggiungono le fonti della configurazione dopo), quindi una chiave letta alla registrazione sarebbe
+  letta troppo presto. Il client e l'endpoint ci sono sempre, e **la domanda è `TranslatorOptions.IsConfigured`**, letta da
+  `/api/me` e dall'endpoint a ogni richiesta: senza, `translation: false` e 404, e nessuna chiamata parte. Quello che vede chi usa
+  l'hub è quello del §4.2. **Dalla revisione del master** ([il commento sulla #567](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/567#issuecomment-7379931197)):
+  i tre lettori — `/api/me`, l'endpoint e `AzureTranslator` — leggono `IOptionsMonitor`, non `IOptions`, che si legge una volta
+  sola: una chiave scritta in un file di `secrets/` che c'era all'avvio vale **senza riavvio** (`reloadOnChange`), un file nuovo
+  alla partenza dopo. Un test lo prova (`AKeyWrittenAfterTheStartCountsWithoutARestart`).
+- **Una sezione a metà** — la chiave senza la regione, o un indirizzo che non è `https` — conta come nessuna sezione: l'hub parte e
+  non offre la traduzione. Non come Discord, che rifiuta di partire: il §4.2 dice che la traduzione «non è l'OAuth». La regione
+  è obbligatoria anche per una risorsa globale (`global`), per non avere due modi di dire la stessa chiave.
+- **`/api/me`** ha un campo nuovo in cima, `translation` (booleano, l'installazione); chi può premere è `Content.Translate` nei
+  permessi, come ogni altro tasto. Nove prove del browser che scrivono un bootstrap a mano hanno preso `translation: false`, due
+  delle quali nei moduli (`events`, `flightops`): sono le prove del tipo di `/api/me`, non codice dei moduli.
+- **L'endpoint**: `POST /api/translate`, `{ from, to, format, texts }` → `{ texts }`, alla porta la policy del catalogo
+  `Content.Translate` (che risponde con `HasAny` quando non c'è una riga in mano) e `HubRateLimits.MemberWrites`. L'ordine: chi
+  non ha il permesso ha 401 o 403 anche senza la chiave; con il permesso, senza la chiave 404; poi i rifiuti con `Refusals` e
+  `CrudProblems.Validation`, campo per campo (`from`, `to`, `format`, `texts`, chiavi `errors.translation.*`); poi il servizio.
+  `format` è una stringa, `plain` o `html`, come la scrive il §4.3 (un enum dell'hub viaggerebbe `Plain`/`Html`). I limiti sono
+  quelli di una chiamata dell'API: 1000 testi, 50 000 caratteri contati come li conta .NET (unità UTF-16), il markup compreso per
+  l'HTML, come lo conta Microsoft. **Un 429 di Microsoft è un 503** come ogni altro guasto: il 429 dell'hub è solo quello del
+  limite dei membri, che l'editor dice con le sue parole (§4.3). Anche una risposta malformata è un 503, compreso un elemento
+  `null` nella lista (dalla revisione del master: prima era un 500).
+- **Il permesso**: `Content.Translate` in `CorePermissions` (di dipartimento) e nella matrice accanto a `Content.Edit` per
+  coordinator, assistant e advisor; `RolePermissionMatrixTests` lo tiene, e la prova d'integrazione lo chiede a un coordinator e a
+  un advisor dalla posizione, a un membro con un grant su un altro dipartimento e al superadmin, e lo nega a un membro senza niente. `PermissionCatalog`,
+  `config/division.json` e `CLAUDE.md` non cambiano.
+- **Le lingue** vanno al servizio come le scrive `division.json → locales`: `it` ed `en` sono i codici di Microsoft. Una divisione
+  con un codice che Microsoft scrive diverso (`pt-BR` è `pt`) avrà un 503 finché qualcuno non scrive la corrispondenza: non serve
+  oggi, ed è detto qui e in `docs/FORKING.md`, che chiede codici che Translator conosce (`pt`, `zh-Hans`).
+- **Il conteggio del §16.6**: un endpoint scritto a mano in più nella famiglia dei contenuti, `POST /api/translate`, come il
+  design prevede.
+- **Le prove**: tutte con un `ITranslator` finto (`TranslationEndpointTests`) o con la rete finta in fondo al client
+  (`AzureTranslatorTests`); nessuna chiama Azure, e in nessun posto c'è una chiave vera. Il controllo del §3.9 per la 7.3 — che
+  Translator tenga gli attributi `data-*` — resta della 7.3b e, senza una chiave, **non è verificato**.
+
+**Com'è andata** (PR 7.3b, ramo `feat/7-3b-translate-button`, in coda dopo la 7.3a). Il tasto nel form generato e il viaggio
+per HTML. Nessuna nota sua.
+
+- **Il tasto**: «Translate from English» / «Traduci da inglese», sotto ogni campo tradotto di `LocaleFields`, accanto a «Copia da»
+  e alle stesse condizioni (l'altra lingua è scritta), e solo se l'installazione ha la chiave e chi scrive ha `Content.Translate`
+  da qualche parte (`offersTranslation`, in `shared/forms/translation.ts`). Il testo italiano è «Traduci da {lingua}» e non
+  «Traduci dall'italiano» del §4.1: è la forma di «Copia da» accanto, e regge ogni lingua che una divisione aggiunge
+  («dall'tedesco» no). La traduzione **sostituisce** quello che c'è nella lingua aperta; su una lingua già scritta **chiede
+  prima** (vedi «La revisione», sotto), su una vuota va subito. Il campo diventa sporco e chi scrive la rilegge prima di salvare. Mentre aspetta, il tasto dice «Traduzione in corso…» e tutti i tasti di traduzione del
+  campo si fermano. Un rifiuto lascia il campo com'era e lo dice sotto i tasti, con `describeProblem`: il 503 con il titolo che
+  il server ha già scritto nella lingua di chi chiede, il 429 con le parole del limite dei membri (`errors.tooManyRequests.title`).
+- **Chi lo vede** arriva al form come il nome della divisione arriva al titolo della scheda: un contesto dato **una volta alla
+  radice** (`TranslationOffer` in `routes/__root.tsx`, da `/api/me`), letto da `useTranslationOffer`. Nessuna schermata passa una
+  proprietà nuova a `SchemaForm`; dove nessuno lo dà (una prova, la cornice di un blocco interattivo) il tasto non c'è.
+- **Il viaggio** (§4.4) è `features/content/prose/travel.ts`, accanto allo schema della 7.1a, che **non cambia**:
+  `markdownToHtml` con un `DOMSerializer` del viaggio costruito sui nodi e i segni dello schema, dove il codice nella riga è
+  `<code class="notranslate">` e il codice in blocco `<pre class="notranslate">`; `htmlToMarkdown` con il `DOMParser` dello schema
+  e `preserveWhitespace: 'full'`, come la prova della 7.1a. ⚠️ La risposta del servizio si legge in un documento suo (il
+  `DOMParser` del browser), che non esegue script e non carica immagini: un `innerHTML` su un `div`, anche staccato, carica le
+  immagini e ne esegue gli `onerror`.
+- **ProseMirror resta fuori dal bundle dei form**: `translateField` carica il viaggio con un `import()` solo quando qualcuno preme
+  un campo Markdown. La build lo mette in un pezzo suo (`travel-*.js`, 84 kB, 26 kB compressi).
+- **La frase della privacy** (§4.5) sta accanto al tasto finché chi scrive non ha tradotto una volta, poi resta nel `title` del
+  tasto: «la prima volta che compare» letto come «finché non l'ha usato». Il ricordo è in `localStorage`
+  (`hub.translation.privacySeen`), come le larghezze dei pannelli dell'editor, e senza `localStorage` la frase resta sempre.
+- **Fuori da questa PR**: il tasto nello scrittore della pagina sulla lingua vuota (§4.1, §3.5) è dei file della 7.1b
+  (`Written`, `BodyEditor`), che corre accanto: viene dopo il suo merge, con la 7.4 che tocca già `BodyEditor`.
+- **Le prove**: `LocaleFields.translate.test.tsx` (nessun tasto senza l'offerta; un campo semplice va `plain` e torna nella lingua
+  vuota; la frase sparisce dopo il primo uso e resta nel `title`; un campo Markdown va `html` con il codice `notranslate` e torna
+  Markdown; il 503 e il 429 lasciano il campo com'era e lo dicono), con `api.POST` finto; `travel.test.ts` (andata e ritorno di
+  nove forme, il `notranslate`, una risposta senza gli attributi `data-*`, una risposta con uno script e un `onerror` che non
+  toccano la pagina). Che Microsoft tenga `data-level`, `data-written`, `data-title`, `data-lang` e `data-spread` (§3.9) **non è
+  verificato** senza una chiave: se li toglie, si perde quello che la 7.1a ha già detto (un `####` che torna `###`, l'indirizzo
+  scritto dove la pagina ne disegna un altro).
+- **La revisione** ([commento del master](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/568#issuecomment-7379884377)):
+  - `shared/` non importa più da `features/`: `shared/forms/translation.ts` conosce solo la forma del viaggio
+    (`MarkdownTrip`, `LoadMarkdownTrip`), e il caricatore — l'`import()` di `travel.ts` — lo scrive la radice
+    (`routes/__root.tsx`), che lo passa a `TranslationOffer` (`loadTrip`, `null` quando il tasto non si offre).
+  - Anche l'HTML scritto su righe sue (`html_block`) parte `notranslate`: la pagina lo disegna come parole scritte, non da
+    tradurre.
+  - `markdownToHtml` scrive l'HTML in un documento suo (`document.implementation.createHTMLDocument`), non in quello della
+    pagina, dove un'immagine comincia a caricarsi appena il suo elemento esiste.
+  - **Una risposta che arriva dopo che chi scrive ha scritto in quella lingua resta fuori**: il campo ricorda che cosa c'era
+    quando si è premuto, e se ora c'è altro la traduzione non entra e il campo lo dice (`form.translate.leftOut`). Si è scelto
+    questo e non il campo fermo durante la richiesta: chi scrive non perde la tastiera mentre il servizio risponde.
+  - La frase della privacy è **uno stato per tutto l'albero**, in `TranslationOffer`: tradotto un campo, non la dice più nessuno.
+  - **Su una lingua già scritta, «Traduci da …» chiede conferma** prima di sostituire; su una vuota traduce subito come prima, e
+    «Copia da …» non chiede mai (Carmine, [risposta sulla #568](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/568#issuecomment-7380564123)).
+    La domanda è il `ConfirmDialog` che c'è già (`shared/ui`), con il suo tasto al posto del tasto di traduzione: «Sostituire
+    quello che è scritto in {lingua}?», da quale lingua viene la traduzione, che niente è salvato finché non si salva il form, e
+    la frase della privacy, che lì il tasto non porta nel `title`. Chiavi `form.translate.replace.*` nelle due lingue. Il campo
+    da lasciare fuori si legge al momento della conferma, non dell'apertura. ⚠️ Il tasto del `ConfirmDialog` ha la misura
+    normale e non la `sm` degli altri tasti sotto il campo: il componente non ha una proprietà per la misura, e aggiungerla
+    sarebbe una modifica del nucleo per una differenza di pochi pixel.
+  - Prove della conferma: annullata non parte niente e il campo resta; confermata sostituisce; «Copia da …» non chiede; su
+    una lingua vuota non c'è domanda e il tasto porta la privacy nel `title`. Una mutazione che toglie la domanda ne fa fallire
+    tre.
+  - Prove nuove: `translation.test.ts` (`offersTranslation`: chiave e permesso, anche da un grant su una riga; senza chiave
+    niente; senza permesso niente), in `travel.test.ts` l'`html_block` `notranslate` con andata e ritorno, e in
+    `LocaleFields.translate.test.tsx` la risposta lasciata fuori (presa da una mutazione che toglie il controllo) e la frase
+    della privacy detta una volta per due campi. La prova di `LocaleFields` carica il viaggio come la radice: è una prova, che
+    compone quello che compone la radice.
+
 ## 5. Le fasce ai lati (voce 10)
 
 ### 5.1 Che cosa

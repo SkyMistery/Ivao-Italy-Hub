@@ -741,6 +741,15 @@ not exist and nothing else changes. Create an application in the Discord develop
 `https://<host>/auth/discord/callback` as its redirect, and fill in all three keys or none: a section
 filled in halfway stops the application at the start. See `docs/DEPLOYING.md`.
 
+Another is optional too: **`Translator`**, in `secrets/*.json` (`Key` and `Region` of an Azure AI Translator
+resource of yours). With it, whoever holds `Content.Translate` — the staff that writes, from their position, and anybody
+else with a grant — can press «Translate from …» under a translated field, and the text of that field is sent by the
+server to Microsoft Translator and comes back into the field, to be read before saving. The languages are those of
+`division.json → locales`, sent as they are written there, so they must be codes Translator knows (`it`, `en`, `pt`,
+`zh-Hans`): a code it does not know, such as `pt-BR`, makes every translation answer «not available». Nothing else leaves: no VID, no name of whoever asks, no identifier of the row; but the text
+is what the author wrote, names included, so say it on your privacy page if your division uses it. Without the section,
+or with only one of its two keys, the button does not exist and nothing else changes. See `docs/DEPLOYING.md`.
+
 One more thing to change before the first start, and it is easy to miss because it is not a secret:
 **`superAdmins` in `config/division.json` still holds the VIDs of the division this repository was
 written for**. That list is read once, when the database holds no super administrator at all — so
