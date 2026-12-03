@@ -310,6 +310,14 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
     fra il blocco e il primo antenato che taglia (mai il posto della barra stessa, che la farebbe saltare avanti e
     indietro) e, se non basta, mette la barra sotto il blocco; l'e2e lo controlla, e una mutazione che la tiene sempre
     sopra lo fa fallire.
+  - **Dalla revisione del master** ([commento sulla #569](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/569#issuecomment-7380670123)):
+    - ⚠️ **Un incolla su più righe in un `line`** incollava le parole («Title HelloWorld»), perché lo schema non ha a capo
+      e `lineToDoc` normalizzava solo il testo caricato. Ora `handlePaste` di un `line` incolla il testo semplice (o, se c'è
+      solo l'HTML, il testo della fetta con un a capo fra i suoi blocchi) passato da `oneLine`: uno spazio per ogni a capo.
+    - **Lo scrittore ha una `key` per campo e lingua** (`written.tsx`): una lingua cambiata mentre lo scrittore è aperto è
+      uno scrittore nuovo, che non prende il testo dell'altra e non le scrive dentro quello rimasto in una pausa. Oggi non
+      succedeva, perché il cambio di lingua arriva dopo il blur che chiude lo scrittore; ora è chiuso per costruzione.
+    - Entrambi hanno un test, e una mutazione che toglie la correzione lo fa cadere.
   - ⚠️ **Il portal e l'albero di React.** Un clic nella barra, o nelle sue due liste, risale l'albero di React — non il DOM —
     fino alla sezione intorno al blocco, che lo prendeva come una scelta di sé e chiudeva la scrittura. La barra ferma `click`
     e `dblclick` come fa `PickedBar`. Allo stesso modo l'uscita per il fuoco: `onBlur` arma un'uscita a tempo zero, `onFocus`
