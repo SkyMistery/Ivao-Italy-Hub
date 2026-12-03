@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import englishCommon from '../../../../locales/en/common.json';
 import type { Body } from '../../blocks';
@@ -65,10 +65,17 @@ function draw(body: Body, { locked = false, locales = ['en', 'it'] } = {}) {
 const markdownOf = (body: Body | undefined) =>
   (body?.sections[0]?.blocks[0]?.props.markdown as Record<string, string> | undefined) ?? {};
 
+// The writer's piece, read once before the tests: in the whole suite the first read of ProseMirror outlasts a `waitFor`.
+beforeAll(async () => {
+  await import('./prose/PageWriter');
+}, 30_000);
+
 /** Picks the block on the page and clicks again on its text: the writer opens there. */
 async function writeIn(text: string) {
   // The writer is a piece of the bundle of its own (`BodyEditor`, `loadPageWriter`): until it has come, a text is only drawn.
-  await vi.waitFor(() => expect(screen.getByText(text).closest('[data-written]')).not.toBeNull());
+  await vi.waitFor(() => expect(screen.getByText(text).closest('[data-written]')).not.toBeNull(), {
+    timeout: 5_000,
+  });
   fireEvent.click(screen.getByText(text));
   fireEvent.click(screen.getByText(text));
   const editable = document.querySelector<HTMLElement>('[contenteditable="true"]');
