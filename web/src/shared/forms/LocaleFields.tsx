@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormContext, useWatch } from 'react-hook-form';
 
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+
 import { LocaleTabs } from './LocaleTabs';
 import { MarkdownField } from './MarkdownField';
 import type { Suggestion } from './schema';
@@ -23,7 +25,8 @@ type Asked = FieldToTranslate & { readonly before: string };
  * start from it rather than from nothing. Next to it, where the installation offers it and the member
  * holds `Content.Translate`, the translate button (design of phase 7, §4.1): the other language's text
  * goes to the service, the translation comes back into this one, and whoever writes reads it before
- * saving. A refusal leaves the field as it was, and so does an answer that arrives after the member has
+ * saving. Over a language already written it asks first, since it takes that text's place; copying
+ * does not. A refusal leaves the field as it was, and so does an answer that arrives after the member has
  * written in that language meanwhile: what they wrote wins, and the field says the translation was left out.
  */
 export function LocaleFields({
@@ -124,29 +127,52 @@ export function LocaleFields({
                 </Button>
               ))}
               {offer !== null &&
-                sources.map((other) => (
-                  <Button
-                    key={`translate-${other}`}
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    title={t('form.translate.privacy')}
-                    disabled={translation.isPending}
-                    onClick={() =>
-                      translation.mutate({
-                        text: value[other] ?? '',
-                        from: other,
-                        to: locale,
-                        markdown,
-                        before: value[locale] ?? '',
-                      })
-                    }
-                  >
-                    {translation.isPending && here && asked.from === other
+                sources.map((other) => {
+                  const translate = () =>
+                    translation.mutate({
+                      text: value[other] ?? '',
+                      from: other,
+                      to: locale,
+                      markdown,
+                      before: value[locale] ?? '',
+                    });
+                  const text =
+                    translation.isPending && here && asked.from === other
                       ? t('form.translate.pending')
-                      : t('form.translate.from', { language: nameOf(other) })}
-                  </Button>
-                ))}
+                      : t('form.translate.from', { language: nameOf(other) });
+
+                  // Over a language already written the translation asks first (Carmine on #568): it takes the text's
+                  // place. Over an empty one there is nothing to lose, and it goes at once.
+                  return written(locale) ? (
+                    <ConfirmDialog
+                      key={`translate-${other}`}
+                      triggerText={text}
+                      title={t('form.translate.replace.title', { language: nameOf(locale) })}
+                      description={t('form.translate.replace.description', {
+                        source: nameOf(other),
+                        language: nameOf(locale),
+                      })}
+                      confirmText={t('form.translate.replace.confirm')}
+                      disabled={translation.isPending}
+                      onConfirm={translate}
+                    >
+                      {/* What leaves the hub, said where the member decides (§4.5): here the trigger has no title. */}
+                      <Subtle>{t('form.translate.privacy')}</Subtle>
+                    </ConfirmDialog>
+                  ) : (
+                    <Button
+                      key={`translate-${other}`}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      title={t('form.translate.privacy')}
+                      disabled={translation.isPending}
+                      onClick={translate}
+                    >
+                      {text}
+                    </Button>
+                  );
+                })}
             </div>
 
             {offer !== null && sources.length > 0 && offer.privacyToSay && (

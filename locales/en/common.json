@@ -127,7 +127,12 @@
       "from": "Translate from {{language}}",
       "pending": "Translating…",
       "privacy": "The text is sent to Microsoft Translator to be translated.",
-      "leftOut": "The field changed while the translation was coming, so it was left out: translate again if you want it."
+      "leftOut": "The field changed while the translation was coming, so it was left out: translate again if you want it.",
+      "replace": {
+        "title": "Replace what is written in {{language}}?",
+        "description": "The translation from {{source}} takes the place of the text in {{language}}. Nothing is saved until you save the form.",
+        "confirm": "Translate and replace"
+      }
     },
     "markdown": {
       "bar": "Text formatting",

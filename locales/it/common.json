@@ -127,7 +127,12 @@
       "from": "Traduci da {{language}}",
       "pending": "Traduzione in corso…",
       "privacy": "Il testo viene mandato a Microsoft Translator per la traduzione.",
-      "leftOut": "Il campo è cambiato mentre la traduzione arrivava, quindi non è stata messa: traduci di nuovo se la vuoi."
+      "leftOut": "Il campo è cambiato mentre la traduzione arrivava, quindi non è stata messa: traduci di nuovo se la vuoi.",
+      "replace": {
+        "title": "Sostituire quello che è scritto in {{language}}?",
+        "description": "La traduzione da {{source}} prende il posto del testo in {{language}}. Niente è salvato finché non salvi il form.",
+        "confirm": "Traduci e sostituisci"
+      }
     },
     "markdown": {
       "bar": "Formattazione del testo",

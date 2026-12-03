@@ -85,8 +85,14 @@ test('a field of words is translated as plain text and lands in the empty langua
   renderForm(plain, { title: { en: 'Flight plan', it: '' } });
   const user = await openItalian();
 
+  // Over an empty language it goes at once, with what leaves the hub in its title.
+  expect(screen.getByRole('button', { name: 'Translate from English' })).toHaveAttribute(
+    'title',
+    'The text is sent to Microsoft Translator to be translated.',
+  );
   await user.click(screen.getByRole('button', { name: 'Translate from English' }));
 
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('[it] Flight plan'));
   expect(post).toHaveBeenCalledWith('/api/translate', {
     body: { from: 'en', to: 'it', format: 'plain', texts: ['Flight plan'] },
@@ -105,9 +111,9 @@ test('what leaves the hub is said next to the button until the member has presse
   expect(
     screen.queryByText('The text is sent to Microsoft Translator to be translated.'),
   ).not.toBeInTheDocument();
-  // Still there for whoever looks for it, in the button's title.
-  expect(screen.getByRole('button', { name: 'Translate from English' })).toHaveAttribute(
-    'title',
+  // Still there for whoever looks for it: where the field is written, in the question the button asks.
+  await user.click(screen.getByRole('button', { name: 'Translate from English' }));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
     'The text is sent to Microsoft Translator to be translated.',
   );
   expect(localStorage.getItem(PRIVACY_SEEN_KEY)).toBe('true');
@@ -149,9 +155,38 @@ test('a service that does not translate leaves the field as it was and says so',
   const user = await openItalian();
 
   await user.click(screen.getByRole('button', { name: 'Translate from English' }));
+  await user.click(screen.getByRole('button', { name: 'Translate and replace' }));
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Translation is not available right now');
   expect(screen.getByRole('textbox')).toHaveValue('Piano di volo');
+});
+
+test('over a language already written it asks first: cancelled nothing leaves, confirmed it replaces', async () => {
+  renderForm(plain, { title: { en: 'Flight plan', it: 'Piano di volo' } });
+  const user = await openItalian();
+
+  await user.click(screen.getByRole('button', { name: 'Translate from English' }));
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Replace what is written in Italian?');
+  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(post).not.toHaveBeenCalled();
+  expect(screen.getByRole('textbox')).toHaveValue('Piano di volo');
+
+  await user.click(screen.getByRole('button', { name: 'Translate from English' }));
+  await user.click(screen.getByRole('button', { name: 'Translate and replace' }));
+
+  await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('[it] Flight plan'));
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+test('copying does not ask, even over a language already written', async () => {
+  renderForm(plain, { title: { en: 'Flight plan', it: 'Piano di volo' } });
+  const user = await openItalian();
+
+  await user.click(screen.getByRole('button', { name: 'Copy from English' }));
+
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('textbox')).toHaveValue('Flight plan');
 });
 
 test('the members limit is said in its own words', async () => {
