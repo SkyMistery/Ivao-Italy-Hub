@@ -322,6 +322,9 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
     1.158.324 byte (316.115 gzip) e non contiene ProseMirror (controllato sul `dist`); `PageWriter-*.js` è 256.004 byte (80.242
     gzip). ⚠️ **Non `lazy`**: con `React.lazy` il primo disegno dello scrittore si sospendeva, e i tasti battuti subito dopo il
     secondo clic andavano persi (l'e2e scriveva «About all» invece di «About us all»).
+    La richiesta è una sola, e la stessa promessa per ogni editor (`pageWriter ??=`): due `import()` in volo insieme (un effetto
+    eseguito due volte) facevano dare al runner dei test, sotto carico, un modulo ancora a metà, e lo scrittore cadeva al
+    primo disegno (`Cannot access … before initialization`, solo nella suite intera).
   - ⚠️ **I tasti che escono, dopo il tasto.** Esc (e Invio su una riga) chiudevano lo scrittore dentro il loro stesso evento:
     quando lo stesso Esc arrivava al documento il campo non era più disegnato (`isContentEditable` falso), e l'Esc dell'editor
     (`useSelectionShortcuts`) lasciava anche il blocco; Invio sarebbe arrivato al pannello. `leave` scrive, e chiude a tempo

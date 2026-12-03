@@ -102,8 +102,13 @@ const PROPERTIES_PANEL = 'content-properties';
  * apart when an editor opens, and handed to the page only once it is there (`Picking.Writer`): until then a click on a text
  * picks, as on a locked body. ⚠️ Not `lazy`: a lazy component suspends at its first drawing even when its piece is already
  * loaded, so the text vanished for a moment under the second click and the first keys typed went nowhere.
+ *
+ * Asked once, and the same promise for every editor after: two imports in flight at once (an effect run twice) let the test
+ * runner hand the second one a module still being read, and the writer failed at its first drawing.
  */
-const loadPageWriter = () => import('./prose/PageWriter');
+let pageWriter: Promise<ComponentType<WriterProps>> | undefined;
+const loadPageWriter = () =>
+  (pageWriter ??= import('./prose/PageWriter').then((module) => module.PageWriter));
 
 /** What the template a row was made from still says about it: its body, and whose it is. */
 export interface BodyTemplate {
@@ -333,7 +338,7 @@ export function BodyEditor({
   const [Writer, setWriter] = useState<ComponentType<WriterProps> | null>(null);
   useEffect(() => {
     if (!locked) {
-      void loadPageWriter().then((module) => setWriter(() => module.PageWriter));
+      void loadPageWriter().then((loaded) => setWriter(() => loaded));
     }
   }, [locked]);
   const writeOnPage = (id: string, field: string, locale: string, text: string, gesture: number) => {
