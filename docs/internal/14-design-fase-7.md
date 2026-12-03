@@ -474,8 +474,8 @@ per HTML. Nessuna nota sua.
   e alle stesse condizioni (l'altra lingua è scritta), e solo se l'installazione ha la chiave e chi scrive ha `Content.Translate`
   da qualche parte (`offersTranslation`, in `shared/forms/translation.ts`). Il testo italiano è «Traduci da {lingua}» e non
   «Traduci dall'italiano» del §4.1: è la forma di «Copia da» accanto, e regge ogni lingua che una divisione aggiunge
-  («dall'tedesco» no). La traduzione **sostituisce** quello che c'è nella lingua aperta, come la copia; il campo diventa sporco e
-  chi scrive la rilegge prima di salvare. Mentre aspetta, il tasto dice «Traduzione in corso…» e tutti i tasti di traduzione del
+  («dall'tedesco» no). La traduzione **sostituisce** quello che c'è nella lingua aperta; su una lingua già scritta **chiede
+  prima** (vedi «La revisione», sotto), su una vuota va subito. Il campo diventa sporco e chi scrive la rilegge prima di salvare. Mentre aspetta, il tasto dice «Traduzione in corso…» e tutti i tasti di traduzione del
   campo si fermano. Un rifiuto lascia il campo com'era e lo dice sotto i tasti, con `describeProblem`: il 503 con il titolo che
   il server ha già scritto nella lingua di chi chiede, il 429 con le parole del limite dei membri (`errors.tooManyRequests.title`).
 - **Chi lo vede** arriva al form come il nome della divisione arriva al titolo della scheda: un contesto dato **una volta alla
@@ -513,8 +513,17 @@ per HTML. Nessuna nota sua.
     quando si è premuto, e se ora c'è altro la traduzione non entra e il campo lo dice (`form.translate.leftOut`). Si è scelto
     questo e non il campo fermo durante la richiesta: chi scrive non perde la tastiera mentre il servizio risponde.
   - La frase della privacy è **uno stato per tutto l'albero**, in `TranslationOffer`: tradotto un campo, non la dice più nessuno.
-  - Il comportamento «la traduzione sostituisce un campo già scritto, senza chiedere» **resta com'è** finché Carmine non
-    risponde: la domanda gliela porta il master.
+  - **Su una lingua già scritta, «Traduci da …» chiede conferma** prima di sostituire; su una vuota traduce subito come prima, e
+    «Copia da …» non chiede mai (Carmine, [risposta sulla #568](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/568#issuecomment-7380564123)).
+    La domanda è il `ConfirmDialog` che c'è già (`shared/ui`), con il suo tasto al posto del tasto di traduzione: «Sostituire
+    quello che è scritto in {lingua}?», da quale lingua viene la traduzione, che niente è salvato finché non si salva il form, e
+    la frase della privacy, che lì il tasto non porta nel `title`. Chiavi `form.translate.replace.*` nelle due lingue. Il campo
+    da lasciare fuori si legge al momento della conferma, non dell'apertura. ⚠️ Il tasto del `ConfirmDialog` ha la misura
+    normale e non la `sm` degli altri tasti sotto il campo: il componente non ha una proprietà per la misura, e aggiungerla
+    sarebbe una modifica del nucleo per una differenza di pochi pixel.
+  - Prove della conferma: annullata non parte niente e il campo resta; confermata sostituisce; «Copia da …» non chiede; su
+    una lingua vuota non c'è domanda e il tasto porta la privacy nel `title`. Una mutazione che toglie la domanda ne fa fallire
+    tre.
   - Prove nuove: `translation.test.ts` (`offersTranslation`: chiave e permesso, anche da un grant su una riga; senza chiave
     niente; senza permesso niente), in `travel.test.ts` l'`html_block` `notranslate` con andata e ritorno, e in
     `LocaleFields.translate.test.tsx` la risposta lasciata fuori (presa da una mutazione che toglie il controllo) e la frase
