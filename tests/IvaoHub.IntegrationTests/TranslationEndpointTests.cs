@@ -14,6 +14,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace IvaoHub.IntegrationTests;
@@ -149,7 +150,10 @@ public sealed class TranslationEndpointTests(MariaDbFixture mariaDb) : IAsyncLif
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(token);
-        var expected = _factory.Services.GetRequiredService<LocaleCatalog>().Resolve("en", TranslationEndpoints.UnavailableKey);
+        // The coordinator has chosen no language, so they read the division's (`TestSignIn`): the one of the test
+        // configuration, which is not the same on every machine.
+        var language = _factory.Services.GetRequiredService<IOptions<DivisionOptions>>().Value.DefaultLocale;
+        var expected = _factory.Services.GetRequiredService<LocaleCatalog>().Resolve(language, TranslationEndpoints.UnavailableKey);
         Assert.NotEqual(TranslationEndpoints.UnavailableKey, expected);
         Assert.Equal(expected, problem.GetProperty("title").GetString());
     }
