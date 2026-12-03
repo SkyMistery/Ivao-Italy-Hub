@@ -11,12 +11,17 @@ export const lineSchema = new Schema({
   },
 });
 
+/** A line is one line: a line break, and the spaces around it, are one space. */
+export function oneLine(text: string): string {
+  return text.replace(/\s*\n\s*/g, ' ');
+}
+
 export function lineToDoc(text: string): Node {
-  // A line is one line: what was saved with a line break in it (pasted, or written in the panel) goes in with a space.
-  const line = text.replace(/\s*\n\s*/g, ' ');
+  // What was saved with a line break in it (pasted, or written in the panel) goes in with a space.
+  const line = oneLine(text);
   return lineSchema.node('doc', null, line === '' ? [] : [lineSchema.text(line)]);
 }
 
 export function docToLine(doc: Node): string {
-  return doc.textContent.replace(/\s*\n\s*/g, ' ');
+  return oneLine(doc.textContent);
 }

@@ -99,6 +99,23 @@ test('every write of one stay is the same gesture, and the one left in the pause
   expect(onWrite.mock.calls[0]?.[1]).toBe(onWrite.mock.calls[1]?.[1]);
 });
 
+test('a line takes a paste of several lines as one, with a space where each ended', () => {
+  const { onWrite, editable } = writer({ mode: 'line', value: 'Title' });
+
+  fireEvent.paste(editable(), {
+    clipboardData: {
+      getData: (type: string) => (type === 'text/plain' ? ' Hello\r\n  World\n' : ''),
+      types: ['text/plain'],
+    },
+  });
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+
+  expect(editable()).toHaveTextContent('Title Hello World');
+  expect(onWrite).toHaveBeenLastCalledWith('Title Hello World ', expect.any(Number));
+});
+
 test('a line has no bar, and Enter leaves it', () => {
   const { onLeave, bar, editable } = writer({ mode: 'line', value: 'About us' });
 

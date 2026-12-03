@@ -2,7 +2,7 @@ import { Button } from '@ivao/atmosphere-react';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
-import type { Node } from 'prosemirror-model';
+import type { Node, Slice } from 'prosemirror-model';
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list';
 import { EditorState, Selection, TextSelection, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
@@ -22,7 +22,7 @@ import {
   listCommand,
   markCommand,
 } from './commands';
-import { docToLine, lineToDoc } from './line';
+import { docToLine, lineToDoc, oneLine } from './line';
 import { docToMarkdown, markdownToDoc } from './markdown';
 import { proseSchema } from './schema';
 
@@ -133,6 +133,20 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
       { mount: element },
       {
         state: EditorState.create({ doc, plugins: [history(), keymap(keys), keymap(baseKeymap)] }),
+        // ⚠️ A line takes a paste of several lines as one: its schema has no break, so the lines pasted were glued together
+        // («Title HelloWorld»). The words, with a space where each line ended; the plain text when there is one, else the
+        // slice's own (a paste of HTML only), with a space between its blocks.
+        ...(prose
+          ? {}
+          : {
+              handlePaste: (into: EditorView, event: ClipboardEvent, slice: Slice) => {
+                const pasted =
+                  event.clipboardData?.getData('text/plain') ||
+                  slice.content.textBetween(0, slice.content.size, '\n', '\n');
+                into.dispatch(into.state.tr.insertText(oneLine(pasted)));
+                return true;
+              },
+            }),
         dispatchTransaction: (transaction) => {
           const next = editor.state.apply(transaction);
           editor.updateState(next);
