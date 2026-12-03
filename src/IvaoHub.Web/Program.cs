@@ -16,6 +16,7 @@ using IvaoHub.Core.Notifications;
 using IvaoHub.Core.Preferences;
 using IvaoHub.Core.Privacy;
 using IvaoHub.Core.Services;
+using IvaoHub.Core.Translation;
 using IvaoHub.Core.Weather;
 using IvaoHub.Web;
 using IvaoHub.Web.E2E;
@@ -174,6 +175,10 @@ builder.Services.AddIvaoIntegration();
 // The weather, for the tours. Which providers answer, and in what order, is decided inside that
 // one folder and nowhere else, so that a module only ever asks for the weather (plan section 4.2).
 builder.Services.AddWeather();
+
+// Translation on request, from the server only and only with a key in secrets/ (design 14-design-fase-7 §4.2): without one the
+// hub offers no translation and is otherwise the same.
+builder.Services.AddTranslation();
 
 // The outlines of the flight information regions, and the weekly job that keeps them.
 builder.Services.AddAirspace();
@@ -396,6 +401,7 @@ app.MapTileEndpoints();
 app.MapContentEndpoints();
 app.MapContentSettingsEndpoints();
 app.MapEmbedEndpoints();
+app.MapTranslationEndpoints();
 app.MapCategoriesEndpoints();
 app.MapMenuEndpoints();
 app.MapCalendarEndpoints();

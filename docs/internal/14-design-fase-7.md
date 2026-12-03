@@ -417,6 +417,56 @@ nell'ordine; il permesso nella matrice (chi lo ha dalla posizione, chi con un gr
 casi del §3.9. **Nota sua**: no, la risposta (c) usa il meccanismo dei permessi com'è. La decisione è la risposta 2 di Carmine del 22
 ottobre più la risposta 6 del §9.
 
+**Com'è andata** (PR 7.3a, ramo `feat/7-3a-translator`). La 7.3 è **due PR**, come il §8 e `CLAUDE.md` §0 regola 6 chiedono dove
+si leggono meglio a parte: la **7.3a** è il nucleo del server (questa), la **7.3b** (`feat/7-3b-translate-button`) il tasto in
+`LocaleFields` e il viaggio per HTML, in coda dopo la 7.3a. Nessuna nota sua: le scelte sotto stanno tutte dentro il design.
+
+- **`Core/Translation/`**: `ITranslator` (una lista di testi, `TranslationFormat.Plain` o `Html`, la stessa lista nello stesso
+  ordine al ritorno, `TranslationUnavailableException` quando il servizio non traduce), `AzureTranslator` (l'API v3, la chiave e
+  la regione negli header `Ocp-Apim-Subscription-Key` e `-Region`, il corpo `[{ "Text": … }]` e nient'altro), `TranslatorOptions`
+  (`Key`, `Region`, `Endpoint` col valore pubblico), `TranslationServiceCollectionExtensions` (`AddTranslation`) e
+  `TranslationEndpoints`. ⚠️ **Il client non ritenta**: `AddStandardResilienceHandler` con `Retry.DisableForUnsafeHttpMethods()`;
+  un test lo prova col client registrato come lo registra l'hub e la rete finta in fondo (`AzureTranslatorTests`): 429, 403, 401,
+  500, 503 e una rete che non risponde arrivano **una volta** al servizio e diventano subito «non disponibile». La mutazione è
+  provata: senza `DisableForUnsafeHttpMethods` quattro casi diventano rossi (429, 500, 503 e la rete che non risponde, che il
+  gestore standard ripete; 401 e 403 non li ripete comunque).
+- ⚠️ **«Il servizio non si registra» è diventato «il servizio non si usa».** Il §4.2 diceva che senza la chiave il servizio non
+  si registra; ma l'hub decide quando costruisce gli oggetti e mai quando li registra (`AddIvaoIntegration` lo spiega: un host
+  di prova e un'installazione aggiungono le fonti della configurazione dopo), quindi una chiave letta alla registrazione sarebbe
+  letta troppo presto. Il client e l'endpoint ci sono sempre, e **la domanda è `TranslatorOptions.IsConfigured`**, letta da
+  `/api/me` e dall'endpoint a ogni richiesta: senza, `translation: false` e 404, e nessuna chiamata parte. Quello che vede chi usa
+  l'hub è quello del §4.2. **Dalla revisione del master** ([il commento sulla #567](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/567#issuecomment-7379931197)):
+  i tre lettori — `/api/me`, l'endpoint e `AzureTranslator` — leggono `IOptionsMonitor`, non `IOptions`, che si legge una volta
+  sola: una chiave scritta in un file di `secrets/` che c'era all'avvio vale **senza riavvio** (`reloadOnChange`), un file nuovo
+  alla partenza dopo. Un test lo prova (`AKeyWrittenAfterTheStartCountsWithoutARestart`).
+- **Una sezione a metà** — la chiave senza la regione, o un indirizzo che non è `https` — conta come nessuna sezione: l'hub parte e
+  non offre la traduzione. Non come Discord, che rifiuta di partire: il §4.2 dice che la traduzione «non è l'OAuth». La regione
+  è obbligatoria anche per una risorsa globale (`global`), per non avere due modi di dire la stessa chiave.
+- **`/api/me`** ha un campo nuovo in cima, `translation` (booleano, l'installazione); chi può premere è `Content.Translate` nei
+  permessi, come ogni altro tasto. Nove prove del browser che scrivono un bootstrap a mano hanno preso `translation: false`, due
+  delle quali nei moduli (`events`, `flightops`): sono le prove del tipo di `/api/me`, non codice dei moduli.
+- **L'endpoint**: `POST /api/translate`, `{ from, to, format, texts }` → `{ texts }`, alla porta la policy del catalogo
+  `Content.Translate` (che risponde con `HasAny` quando non c'è una riga in mano) e `HubRateLimits.MemberWrites`. L'ordine: chi
+  non ha il permesso ha 401 o 403 anche senza la chiave; con il permesso, senza la chiave 404; poi i rifiuti con `Refusals` e
+  `CrudProblems.Validation`, campo per campo (`from`, `to`, `format`, `texts`, chiavi `errors.translation.*`); poi il servizio.
+  `format` è una stringa, `plain` o `html`, come la scrive il §4.3 (un enum dell'hub viaggerebbe `Plain`/`Html`). I limiti sono
+  quelli di una chiamata dell'API: 1000 testi, 50 000 caratteri contati come li conta .NET (unità UTF-16), il markup compreso per
+  l'HTML, come lo conta Microsoft. **Un 429 di Microsoft è un 503** come ogni altro guasto: il 429 dell'hub è solo quello del
+  limite dei membri, che l'editor dice con le sue parole (§4.3). Anche una risposta malformata è un 503, compreso un elemento
+  `null` nella lista (dalla revisione del master: prima era un 500).
+- **Il permesso**: `Content.Translate` in `CorePermissions` (di dipartimento) e nella matrice accanto a `Content.Edit` per
+  coordinator, assistant e advisor; `RolePermissionMatrixTests` lo tiene, e la prova d'integrazione lo chiede a un coordinator e a
+  un advisor dalla posizione, a un membro con un grant su un altro dipartimento e al superadmin, e lo nega a un membro senza niente. `PermissionCatalog`,
+  `config/division.json` e `CLAUDE.md` non cambiano.
+- **Le lingue** vanno al servizio come le scrive `division.json → locales`: `it` ed `en` sono i codici di Microsoft. Una divisione
+  con un codice che Microsoft scrive diverso (`pt-BR` è `pt`) avrà un 503 finché qualcuno non scrive la corrispondenza: non serve
+  oggi, ed è detto qui e in `docs/FORKING.md`, che chiede codici che Translator conosce (`pt`, `zh-Hans`).
+- **Il conteggio del §16.6**: un endpoint scritto a mano in più nella famiglia dei contenuti, `POST /api/translate`, come il
+  design prevede.
+- **Le prove**: tutte con un `ITranslator` finto (`TranslationEndpointTests`) o con la rete finta in fondo al client
+  (`AzureTranslatorTests`); nessuna chiama Azure, e in nessun posto c'è una chiave vera. Il controllo del §3.9 per la 7.3 — che
+  Translator tenga gli attributi `data-*` — resta della 7.3b e, senza una chiave, **non è verificato**.
+
 ## 5. Le fasce ai lati (voce 10)
 
 ### 5.1 Che cosa

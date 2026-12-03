@@ -68,6 +68,15 @@ public static class CorePermissions
     /// </summary>
     public const string ContentApprove = "Content.Approve";
 
+    /// <summary>
+    /// Asking the translation service for a field (design <c>14-design-fase-7.md</c> §4.3, answer 6 of Carmine, (c)). A
+    /// permission of a department, held next to <c>Content.Edit</c> in the matrix of the levels, so the staff that writes has
+    /// it from their position and anybody else receives it with a grant. ⚠️ Its department restricts nothing: a translation
+    /// has no row, so <c>POST /api/translate</c> asks it with <c>HasAny</c>, and whoever holds it on one department uses it
+    /// everywhere. Not a second <c>GrantableAlthoughGlobal</c>, and not a check of <c>IsStaff</c>.
+    /// </summary>
+    public const string ContentTranslate = "Content.Translate";
+
     /// <summary>The area the CRUD engine derives <c>Links.View</c> and <c>Links.Edit</c> from.</summary>
     public const string LinksArea = "Links";
 
@@ -142,6 +151,7 @@ public static class CorePermissions
         new(ContentManageTemplates, IsGlobal: false),
         new(ContentEmbedCode, IsGlobal: false),
         new(ContentApprove, IsGlobal: false),
+        new(ContentTranslate, IsGlobal: false),
         new(LinksView, IsGlobal: false),
         new(LinksEdit, IsGlobal: false),
         new(MediaView, IsGlobal: false),
