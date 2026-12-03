@@ -467,6 +467,69 @@ si leggono meglio a parte: la **7.3a** è il nucleo del server (questa), la **7.
   (`AzureTranslatorTests`); nessuna chiama Azure, e in nessun posto c'è una chiave vera. Il controllo del §3.9 per la 7.3 — che
   Translator tenga gli attributi `data-*` — resta della 7.3b e, senza una chiave, **non è verificato**.
 
+**Com'è andata** (PR 7.3b, ramo `feat/7-3b-translate-button`, in coda dopo la 7.3a). Il tasto nel form generato e il viaggio
+per HTML. Nessuna nota sua.
+
+- **Il tasto**: «Translate from English» / «Traduci da inglese», sotto ogni campo tradotto di `LocaleFields`, accanto a «Copia da»
+  e alle stesse condizioni (l'altra lingua è scritta), e solo se l'installazione ha la chiave e chi scrive ha `Content.Translate`
+  da qualche parte (`offersTranslation`, in `shared/forms/translation.ts`). Il testo italiano è «Traduci da {lingua}» e non
+  «Traduci dall'italiano» del §4.1: è la forma di «Copia da» accanto, e regge ogni lingua che una divisione aggiunge
+  («dall'tedesco» no). La traduzione **sostituisce** quello che c'è nella lingua aperta; su una lingua già scritta **chiede
+  prima** (vedi «La revisione», sotto), su una vuota va subito. Il campo diventa sporco e chi scrive la rilegge prima di salvare. Mentre aspetta, il tasto dice «Traduzione in corso…» e tutti i tasti di traduzione del
+  campo si fermano. Un rifiuto lascia il campo com'era e lo dice sotto i tasti, con `describeProblem`: il 503 con il titolo che
+  il server ha già scritto nella lingua di chi chiede, il 429 con le parole del limite dei membri (`errors.tooManyRequests.title`).
+- **Chi lo vede** arriva al form come il nome della divisione arriva al titolo della scheda: un contesto dato **una volta alla
+  radice** (`TranslationOffer` in `routes/__root.tsx`, da `/api/me`), letto da `useTranslationOffer`. Nessuna schermata passa una
+  proprietà nuova a `SchemaForm`; dove nessuno lo dà (una prova, la cornice di un blocco interattivo) il tasto non c'è.
+- **Il viaggio** (§4.4) è `features/content/prose/travel.ts`, accanto allo schema della 7.1a, che **non cambia**:
+  `markdownToHtml` con un `DOMSerializer` del viaggio costruito sui nodi e i segni dello schema, dove il codice nella riga è
+  `<code class="notranslate">` e il codice in blocco `<pre class="notranslate">`; `htmlToMarkdown` con il `DOMParser` dello schema
+  e `preserveWhitespace: 'full'`, come la prova della 7.1a. ⚠️ La risposta del servizio si legge in un documento suo (il
+  `DOMParser` del browser), che non esegue script e non carica immagini: un `innerHTML` su un `div`, anche staccato, carica le
+  immagini e ne esegue gli `onerror`.
+- **ProseMirror resta fuori dal bundle dei form**: `translateField` carica il viaggio con un `import()` solo quando qualcuno preme
+  un campo Markdown. La build lo mette in un pezzo suo (`travel-*.js`, 84 kB, 26 kB compressi).
+- **La frase della privacy** (§4.5) sta accanto al tasto finché chi scrive non ha tradotto una volta, poi resta nel `title` del
+  tasto: «la prima volta che compare» letto come «finché non l'ha usato». Il ricordo è in `localStorage`
+  (`hub.translation.privacySeen`), come le larghezze dei pannelli dell'editor, e senza `localStorage` la frase resta sempre.
+- **Fuori da questa PR**: il tasto nello scrittore della pagina sulla lingua vuota (§4.1, §3.5) è dei file della 7.1b
+  (`Written`, `BodyEditor`), che corre accanto: viene dopo il suo merge, con la 7.4 che tocca già `BodyEditor`.
+- **Le prove**: `LocaleFields.translate.test.tsx` (nessun tasto senza l'offerta; un campo semplice va `plain` e torna nella lingua
+  vuota; la frase sparisce dopo il primo uso e resta nel `title`; un campo Markdown va `html` con il codice `notranslate` e torna
+  Markdown; il 503 e il 429 lasciano il campo com'era e lo dicono), con `api.POST` finto; `travel.test.ts` (andata e ritorno di
+  nove forme, il `notranslate`, una risposta senza gli attributi `data-*`, una risposta con uno script e un `onerror` che non
+  toccano la pagina). Che Microsoft tenga `data-level`, `data-written`, `data-title`, `data-lang` e `data-spread` (§3.9) **non è
+  verificato** senza una chiave: se li toglie, si perde quello che la 7.1a ha già detto (un `####` che torna `###`, l'indirizzo
+  scritto dove la pagina ne disegna un altro).
+- **La revisione** ([commento del master](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/568#issuecomment-7379884377)):
+  - `shared/` non importa più da `features/`: `shared/forms/translation.ts` conosce solo la forma del viaggio
+    (`MarkdownTrip`, `LoadMarkdownTrip`), e il caricatore — l'`import()` di `travel.ts` — lo scrive la radice
+    (`routes/__root.tsx`), che lo passa a `TranslationOffer` (`loadTrip`, `null` quando il tasto non si offre).
+  - Anche l'HTML scritto su righe sue (`html_block`) parte `notranslate`: la pagina lo disegna come parole scritte, non da
+    tradurre.
+  - `markdownToHtml` scrive l'HTML in un documento suo (`document.implementation.createHTMLDocument`), non in quello della
+    pagina, dove un'immagine comincia a caricarsi appena il suo elemento esiste.
+  - **Una risposta che arriva dopo che chi scrive ha scritto in quella lingua resta fuori**: il campo ricorda che cosa c'era
+    quando si è premuto, e se ora c'è altro la traduzione non entra e il campo lo dice (`form.translate.leftOut`). Si è scelto
+    questo e non il campo fermo durante la richiesta: chi scrive non perde la tastiera mentre il servizio risponde.
+  - La frase della privacy è **uno stato per tutto l'albero**, in `TranslationOffer`: tradotto un campo, non la dice più nessuno.
+  - **Su una lingua già scritta, «Traduci da …» chiede conferma** prima di sostituire; su una vuota traduce subito come prima, e
+    «Copia da …» non chiede mai (Carmine, [risposta sulla #568](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/568#issuecomment-7380564123)).
+    La domanda è il `ConfirmDialog` che c'è già (`shared/ui`), con il suo tasto al posto del tasto di traduzione: «Sostituire
+    quello che è scritto in {lingua}?», da quale lingua viene la traduzione, che niente è salvato finché non si salva il form, e
+    la frase della privacy, che lì il tasto non porta nel `title`. Chiavi `form.translate.replace.*` nelle due lingue. Il campo
+    da lasciare fuori si legge al momento della conferma, non dell'apertura. ⚠️ Il tasto del `ConfirmDialog` ha la misura
+    normale e non la `sm` degli altri tasti sotto il campo: il componente non ha una proprietà per la misura, e aggiungerla
+    sarebbe una modifica del nucleo per una differenza di pochi pixel.
+  - Prove della conferma: annullata non parte niente e il campo resta; confermata sostituisce; «Copia da …» non chiede; su
+    una lingua vuota non c'è domanda e il tasto porta la privacy nel `title`. Una mutazione che toglie la domanda ne fa fallire
+    tre.
+  - Prove nuove: `translation.test.ts` (`offersTranslation`: chiave e permesso, anche da un grant su una riga; senza chiave
+    niente; senza permesso niente), in `travel.test.ts` l'`html_block` `notranslate` con andata e ritorno, e in
+    `LocaleFields.translate.test.tsx` la risposta lasciata fuori (presa da una mutazione che toglie il controllo) e la frase
+    della privacy detta una volta per due campi. La prova di `LocaleFields` carica il viaggio come la radice: è una prova, che
+    compone quello che compone la radice.
+
 ## 5. Le fasce ai lati (voce 10)
 
 ### 5.1 Che cosa
