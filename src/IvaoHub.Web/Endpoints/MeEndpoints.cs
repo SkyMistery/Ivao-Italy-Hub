@@ -38,7 +38,7 @@ internal static class MeEndpoints
             TokenAudienceCatalog audiences,
             HubDbContext database,
             BuildInfo build,
-            IOptions<TranslatorOptions> translator,
+            IOptionsMonitor<TranslatorOptions> translator,
             CancellationToken cancellationToken) =>
         {
             var options = division.Value;
@@ -135,7 +135,7 @@ internal static class MeEndpoints
                     .ToListAsync(cancellationToken)],
                 // Whether this installation has a translation service (design 14-design-fase-7 §4.2): without a key the browser draws
                 // no «Translate» button. Who may press it is Content.Translate, in the permissions above.
-                Translation: translator.Value.IsConfigured,
+                Translation: translator.CurrentValue.IsConfigured,
                 Version: build.Version,
                 Commit: build.ShortCommit));
         });

@@ -78,6 +78,8 @@ public sealed class AzureTranslatorTests
     [InlineData("""[{ "translations": [] }, { "translations": [] }]""")]
     [InlineData("""{ "not": "a list" }""")]
     [InlineData("not json at all")]
+    [InlineData("[null, null]")]
+    [InlineData("""[{ "translations": [{ "text": null }] }, { "translations": null }]""")]
     public async Task AnAnswerThatIsNotOneTranslationPerTextIsUnavailable(string answer)
     {
         using var service = new ServiceDouble(HttpStatusCode.OK, answer);
@@ -99,6 +101,28 @@ public sealed class AzureTranslatorTests
         Assert.Empty(service.Requests);
     }
 
+    [Fact]
+    public async Task AKeyWrittenAfterTheStartCountsWithoutARestart()
+    {
+        using var service = new ServiceDouble(HttpStatusCode.OK, """[{ "translations": [{ "text": "hello", "to": "en" }] }]""");
+        var configuration = Configuration(key: string.Empty);
+        await using var provider = Provider(service, configuration);
+        var translator = provider.GetRequiredService<ITranslator>();
+
+        await Assert.ThrowsAsync<TranslationUnavailableException>(() =>
+            translator.TranslateAsync("it", "en", TranslationFormat.Plain, ["ciao"], TestContext.Current.CancellationToken));
+        Assert.Empty(service.Requests);
+
+        // A file of secrets/ the hub reloads (reloadOnChange), here a provider told to load again.
+        configuration["Translator:Key"] = "test-key";
+        configuration.Reload();
+
+        Assert.Equal(
+            ["hello"],
+            await translator.TranslateAsync("it", "en", TranslationFormat.Plain, ["ciao"], TestContext.Current.CancellationToken));
+        Assert.Single(service.Requests);
+    }
+
     [Theory]
     [InlineData("key", "westeurope", null, true)]
     [InlineData("key", "global", null, true)]
@@ -113,9 +137,11 @@ public sealed class AzureTranslatorTests
         Assert.Equal(expected, options.IsConfigured);
     }
 
-    private static ServiceProvider Provider(ServiceDouble service, string key = "test-key")
-    {
-        var configuration = new ConfigurationBuilder()
+    private static ServiceProvider Provider(ServiceDouble service, string key = "test-key") =>
+        Provider(service, Configuration(key));
+
+    private static IConfigurationRoot Configuration(string key) =>
+        new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Translator:Key"] = key,
@@ -123,6 +149,8 @@ public sealed class AzureTranslatorTests
             })
             .Build();
 
+    private static ServiceProvider Provider(ServiceDouble service, IConfigurationRoot configuration)
+    {
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
