@@ -435,7 +435,10 @@ si leggono meglio a parte: la **7.3a** è il nucleo del server (questa), la **7.
   di prova e un'installazione aggiungono le fonti della configurazione dopo), quindi una chiave letta alla registrazione sarebbe
   letta troppo presto. Il client e l'endpoint ci sono sempre, e **la domanda è `TranslatorOptions.IsConfigured`**, letta da
   `/api/me` e dall'endpoint a ogni richiesta: senza, `translation: false` e 404, e nessuna chiamata parte. Quello che vede chi usa
-  l'hub è quello del §4.2.
+  l'hub è quello del §4.2. **Dalla revisione del master** ([il commento sulla #567](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/567#issuecomment-7379931197)):
+  i tre lettori — `/api/me`, l'endpoint e `AzureTranslator` — leggono `IOptionsMonitor`, non `IOptions`, che si legge una volta
+  sola: una chiave scritta in un file di `secrets/` che c'era all'avvio vale **senza riavvio** (`reloadOnChange`), un file nuovo
+  alla partenza dopo. Un test lo prova (`AKeyWrittenAfterTheStartCountsWithoutARestart`).
 - **Una sezione a metà** — la chiave senza la regione, o un indirizzo che non è `https` — conta come nessuna sezione: l'hub parte e
   non offre la traduzione. Non come Discord, che rifiuta di partire: il §4.2 dice che la traduzione «non è l'OAuth». La regione
   è obbligatoria anche per una risorsa globale (`global`), per non avere due modi di dire la stessa chiave.
@@ -449,14 +452,15 @@ si leggono meglio a parte: la **7.3a** è il nucleo del server (questa), la **7.
   `format` è una stringa, `plain` o `html`, come la scrive il §4.3 (un enum dell'hub viaggerebbe `Plain`/`Html`). I limiti sono
   quelli di una chiamata dell'API: 1000 testi, 50 000 caratteri contati come li conta .NET (unità UTF-16), il markup compreso per
   l'HTML, come lo conta Microsoft. **Un 429 di Microsoft è un 503** come ogni altro guasto: il 429 dell'hub è solo quello del
-  limite dei membri, che l'editor dice con le sue parole (§4.3).
+  limite dei membri, che l'editor dice con le sue parole (§4.3). Anche una risposta malformata è un 503, compreso un elemento
+  `null` nella lista (dalla revisione del master: prima era un 500).
 - **Il permesso**: `Content.Translate` in `CorePermissions` (di dipartimento) e nella matrice accanto a `Content.Edit` per
   coordinator, assistant e advisor; `RolePermissionMatrixTests` lo tiene, e la prova d'integrazione lo chiede a un coordinator e a
-  un advisor dalla posizione, a un membro con un grant su un altro dipartimento, e lo nega a un membro senza niente. `PermissionCatalog`,
+  un advisor dalla posizione, a un membro con un grant su un altro dipartimento e al superadmin, e lo nega a un membro senza niente. `PermissionCatalog`,
   `config/division.json` e `CLAUDE.md` non cambiano.
 - **Le lingue** vanno al servizio come le scrive `division.json → locales`: `it` ed `en` sono i codici di Microsoft. Una divisione
   con un codice che Microsoft scrive diverso (`pt-BR` è `pt`) avrà un 503 finché qualcuno non scrive la corrispondenza: non serve
-  oggi, ed è detto qui.
+  oggi, ed è detto qui e in `docs/FORKING.md`, che chiede codici che Translator conosce (`pt`, `zh-Hans`).
 - **Il conteggio del §16.6**: un endpoint scritto a mano in più nella famiglia dei contenuti, `POST /api/translate`, come il
   design prevede.
 - **Le prove**: tutte con un `ITranslator` finto (`TranslationEndpointTests`) o con la rete finta in fondo al client
