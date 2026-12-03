@@ -71,6 +71,9 @@ export function Written({
   return (
     <Wrapper data-written={field} data-mode={mode} data-writing="" className={wide}>
       <Writer
+        // One writer per field and language: a language changed under it is a writer of its own, which never takes the
+        // other one's text, nor writes into it what is left in a pause.
+        key={`${field}:${locale}`}
         mode={mode}
         value={value?.[locale] ?? ''}
         locale={locale}

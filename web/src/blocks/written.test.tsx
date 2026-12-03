@@ -62,7 +62,9 @@ const handedTo = vi.fn<(props: WriterProps) => void>();
 const lastHanded = (): WriterProps | null => handedTo.mock.lastCall?.[0] ?? null;
 function StandInWriter(props: WriterProps) {
   handedTo(props);
-  return <span data-testid="writer">{`writing ${props.mode} in ${props.locale}`}</span>;
+  // The language it was first drawn in: a writer drawn again in place keeps it, a new one starts from its own.
+  const [since] = useState(props.locale);
+  return <span data-testid="writer" data-since={since}>{`writing ${props.mode} in ${props.locale}`}</span>;
 }
 
 const composing = (overrides: Partial<Picking> = {}, writes = true): Picking => ({
@@ -77,12 +79,20 @@ const composing = (overrides: Partial<Picking> = {}, writes = true): Picking => 
 });
 
 /** The page composed with a block picked by a click, as the editor does it. */
-function Composed({ body, overrides = {} }: { body: Body; overrides?: Partial<Picking> }) {
+function Composed({
+  body,
+  overrides = {},
+  locale = 'en',
+}: {
+  body: Body;
+  overrides?: Partial<Picking>;
+  locale?: string;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const picking = composing({ selected, onPick: (_kind, id) => setSelected(id), ...overrides });
 
   return (
-    <PreviewLocaleContext.Provider value="en">
+    <PreviewLocaleContext.Provider value={locale}>
       <PickingContext.Provider value={picking}>
         <ContentRenderer body={body} />
       </PickingContext.Provider>
@@ -192,6 +202,30 @@ describe('the gesture', () => {
 });
 
 describe('the language', () => {
+  test('a language changed under the writer is a writer of its own', () => {
+    const body = bodyOf(heading({ en: 'About us', it: 'Chi siamo' }));
+    function Switching() {
+      const [locale, setLocale] = useState('en');
+      return (
+        <>
+          <button type="button" onClick={() => setLocale('it')}>
+            switch
+          </button>
+          <Composed body={body} locale={locale} />
+        </>
+      );
+    }
+    renderWithProviders(<Switching />);
+    fireEvent.click(screen.getByText('About us'));
+    fireEvent.click(screen.getByText('About us'));
+    expect(screen.getByTestId('writer')).toHaveAttribute('data-since', 'en');
+
+    fireEvent.click(screen.getByRole('button', { name: 'switch' }));
+
+    expect(screen.getByTestId('writer')).toHaveAttribute('data-since', 'it');
+    expect(lastHanded()?.value).toBe('Chi siamo');
+  });
+
   test('the writer gets the language on screen, never what is drawn in its place', () => {
     handedTo.mockClear();
     renderWithProviders(<Composed body={bodyOf(heading({ en: '', it: 'Chi siamo' }))} />);
