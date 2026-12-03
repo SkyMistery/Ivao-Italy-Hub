@@ -7,6 +7,7 @@ using IvaoHub.Core.Ivao;
 using IvaoHub.Core.Localization;
 using IvaoHub.Core.Modules;
 using IvaoHub.Core.Services;
+using IvaoHub.Core.Translation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -37,6 +38,7 @@ internal static class MeEndpoints
             TokenAudienceCatalog audiences,
             HubDbContext database,
             BuildInfo build,
+            IOptions<TranslatorOptions> translator,
             CancellationToken cancellationToken) =>
         {
             var options = division.Value;
@@ -131,6 +133,9 @@ internal static class MeEndpoints
                     .ThenBy(kind => kind.Key)
                     .Select(kind => new BootstrapCalendarKind(kind.Key, kind.Label, kind.Colour, kind.Blocks))
                     .ToListAsync(cancellationToken)],
+                // Whether this installation has a translation service (design 14-design-fase-7 §4.2): without a key the browser draws
+                // no «Translate» button. Who may press it is Content.Translate, in the permissions above.
+                Translation: translator.Value.IsConfigured,
                 Version: build.Version,
                 Commit: build.ShortCommit));
         });
@@ -216,6 +221,8 @@ internal sealed record BootstrapResponse(
     BootstrapNavigation Navigation,
     BootstrapRegistries Registries,
     IReadOnlyList<BootstrapCalendarKind> CalendarKinds,
+    // Whether the installation offers translation on request: a key of the service in secrets/ (design 14-design-fase-7 §4.2).
+    bool Translation,
     // The stamp the footer of every page shows, "0.2.0 · 51f946b": the number of this build (three
     // numbers, Directory.Build.props) and seven characters of its commit, null for a build made outside
     // a git checkout. From the server's stamp and not baked into the client: the server is the one

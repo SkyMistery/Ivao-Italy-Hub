@@ -73,6 +73,7 @@ const bootstrap: Bootstrap = {
   },
   registries: { blocks: [], permissions: [], screens: [] },
   calendarKinds: [],
+  translation: false,
   version: '0.0.0-test',
   commit: null,
 };
