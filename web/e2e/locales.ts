@@ -56,6 +56,7 @@ interface CommonStrings {
       readonly bar: string;
       readonly bold: string;
       readonly strike: string;
+      readonly bullets: string;
       readonly link: string;
       readonly linkAddress: string;
       readonly linkApply: string;
