@@ -43,6 +43,7 @@ import type { MediaLibraryQuery } from '../../shared/ui';
 import { SectionHeader } from '../../shared/ui';
 
 import { BlockPalette } from './BlockPalette';
+import { loadOnce } from './loadOnce';
 import { BlockProperties, SectionProperties } from './BlockProperties';
 import { BlockDraggable } from './BlockDraggable';
 import { DropZone, type BlockDrag, type PaletteDrag, type SlotDrop } from './DropZone';
@@ -103,12 +104,9 @@ const PROPERTIES_PANEL = 'content-properties';
  * picks, as on a locked body. ⚠️ Not `lazy`: a lazy component suspends at its first drawing even when its piece is already
  * loaded, so the text vanished for a moment under the second click and the first keys typed went nowhere.
  *
- * Asked once, and the same promise for every editor after: two imports in flight at once (an effect run twice) let the test
- * runner hand the second one a module still being read, and the writer failed at its first drawing.
+ * Asked once, and asked again only if it did not arrive (`loadOnce`).
  */
-let pageWriter: Promise<ComponentType<WriterProps>> | undefined;
-const loadPageWriter = () =>
-  (pageWriter ??= import('./prose/PageWriter').then((module) => module.PageWriter));
+const loadPageWriter = loadOnce(() => import('./prose/PageWriter').then((module) => module.PageWriter));
 
 /** What the template a row was made from still says about it: its body, and whose it is. */
 export interface BodyTemplate {
@@ -337,9 +335,25 @@ export function BodyEditor({
   const [outsideWrites, setOutsideWrites] = useState(0);
   const [Writer, setWriter] = useState<ComponentType<WriterProps> | null>(null);
   useEffect(() => {
-    if (!locked) {
-      void loadPageWriter().then((loaded) => setWriter(() => loaded));
+    if (locked) {
+      return;
     }
+
+    let drawn = true;
+    loadPageWriter().then(
+      (loaded) => {
+        if (drawn) {
+          setWriter(() => loaded);
+        }
+      },
+      // ⚠️ A piece that did not arrive is not an error of the page: without the writer a click on a text picks, as on a
+      // locked body, and the next editor to open asks again. Left unhandled, it was a rejection nobody took — in the test
+      // runner, a test that ended before the piece came failed the whole run.
+      () => undefined,
+    );
+    return () => {
+      drawn = false;
+    };
   }, [locked]);
   const writeOnPage = (id: string, field: string, locale: string, text: string, gesture: number) => {
     const found = findBlock(body, id);
