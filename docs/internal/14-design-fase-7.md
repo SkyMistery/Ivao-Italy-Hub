@@ -330,9 +330,17 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
     1.158.324 byte (316.115 gzip) e non contiene ProseMirror (controllato sul `dist`); `PageWriter-*.js` è 256.004 byte (80.242
     gzip). ⚠️ **Non `lazy`**: con `React.lazy` il primo disegno dello scrittore si sospendeva, e i tasti battuti subito dopo il
     secondo clic andavano persi (l'e2e scriveva «About all» invece di «About us all»).
-    La richiesta è una sola, e la stessa promessa per ogni editor (`pageWriter ??=`): due `import()` in volo insieme (un effetto
-    eseguito due volte) facevano dare al runner dei test, sotto carico, un modulo ancora a metà, e lo scrittore cadeva al
-    primo disegno (`Cannot access … before initialization`, solo nella suite intera).
+    La richiesta è una sola, e la stessa promessa per ogni editor (`loadOnce`, `features/content/loadOnce.ts`): due `import()`
+    in volo insieme (un effetto eseguito due volte) facevano dare al runner dei test, sotto carico, un modulo ancora a metà, e
+    lo scrittore cadeva al primo disegno (`Cannot access … before initialization`, solo nella suite intera).
+    ⚠️ **Un pezzo che non arriva** (la rete, un rilascio che ha sostituito i file sotto una pagina aperta) era un rifiuto che
+    nessuno prendeva: in CI un test di `BodyEditor` finiva prima che il pezzo arrivasse e Vitest bocciava la corsa
+    (`EnvironmentTeardownError`, rilievo del master sulla #569). Ora `BodyEditor` prende il rifiuto, la pagina resta da
+    scegliere come su un corpo bloccato, e `loadOnce` dimentica la promessa fallita, così il prossimo editor chiede di nuovo
+    (`loadOnce.test.ts`, `BodyEditor.writerMissing.test.tsx`; una mutazione senza il gestore fa fallire la corsa). Nei test,
+    `src/test/setup.ts` mette al posto dello scrittore un segnaposto che non scrive: letto davvero, ogni test che disegna un
+    editor leggeva anche ProseMirror, e sotto carico il primo test di un file superava i cinque secondi. I test dello
+    scrittore lo riprendono con `vi.unmock`.
   - ⚠️ **I tasti che escono, dopo il tasto.** Esc (e Invio su una riga) chiudevano lo scrittore dentro il loro stesso evento:
     quando lo stesso Esc arrivava al documento il campo non era più disegnato (`isContentEditable` falso), e l'Esc dell'editor
     (`useSelectionShortcuts`) lasciava anche il blocco; Invio sarebbe arrivato al pannello. `leave` scrive, e chiude a tempo
