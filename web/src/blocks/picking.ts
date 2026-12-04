@@ -118,6 +118,42 @@ export interface Picking {
     type: string;
     children: (draggable: SortableBinding) => ReactNode;
   }>;
+  /**
+   * What writes the text of a block where the page draws it (design of phase 7, §3.4): a **component** handed over, as
+   * `DropZone` is, because the renderer must not import ProseMirror — a visitor's page never downloads it. `Written` draws
+   * it in place of what it wraps while somebody writes there, and only then. Absent on a body nothing may be written to
+   * (`locked`), like `onResize`: then the text is drawn and nothing else.
+   */
+  readonly Writer?: ComponentType<WriterProps>;
+  /**
+   * The text of one field of a block, in one language, as the writer in the page has it: at every pause and when the
+   * cursor leaves (§3.7). `gesture` tells one stay in the field from the next (`newGesture`), so that all that is written
+   * in one is one step of the history.
+   */
+  readonly onWrite?: (id: string, field: string, locale: string, value: string, gesture: number) => void;
+}
+
+/**
+ * How a field is written in the page (§3.4), which the schema decides: `line` is one line of plain text, where Enter leaves
+ * (a heading, a callout's title); `prose` is the Markdown `MarkdownContent` draws, written without its signs.
+ */
+export type WrittenMode = 'line' | 'prose';
+
+/** What `Written` hands the editor's writer. */
+export interface WriterProps {
+  readonly mode: WrittenMode;
+  /** The text of the field **in the language on screen**, and never what the page draws in its place (§3.5). */
+  readonly value: string;
+  readonly locale: string;
+  /** The other languages that have a text, for the field still empty in this one (§3.5). */
+  readonly others: readonly { readonly locale: string; readonly text: string }[];
+  /** Where the click that opened the writer was, so the cursor goes there; `null` puts it at the end. */
+  readonly at: { readonly x: number; readonly y: number } | null;
+  /** Where the writer's bar goes: over the block's corner, in place of the bar of its commands (§3.6). */
+  readonly bar: HTMLElement | null;
+  readonly onWrite: (value: string, gesture: number) => void;
+  /** The cursor has left: the block stays picked. */
+  readonly onLeave: () => void;
 }
 
 export interface SortableBinding {

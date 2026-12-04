@@ -11,7 +11,15 @@ import {
 } from '@dnd-kit/core';
 import { Button, useSidebar } from '@ivao/atmosphere-react';
 import { ChevronLeft, Eye, List, Redo2, Undo2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { registry } from '../../app/registry';
@@ -25,6 +33,7 @@ import {
   type Body,
   type PickAction,
   type Span,
+  type WriterProps,
 } from '../../blocks';
 import type { Department, LocalizedString } from '../../shared/api/bootstrap';
 import { isBlank, writtenValues } from '../../shared/forms';
@@ -34,6 +43,7 @@ import type { MediaLibraryQuery } from '../../shared/ui';
 import { SectionHeader } from '../../shared/ui';
 
 import { BlockPalette } from './BlockPalette';
+import { loadOnce } from './loadOnce';
 import { BlockProperties, SectionProperties } from './BlockProperties';
 import { BlockDraggable } from './BlockDraggable';
 import { DropZone, type BlockDrag, type PaletteDrag, type SlotDrop } from './DropZone';
@@ -61,6 +71,7 @@ import {
   reorderSections,
   updateBlock,
   updateSection,
+  writtenAt,
 } from './body';
 import type { PageVisibility } from './palette';
 import { PanelColumns } from './PanelSplitter';
@@ -84,6 +95,18 @@ import { NO_RULES, ruleOfSection, templateRules } from './templateRules';
 
 /** The panel on the right, by id: where a double click on the page sends the cursor. */
 const PROPERTIES_PANEL = 'content-properties';
+
+/**
+ * The writer in the page (design of phase 7, §3.2), in a piece of the bundle of its own. ⚠️ Measured, not assumed: this
+ * editor is in the entry piece, because the modules' screens that write a body (an event's description, a tour's briefing)
+ * reach it from their manifests, and ProseMirror imported here went into the piece **every visitor downloads**. Loaded
+ * apart when an editor opens, and handed to the page only once it is there (`Picking.Writer`): until then a click on a text
+ * picks, as on a locked body. ⚠️ Not `lazy`: a lazy component suspends at its first drawing even when its piece is already
+ * loaded, so the text vanished for a moment under the second click and the first keys typed went nowhere.
+ *
+ * Asked once, and asked again only if it did not arrive (`loadOnce`).
+ */
+const loadPageWriter = loadOnce(() => import('./prose/PageWriter').then((module) => module.PageWriter));
 
 /** What the template a row was made from still says about it: its body, and whose it is. */
 export interface BodyTemplate {
@@ -274,6 +297,8 @@ export function BodyEditor({
     }
 
     onChange(restored);
+    // The panel holds what it was drawn with: an undo, like a write from the page, comes from outside it (`outsideWrites`).
+    setOutsideWrites((count) => count + 1);
 
     if (
       selection !== null &&
@@ -300,6 +325,48 @@ export function BodyEditor({
     change(updateBlock(body, id, { props: sizedAt(resizable, found.block.props, width) }), {
       coalesce: `resize:${id}:${gesture}`,
     });
+  };
+
+  // A text of a block written where the page draws it (design of phase 7, §3.5–§3.7): one language of one field, the one on
+  // screen, and all that one stay in the field wrote is one step of the history. What the schema says an optional field
+  // left empty is goes as the panel's writes go (`writtenValues`). ⚠️ The panel holds the values it was drawn with and
+  // writes all it holds: it is drawn again after a write from the page, and after an undo or a redo (`outsideWrites`), or
+  // its next keystroke would take back what was written here, or what the undo took away — the trap of #530.
+  const [outsideWrites, setOutsideWrites] = useState(0);
+  const [Writer, setWriter] = useState<ComponentType<WriterProps> | null>(null);
+  useEffect(() => {
+    if (locked) {
+      return;
+    }
+
+    let drawn = true;
+    loadPageWriter().then(
+      (loaded) => {
+        if (drawn) {
+          setWriter(() => loaded);
+        }
+      },
+      // ⚠️ A piece that did not arrive is not an error of the page: without the writer a click on a text picks, as on a
+      // locked body, and the next editor to open asks again. Left unhandled, it was a rejection nobody took — in the test
+      // runner, a test that ended before the piece came failed the whole run.
+      () => undefined,
+    );
+    return () => {
+      drawn = false;
+    };
+  }, [locked]);
+  const writeOnPage = (id: string, field: string, locale: string, text: string, gesture: number) => {
+    const found = findBlock(body, id);
+    const registration = registry.blocks.find((known) => known.type === found?.block.type);
+    if (found === undefined || registration === undefined) {
+      return;
+    }
+
+    const props = writtenAt(found.block.props, field, locale, text);
+    change(updateBlock(body, id, { props: writtenValues(registration.schema, props) }), {
+      coalesce: `write:${id}:${field}:${gesture}`,
+    });
+    setOutsideWrites((count) => count + 1);
   };
 
   const undo = () => !locked && restore(history.undo());
@@ -618,6 +685,7 @@ export function BodyEditor({
           }
           onEnvelope={(patch) => change(updateBlock(body, block.block.id, patch))}
           onResize={(width, gesture) => resize(block.block.id, width, gesture)}
+          outsideWrites={outsideWrites}
         />
       ) : null}
     </div>
@@ -798,6 +866,10 @@ export function BodyEditor({
     // The width of a block in its column, from the handle on its edge. Nowhere on a locked body; a locked section
     // still takes it, because it is one of its blocks' properties, and those stay open.
     ...(locked ? {} : { onResize: resize }),
+    // Writing a block's text where the page draws it (design of phase 7, §3.3): the writer handed over, as the drop slot
+    // is, so the renderer never imports ProseMirror. Nowhere on a locked body; a locked section is written in, for the
+    // same reason it takes a width.
+    ...(locked || Writer === null ? {} : { Writer, onWrite: writeOnPage }),
   };
 
   // The editor's own buttons, handed to the owner to place among its own.

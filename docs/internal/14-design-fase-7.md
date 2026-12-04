@@ -285,6 +285,92 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
       Translator tenga `data-level`, `data-written`, `data-title`, `data-lang` e `data-spread`.
     - Fra le normalizzazioni anche `***a** b*` → `*__a__ b*`: il corsivo fuori, il grassetto dentro scritto con `__`, perché lo
       scrittore non mette `**` accanto a `*`; il disegno è lo stesso.
+- **Com'è andata** (PR 7.1b, ramo `feat/7-1b-write-in-block`): il §3.3–§3.7 com'è scritto, per `heading`, `text` e `callout`;
+  **nessuna nota sua**, nessun file del server, nessuno schema cambiato, l'elenco chiuso resta di ventisei, `ArchitectureTests`
+  non cambia. Dove sta che cosa, e le scelte della sessione, tutte dentro il design:
+  - **`Written`** (`blocks/written.tsx`) senza `Picking`, o con `Picking` senza scrittore (un corpo `locked`, come per
+    `onResize`), disegna i figli e basta: niente involucro né attributo. Nel contesto di composizione avvolge il testo in un
+    elemento `data-written="<campo>" data-mode="line|prose"`, che è come il clic del blocco distingue il testo dall'aria. Lo
+    stato «sto scrivendo il campo X» è di `BlockView` (`blocks/writing.ts`, `BlockWritingContext`), non di `Picking`: `Written`
+    ci legge il blocco, il campo scritto e dove va la barra; l'editor non tiene niente di più che `Picking.Writer` e
+    `Picking.onWrite(id, campo, lingua, testo, gesto)`.
+  - **Il gesto** è tutto nel clic in cattura di `BlockView`: su un blocco scelto, il clic su un `[data-written]` apre lo
+    scrittore in quel campo con le coordinate del clic (`posAtCoords`, il cursore lì); dentro lo scrittore il clic passa
+    intatto. Il doppio clic **è** i due clic: il primo sceglie, il secondo scrive, e `onDoubleClick` su un testo non apre più il
+    pannello. Il segnaposto di un blocco vuoto è la porta: il primo `Written` disegnato prende il cursore; un blocco senza
+    `Written` (un pulsante) torna al segnaposto prima che la pagina si dipinga (`useLayoutEffect`).
+  - **Lo scrittore** (`features/content/prose/PageWriter.tsx`) parte da `props[campo][lingua sullo schermo]`; vuoto, mostra
+    «In inglese non c'è ancora — in italiano: «…»» e, nella barra, «Copia dall'italiano», che è una scrittura come le altre.
+    Il testo dell'altra lingua è citato come si legge, senza i segni del Markdown (`plainOf`).
+    Scrive solo se il documento è cambiato (`docChanged`): aprire e uscire non riscrive il blocco. Una pausa è quella del
+    pannello (150 ms). Un `line` ha uno schema suo (`prose/line.ts`, `doc: text*`), testo semplice, senza barra; Invio ed Esc
+    escono. La barra va in un posto che `BlockView` le dà al posto di `PickedBar` (un portal), sopra l'angolo del blocco.
+    ⚠️ **Sotto, se sopra non c'è posto**: il primo blocco della prima sezione ha sopra di sé circa 30 px d'aria, la barra
+    è alta 38 px e il riquadro dell'anteprima taglia, quindi la barra veniva tagliata in alto. `WritersBarSlot` misura l'aria
+    fra il blocco e il primo antenato che taglia (mai il posto della barra stessa, che la farebbe saltare avanti e
+    indietro) e, se non basta, mette la barra sotto il blocco; l'e2e lo controlla, e una mutazione che la tiene sempre
+    sopra lo fa fallire.
+  - **Dalla revisione del master** ([commento sulla #569](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/569#issuecomment-7380670123)):
+    - ⚠️ **Un incolla su più righe in un `line`** incollava le parole («Title HelloWorld»), perché lo schema non ha a capo
+      e `lineToDoc` normalizzava solo il testo caricato. Ora `handlePaste` di un `line` incolla il testo semplice (o, se c'è
+      solo l'HTML, il testo della fetta con un a capo fra i suoi blocchi) passato da `oneLine`: uno spazio per ogni a capo.
+    - **Lo scrittore ha una `key` per campo e lingua** (`written.tsx`): una lingua cambiata mentre lo scrittore è aperto è
+      uno scrittore nuovo, che non prende il testo dell'altra e non le scrive dentro quello rimasto in una pausa. Oggi non
+      succedeva, perché il cambio di lingua arriva dopo il blur che chiude lo scrittore; ora è chiuso per costruzione.
+    - Entrambi hanno un test, e una mutazione che toglie la correzione lo fa cadere.
+  - ⚠️ **Il portal e l'albero di React.** Un clic nella barra, o nelle sue due liste, risale l'albero di React — non il DOM —
+    fino alla sezione intorno al blocco, che lo prendeva come una scelta di sé e chiudeva la scrittura. La barra ferma `click`
+    e `dblclick` come fa `PickedBar`. Allo stesso modo l'uscita per il fuoco: `onBlur` arma un'uscita a tempo zero, `onFocus`
+    di qualunque cosa della barra (anche dentro le liste in un portal) la disarma.
+  - ⚠️ **Il pezzo del bundle, misurato.** L'editor del corpo è già nel pezzo d'ingresso, quello che scarica ogni visitatore,
+    perché ci arrivano i manifest dei moduli (la descrizione di un evento, il briefing di un tour): `PageWriter` importato da
+    `BodyEditor` vi aveva portato ProseMirror (pezzo d'ingresso 1.415.635 byte). Ora `BodyEditor` lo carica a parte
+    (`loadPageWriter`, un `import()`) appena si apre un editor non bloccato, e lo tiene in uno stato: finché non è arrivato
+    `Picking.Writer` non c'è e la pagina si sceglie soltanto, come su un corpo bloccato. Il pezzo d'ingresso è sceso a
+    1.158.324 byte (316.115 gzip) e non contiene ProseMirror (controllato sul `dist`); `PageWriter-*.js` è 256.004 byte (80.242
+    gzip). ⚠️ **Non `lazy`**: con `React.lazy` il primo disegno dello scrittore si sospendeva, e i tasti battuti subito dopo il
+    secondo clic andavano persi (l'e2e scriveva «About all» invece di «About us all»).
+    La richiesta è una sola, e la stessa promessa per ogni editor (`loadOnce`, `features/content/loadOnce.ts`): due `import()`
+    in volo insieme (un effetto eseguito due volte) facevano dare al runner dei test, sotto carico, un modulo ancora a metà, e
+    lo scrittore cadeva al primo disegno (`Cannot access … before initialization`, solo nella suite intera).
+    ⚠️ **Un pezzo che non arriva** (la rete, un rilascio che ha sostituito i file sotto una pagina aperta) era un rifiuto che
+    nessuno prendeva: in CI un test di `BodyEditor` finiva prima che il pezzo arrivasse e Vitest bocciava la corsa
+    (`EnvironmentTeardownError`, rilievo del master sulla #569). Ora `BodyEditor` prende il rifiuto, la pagina resta da
+    scegliere come su un corpo bloccato, e `loadOnce` dimentica la promessa fallita, così il prossimo editor chiede di nuovo
+    (`loadOnce.test.ts`, `BodyEditor.writerMissing.test.tsx`; una mutazione senza il gestore fa fallire la corsa). Nei test,
+    `src/test/setup.ts` mette al posto dello scrittore un segnaposto che non scrive: letto davvero, ogni test che disegna un
+    editor leggeva anche ProseMirror, e sotto carico il primo test di un file superava i cinque secondi. I test dello
+    scrittore lo riprendono con `vi.unmock`.
+  - ⚠️ **I tasti che escono, dopo il tasto.** Esc (e Invio su una riga) chiudevano lo scrittore dentro il loro stesso evento:
+    quando lo stesso Esc arrivava al documento il campo non era più disegnato (`isContentEditable` falso), e l'Esc dell'editor
+    (`useSelectionShortcuts`) lasciava anche il blocco; Invio sarebbe arrivato al pannello. `leave` scrive, e chiude a tempo
+    zero.
+  - ⚠️ **Il titolo che scendeva al primo clic.** L'`H2` di Atmosphere toglie il suo margine in alto solo da primo figlio
+    (`first:mt-0`), e `PickedBar` era disegnata prima del blocco: scegliere un titolo lo faceva scendere di 40 px, e il secondo
+    clic di un doppio clic cadeva nel vuoto (aprendo il pannello). Ora `BlockView` disegna il blocco prima delle due barre, che
+    sono fuori dal flusso: sullo schermo non cambia altro. Era così anche prima della 7.1b; si vedeva solo come un saltello.
+  - **Una riga** è larga quanto la sua riga (`block`), così il clic a destra del testo di un titolo è sul testo e non
+    sull'aria; non ha un nome suo (`aria-label` solo per la prosa), se no rinominerebbe il titolo che la contiene. Il campo
+    è `white-space: pre-wrap`, come chiede ProseMirror: uno spazio in fondo si vede subito.
+  - **`FormattingBar`** (`shared/forms/FormattingBar.tsx`) è la barra uscita da `MarkdownField`: riceve un insieme di comandi
+    (`FormattingCommands`). `MarkdownField` gli dà quelli di `markdownEdits.ts`, lo scrittore quelli di
+    `prose/commands.ts` (un segno, un elenco con le tre strade del tasto del pannello, un rientro, un link, un colore). Le
+    parole e le icone non cambiano; `e2e/format-bar.spec.ts` passa com'era.
+  - **Il pannello** si ridisegna a ogni scrittura che gli arriva da fuori: `BodyEditor` le conta (`outsideWrites`) e
+    `BlockProperties` le aggiunge alla stessa chiave del ridisegno della tabella (`formTable.drawing + 1`). **Le conta anche
+    l'annulla e il ripeti** (`restore`): dopo un ⌘Z il pannello mostrava ancora il testo scritto nella pagina, e il suo tasto
+    successivo lo riscriveva sopra l'annulla — la stessa trappola della #530 nell'altro verso. Vale anche per un annulla di
+    quello che si era scritto nel pannello, che prima restava nel campo; un ⌘Z non agisce dentro un campo, quindi il ridisegno
+    non toglie niente a chi sta scrivendo. La scrittura passa da `writtenValues`, come quelle del pannello: un titolo del
+    callout svuotato in ogni lingua non resta `{ it: "", en: "" }`.
+  - **Le prove**: `blocks/written.test.tsx` (l'inerzia senza editor, in anteprima e su un corpo bloccato; il gesto; la lingua;
+    la porta del blocco vuoto; e il controllo del registro del §3.4: ogni `Written` di ogni blocco del nucleo e dei moduli
+    nomina una proprietà del suo modo), `prose/commands.test.ts`, `prose/PageWriter.test.tsx`,
+    `features/content/BodyEditor.write.test.tsx` (la scrittura arriva nella lingua sullo schermo, il pannello la mostra e la
+    tiene, un passo solo della storia, aprire non scrive, un corpo bloccato non apre), e in un browser
+    `e2e/write-in-block.spec.ts` (il §3.9: titolo scritto e pannello, doppio clic, grassetto ed elenco annidato con i segni
+    giusti, ⌘Z fuori dal campo e il tasto dopo nel pannello, la lingua vuota). Nella suite senza server: il gesto non ha
+    bisogno dell'API vera.
 
 ### 3.10 File del nucleo, nota sua
 

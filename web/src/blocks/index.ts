@@ -1,5 +1,5 @@
 export { BlockView, ContentRenderer } from './ContentRenderer';
-export type { PickAction, SortableBinding } from './picking';
+export type { PickAction, SortableBinding, WriterProps, WrittenMode } from './picking';
 export { PickingContext, newGesture, useLinksDisabled, usePicking, type Picking } from './picking';
 export { PrintContext, usePrinting } from './print';
 export {

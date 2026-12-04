@@ -692,7 +692,9 @@ name, and a heading or a bullet loses its marker. Underscores stay: `snake_case`
 **Markdown is CommonMark, plus two tildes and the colours.** `MarkdownContent` reads `~~struck~~` and
 `:ocean[a word]` and nothing else of GFM or of the directives: a table stays the words it was (a table is
 the `table` block), and `10:30` is a time. A field it draws is annotated `.meta({ markdown: true })`, and
-that puts the formatting bar above its box, so the annotation and the renderer are written together.
+that puts the formatting bar above its box, so the annotation and the renderer are written together; the
+same annotation makes the text prose where the page writes it (below, "A text is written where the page
+draws it").
 `hero`, `timeline`, `cardGrid` and `iconGrid` draw their text plain, because they are short lines inside a
 drawing; a `callout` is prose, and has the bar.
 
@@ -951,6 +953,27 @@ out of the flow, so nothing on the page moves to make room, and all of it reads 
 (`blocks/picking.ts`), which the public site does not mount. Rows are
 the only subsections there are: for things side by side there are the columns, and for things grouped
 the Tabs and the Questions blocks.
+
+**A text is written where the page draws it: the first click picks, the second writes.** On a block not
+picked, a click picks it, with the bar of its commands, as it always did: dragging, moving and removing stay
+on that first click. On a block already picked, a click on one of its texts puts the cursor there, at the
+point clicked; a click on its air leaves it picked and nothing else. A double click on a text is the two
+clicks at once and writes straight away; on the air of a block it still opens the panel on its first field.
+The placeholder of a block with nothing written in it is the door to its first text. While somebody writes,
+the bar of the block's commands gives way to the formatting bar — the same `FormattingBar` the panel's box
+has, so a key added is added in both — over the block's corner and out of the flow; a line (a heading, a
+callout's title) has no bar, and Enter leaves it. Escape leaves and keeps the block picked; a click
+elsewhere leaves and picks what was clicked; Tab does not leave, and in a list it indents. One writes **in
+the language on screen only**: a language still empty starts empty, says what the other one has, and offers
+to copy it — never the other language's text taken as this one's. All that is written in one stay in the
+field is one step of the page's history; inside the field ⌘Z is the field's. The panel stays Markdown with
+its signs (design of phase 7, answer 5), and is drawn again after each write from the page. A component
+says which of its texts is which property with `Written` (`blocks/written.tsx`), which without the composing
+context draws its children and nothing else, and the schema says how it is written: `.meta({ markdown: true })`
+is prose, a translated field without `multiline` is a line (`blocks/written.test.tsx` holds the two
+together). The writer is ProseMirror, handed over through `Picking.Writer` like the drop slot, so a visitor's
+page never downloads it. A data block, a table's cells, a button's label, an image's alternative text and an
+interactive block's code are not written in the page.
 
 **There is one place a block is added from.** The palette is the bar on the left, and adding a block
 puts it in the section that is selected — the section itself, or the one holding the selected block.
