@@ -6,6 +6,9 @@ import { renderWithProviders } from '../../../test/harness';
 
 import { PageWriter } from './PageWriter';
 
+// The real writer, not the test setup's stand-in.
+vi.unmock('./PageWriter');
+
 /**
  * The writer in the page (design of phase 7, §3.5–§3.7) on its own: where it starts, what it writes, and when. Typing is a
  * browser's (`e2e/write-in-block.spec.ts`); here the changes come from its own buttons and keys, which go through the same

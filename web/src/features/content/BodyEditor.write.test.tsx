@@ -9,6 +9,9 @@ import { renderWithProviders } from '../../test/harness';
 
 import { BodyEditor } from './BodyEditor';
 
+// The real writer, not the test setup's stand-in.
+vi.unmock('./prose/PageWriter');
+
 /**
  * Writing in the page, as the editor holds it (design of phase 7, §3.5–§3.7): what is written reaches the body as one step
  * of the history, in the language on screen, and the panel is drawn again with it — the trap of #530, where the panel's
