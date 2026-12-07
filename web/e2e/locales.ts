@@ -191,6 +191,7 @@ interface CommonStrings {
     };
     readonly editor: {
       readonly saveDraft: string;
+      readonly addBand: { readonly start: string; readonly end: string };
       readonly tileWidth: { readonly label: string; readonly options: { readonly '6': string } };
       readonly align: {
         readonly label: string;
@@ -265,6 +266,12 @@ interface CommonStrings {
       readonly captions: { readonly divisionAtc: string; readonly divisionPilots: string };
     };
     readonly staffList: { readonly rosterNote: string };
+    readonly stats: { readonly label: string };
+    readonly bands: {
+      readonly start: string;
+      readonly end: string;
+      readonly composing: { readonly start: string; readonly end: string };
+    };
     readonly siteMap: { readonly empty: string };
     readonly myWork: {
       readonly sentBack: string;
