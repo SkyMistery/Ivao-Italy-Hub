@@ -383,7 +383,9 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
     sta in un `<p>`, e con il nome dello scrittore (`aria-label`), perché un paragrafo non ha un titolo intorno che lo nomini.
     Un a capo scritto nel pannello diventa uno spazio alla prima scrittura nella pagina: il visitatore non vede differenza.
     Far disegnare gli a capo alla pagina (`whitespace-pre-line`) cambierebbe il sito pubblico dei testi che ne hanno uno:
-    non fatto, è una domanda aperta nella PR.
+    **deciso da Carmine**, «Tienilo così, un paragrafo: niente a capo»
+    ([commento sulla #570](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/570#issuecomment-7480465285), riportato dal
+    master): la pagina continua a disegnare questi testi come oggi.
   - ⚠️ **La domanda numerata.** Il numero è del blocco e sta fuori da `Written`: per il visitatore numero e parole sono due
     testi accanto, cioè lo stesso testo di prima, senza elementi nuovi. Nell'editor la riga del pulsante di Atmosphere
     (`justify-between`) spingeva le parole, larghe quanto la loro riga, in mezzo: il pulsante porta classi
