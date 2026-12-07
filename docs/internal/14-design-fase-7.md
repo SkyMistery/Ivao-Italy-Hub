@@ -716,13 +716,18 @@ domande 8–10 di questo documento.
 - **Ogni blocco di dati regge 20 rem** (misurato nella galleria con ogni blocco in una colonna di 18 rem, la fascia meno il suo spazio
   interno, cercando quello che esce dal bordo): tutti tranne le schede degli eventi (`events.eventList`) e dei tour
   (`flightops.tourCards`), che sceglievano le colonne con `sm:`/`lg:` sulla finestra e a 1700 px ne disegnavano tre da 80 px. Ora sono
-  container query sulla colonna alle stesse soglie (`@view-sm:`, `@min-[64rem]:`): nessun tipo è escluso dalle fasce, e le stesse schede
-  in una colonna stretta di una pagina, che prima si rompevano allo stesso modo, si piegano.
+  container query sulla colonna alle larghezze di `sm` e `lg` (`@view-sm:`, `@min-[64rem]:`): nessun tipo è escluso dalle fasce, e le
+  stesse schede in una colonna stretta di una pagina, che prima si rompevano allo stesso modo, si piegano. Sulle schermate dei moduli la
+  colonna è il `main` meno il suo margine, quindi le due e le tre colonne arrivano 32 px di finestra più tardi (672 e 1056 invece di 640 e
+  1024): accettato nella revisione del master.
 - **Scelte piccole, nel codice**: nel documento la pagina viene prima delle fasce (chi legge con un lettore di schermo trova la pagina
-  per prima, e le fasce come `<aside>` col loro nome); una fascia che non c'è non prende colonna; un blocco dal vivo in una fascia nascosta
+  per prima, e le fasce come `<aside>` col loro nome); le colonne sono **sempre tre**, e quella di una fascia che non c'è resta vuota, così
+  una pagina con una fascia sola è larga e centrata come con due (revisione del master: con due colonne il mezzo arrivava a ~90 rem e usciva
+  dal centro sotto l'header); un blocco dal vivo in una fascia nascosta
   sotto i 1600 px chiede comunque i suoi dati (la fascia è nascosta dal CSS, non tolta, perché la soglia è una container query e React
   non la conosce). Nell'editor una sezione si sposta e si trascina solo fra quelle del suo gruppo (fascia a sinistra, pagina, fascia a
-  destra), e un blocco che non è di dati non può scegliere una sezione di fascia come destinazione.
+  destra), e un blocco che non è di dati non può scegliere una sezione di fascia come destinazione, né la vede accendersi mentre lo si
+  trascina (`accepts` guarda anche il tipo trascinato).
 - **L'impronta `rules`** delle istruzioni per Claude cambia per ogni pagina (`bands`: le regioni e i blocchi di dati offerti): un file
   scaricato prima della 7.5b è rifiutato con `content.import.rulesChanged`, e va detto nelle note di rilascio.
 
