@@ -604,7 +604,11 @@
         "allowedBlocks": "Nessuna casella spuntata vuol dire qualunque blocco."
       },
       "keyIs": "Chiave: {{key}} — si scrive una volta sola, così le pagine nate da questo template continuano a corrispondere a questa sezione.",
-      "howToDivide": "Per mettere cose una accanto all'altra usa le colonne; per una parte dentro questa sezione, una riga; per raggruppare, le Linguette o le Domande."
+      "howToDivide": "Per mettere cose una accanto all'altra usa le colonne; per una parte dentro questa sezione, una riga; per raggruppare, le Linguette o le Domande.",
+      "inBand": {
+        "start": "Questa sezione sta nella fascia a sinistra: una colonna sola, larga quanto la fascia, solo blocchi di dati. Si vede da 1600 pixel in su.",
+        "end": "Questa sezione sta nella fascia a destra: una colonna sola, larga quanto la fascia, solo blocchi di dati. Si vede da 1600 pixel in su."
+      }
     },
     "editor": {
       "structure": "Di cosa è fatta questa pagina",
@@ -763,7 +767,17 @@
       "resize": {
         "value": "{{value}}%",
         "hint": "Sulla pagina fa lo stesso la maniglia sul suo bordo. In una colonna stretta, su un telefono per esempio, prende tutta la colonna."
-      }
+      },
+      "addBand": {
+        "start": "+ fascia a sinistra",
+        "end": "+ fascia a destra"
+      },
+      "bandsHint": "Una fascia sta accanto alla pagina sugli schermi larghi da 1600 pixel in su, e non c’è su uno più stretto, sul telefono né sulla carta. Prende solo blocchi di dati.",
+      "band": {
+        "start": "Fascia a sinistra",
+        "end": "Fascia a destra"
+      },
+      "notInABand": "Una fascia prende solo blocchi di dati."
     },
     "slugPlaceholder": "la-mia-nuova-pagina",
     "hints": {
@@ -1765,6 +1779,14 @@
         "contacts": "Nessun messaggio nuovo nei tuoi dipartimenti.",
         "reviews": "Nessun documento da rivedere.",
         "drafts": "Non hai bozze in sospeso."
+      }
+    },
+    "bands": {
+      "start": "Colonna a sinistra",
+      "end": "Colonna a destra",
+      "composing": {
+        "start": "Fascia a sinistra — si vede da 1600 px",
+        "end": "Fascia a destra — si vede da 1600 px"
       }
     }
   },

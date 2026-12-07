@@ -604,7 +604,11 @@
         "allowedBlocks": "Nothing ticked means any block."
       },
       "keyIs": "Key: {{key}} — written once, so that the pages made from this template keep matching this section.",
-      "howToDivide": "To put things side by side, use the columns; for a part inside this section, a row; to group things, the Tabs or the Questions."
+      "howToDivide": "To put things side by side, use the columns; for a part inside this section, a row; to group things, the Tabs or the Questions.",
+      "inBand": {
+        "start": "This section stands in the band on the left: one column, as wide as the band, with data blocks only. It is seen from 1600 pixels up.",
+        "end": "This section stands in the band on the right: one column, as wide as the band, with data blocks only. It is seen from 1600 pixels up."
+      }
     },
     "editor": {
       "structure": "What this page is made of",
@@ -763,7 +767,17 @@
       "resize": {
         "value": "{{value}}%",
         "hint": "On the page, the handle on its edge does the same. In a narrow column, on a phone for one, it takes the whole column."
-      }
+      },
+      "addBand": {
+        "start": "+ band on the left",
+        "end": "+ band on the right"
+      },
+      "bandsHint": "A side band stands beside the page on screens 1600 pixels wide and more, and is not there on a narrower one, on a phone or on paper. It holds data blocks only.",
+      "band": {
+        "start": "Band on the left",
+        "end": "Band on the right"
+      },
+      "notInABand": "A side band holds data blocks only."
     },
     "slugPlaceholder": "my-new-page",
     "hints": {
@@ -1765,6 +1779,14 @@
         "contacts": "No new message in your departments.",
         "reviews": "No document is due for a review.",
         "drafts": "You have no drafts pending."
+      }
+    },
+    "bands": {
+      "start": "Column on the left",
+      "end": "Column on the right",
+      "composing": {
+        "start": "Band on the left — shown from 1600 px",
+        "end": "Band on the right — shown from 1600 px"
       }
     }
   },

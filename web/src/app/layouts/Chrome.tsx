@@ -558,8 +558,13 @@ export function Shell({
       {/* `@container`: the widths that lay a block out are measured on the column it stands in
           (`styles/index.css`). A block drawn on a screen of its own — the news list, the gallery —
           has no renderer around it to measure, and without a container here it would never fold
-          or unfold at all. */}
-      <main className={`@container mx-auto w-full flex-1 px-4 py-8 ${wide ? '' : 'max-w-6xl'}`}>
+          or unfold at all.
+          `has-[[data-bands]]`: a page with side bands (design of phase 7, §5.4) needs room for two columns of 20 rem
+          beside the reading one, so the column grows by them — and only for such a page; the renderer keeps the page
+          itself at the reading width under the threshold. */}
+      <main
+        className={`@container mx-auto w-full flex-1 px-4 py-8 ${wide ? '' : 'max-w-6xl has-[[data-bands]]:max-w-[112rem]'}`}
+      >
         {children}
       </main>
       <AppFooter bootstrap={bootstrap} />
