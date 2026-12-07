@@ -61,20 +61,83 @@ export interface FieldToTranslate {
  * §3.2 and comes back through it. A refusal is thrown as the `ApiError` every call throws: the 503 of a service that does not
  * translate, the 429 of the members' limit.
  */
-export async function translateField(
-  { text, from, to, markdown }: FieldToTranslate,
+export async function translateField(field: FieldToTranslate, loadTrip: LoadMarkdownTrip): Promise<string> {
+  const [translated = ''] = await translateFields([field], loadTrip);
+  return translated;
+}
+
+/**
+ * What one request of the hub carries at most: the limits of one call of the service, which the endpoint checks with the
+ * same numbers (design of phase 7, §4.3; `TranslationEndpoints`). Characters are counted as the server counts them — UTF-16
+ * units, the markup of the HTML included.
+ */
+export const REQUEST_LIMITS = { texts: 1000, characters: 50_000 } as const;
+
+/** One request of the hub: a language to another, in one format, a list of texts. */
+interface Request {
+  readonly from: string;
+  readonly to: string;
+  readonly format: 'plain' | 'html';
+  /** The texts as they are sent, with where each goes in the list asked for. */
+  readonly texts: { readonly at: number; readonly sent: string }[];
+  characters: number;
+}
+
+/**
+ * Several fields in as few requests as there can be (design of phase 7, §4.6): one for each pair of languages and format —
+ * the format is the request's, so plain texts and Markdown ones are two — and more only past the limits of one request,
+ * asked one after the other. The answers come back in the order of `fields`.
+ *
+ * ⚠️ All or nothing: a request refused — the 503 of a service that does not translate, the 429 of the members' limit — throws
+ * the `ApiError` every call throws, and nothing of what the requests before it answered is handed back, so a page is never
+ * left translated halfway.
+ */
+export async function translateFields(
+  fields: readonly FieldToTranslate[],
   loadTrip: LoadMarkdownTrip,
-): Promise<string> {
-  const trip = markdown ? await loadTrip() : null;
+): Promise<string[]> {
+  const trip = fields.some((field) => field.markdown) ? await loadTrip() : null;
+  const travel = (field: FieldToTranslate) =>
+    field.markdown && trip ? trip.markdownToHtml(field.text) : field.text;
 
-  const answer = unwrap(
-    await api.POST('/api/translate', {
-      body: { from, to, format: trip ? 'html' : 'plain', texts: [trip ? trip.markdownToHtml(text) : text] },
-    }),
-  );
+  const requests: Request[] = [];
+  const open = new Map<string, Request>();
 
-  const [translated = ''] = answer.texts;
-  return trip ? trip.htmlToMarkdown(translated) : translated;
+  fields.forEach((field, at) => {
+    const format = field.markdown ? 'html' : 'plain';
+    const key = `${field.from}\u0000${field.to}\u0000${format}`;
+    const sent = travel(field);
+
+    let request = open.get(key);
+    if (
+      request === undefined ||
+      request.texts.length === REQUEST_LIMITS.texts ||
+      (request.texts.length > 0 && request.characters + sent.length > REQUEST_LIMITS.characters)
+    ) {
+      request = { from: field.from, to: field.to, format, texts: [], characters: 0 };
+      requests.push(request);
+      open.set(key, request);
+    }
+
+    request.texts.push({ at, sent });
+    request.characters += sent.length;
+  });
+
+  const answers: string[] = new Array<string>(fields.length).fill('');
+
+  // One after the other, never side by side: the members' limit counts requests, and the service its own.
+  for (const { from, to, format, texts } of requests) {
+    const answer = unwrap(
+      await api.POST('/api/translate', { body: { from, to, format, texts: texts.map((text) => text.sent) } }),
+    );
+
+    texts.forEach(({ at }, index) => {
+      const translated = answer.texts[index] ?? '';
+      answers[at] = format === 'html' && trip ? trip.htmlToMarkdown(translated) : translated;
+    });
+  }
+
+  return answers;
 }
 
 /** Where the browser remembers that the member has read, once, what leaves the hub when they press (§4.5). */
