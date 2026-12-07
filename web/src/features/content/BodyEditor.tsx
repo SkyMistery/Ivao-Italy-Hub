@@ -940,8 +940,11 @@ export function BodyEditor({
       setSelection({ kind: 'section', id: sectionId });
       setChosenColumn({ section: sectionId, column });
     },
-    // A section a template locks takes no new block, so its empty columns must not offer one.
-    accepts: (sectionId: string) => !ruleOfSection(rules, body, sectionId).locked,
+    // A section a template locks takes no new block, so its empty columns must not offer one; nor does a section of a
+    // side band light up for a block that is not a data block while it is dragged, which the drop would refuse.
+    accepts: (sectionId: string) =>
+      !ruleOfSection(rules, body, sectionId).locked &&
+      (dragging === null || standsIn(dragging.type, findSection(body, sectionId))),
     // Where a dragged component may land, drawn by the renderer, known to dnd-kit only here.
     DropZone,
     // The width of a tile of a dashboard, from its handle; one step of the history per gesture.
