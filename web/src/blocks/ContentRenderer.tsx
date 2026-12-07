@@ -258,15 +258,12 @@ function byRegion(sections: readonly SectionEnvelope[]): Record<'page' | Region,
 }
 
 /**
- * The columns of a page with side bands, by which bands it has: a band that is not there takes no room. Literal classes,
- * Tailwind reads the source. ⚠️ `@view-bands:`, a container query on the renderer and not the window (design of phase 7,
- * §5.4): under 1600 pixels of page there are no columns and no bands, and the page is the one it was.
+ * The columns of a page with side bands: always three, the empty one standing where a band is missing, so that a page
+ * with one band is as wide as with two and stays centred under the header (master's review of #572; design of phase 7,
+ * §5.4, "three columns"). A literal class, Tailwind reads the source. ⚠️ `@view-bands:`, a container query on the renderer
+ * and not the window: under 1600 pixels of page there are no columns and no bands, and the page is the one it was.
  */
-const BAND_COLUMNS = {
-  both: '@view-bands:grid-cols-[20rem_minmax(0,1fr)_20rem]',
-  start: '@view-bands:grid-cols-[20rem_minmax(0,1fr)]',
-  end: '@view-bands:grid-cols-[minmax(0,1fr)_20rem]',
-} as const;
+const BAND_COLUMNS = '@view-bands:grid-cols-[20rem_minmax(0,1fr)_20rem]';
 
 /**
  * A page with its side bands (design of phase 7, §5.4), for a visitor: from 1600 pixels of page three columns, each band
@@ -289,8 +286,6 @@ function WithBands({
   staff: boolean;
 }) {
   const { t } = useTranslation();
-  const hasStart = start.length > 0;
-  const hasEnd = end.length > 0;
 
   const band = (region: Region, placed: readonly Placed[], column: string) => (
     <aside
@@ -310,16 +305,12 @@ function WithBands({
     // middle keeps the reading width it had (70 rem, the column of `max-w-6xl` less its padding), so the page is the one
     // it was.
     <div data-bands className="@container">
-      <div
-        className={`@view-bands:grid @view-bands:items-start ${BAND_COLUMNS[hasStart && hasEnd ? 'both' : hasStart ? 'start' : 'end']}`}
-      >
-        <div
-          className={`mx-auto w-full max-w-[70rem] min-w-0 @view-bands:row-start-1 @view-bands:max-w-none ${hasStart ? '@view-bands:col-start-2' : '@view-bands:col-start-1'}`}
-        >
+      <div className={`@view-bands:grid @view-bands:items-start ${BAND_COLUMNS}`}>
+        <div className="mx-auto w-full max-w-[70rem] min-w-0 @view-bands:col-start-2 @view-bands:row-start-1 @view-bands:max-w-none">
           {middle}
         </div>
-        {hasStart ? band('start', start, 'col-start-1') : null}
-        {hasEnd ? band('end', end, hasStart ? 'col-start-3' : 'col-start-2') : null}
+        {start.length > 0 ? band('start', start, 'col-start-1') : null}
+        {end.length > 0 ? band('end', end, 'col-start-3') : null}
       </div>
     </div>
   );

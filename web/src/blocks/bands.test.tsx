@@ -72,13 +72,17 @@ test('a page with bands draws each one as an aside with its name, after the page
   expect(grid.parentElement!.className).toBe('@container');
 });
 
-test('one band takes one column, and the page keeps the rest', () => {
+test('one band keeps the three columns: the page stays in the middle one, as wide and as centred as with two', () => {
   renderWithProviders(
     <ContentRenderer body={body(section('s-one', 'Page'), section('s-right', 'Right', 'end'))} />,
   );
 
   const right = screen.getByRole('complementary', { name: bands.end, hidden: true });
-  expect(right.parentElement!.className).toContain('@view-bands:grid-cols-[minmax(0,1fr)_20rem]');
+  const grid = right.parentElement!;
+  expect(grid.className).toContain('@view-bands:grid-cols-[20rem_minmax(0,1fr)_20rem]');
+  expect(right.className).toContain('col-start-3');
+  // The page in the middle column whatever bands there are: the left one stays empty, it does not give its room away.
+  expect(screen.getByText('Page').closest('.min-w-0')!.className).toContain('@view-bands:col-start-2');
   expect(screen.queryByRole('complementary', { name: bands.start, hidden: true })).not.toBeInTheDocument();
 });
 
