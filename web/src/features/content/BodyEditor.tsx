@@ -110,7 +110,6 @@ const PROPERTIES_PANEL = 'content-properties';
  */
 const loadPageWriter = loadOnce(() => import('./prose/PageWriter').then((module) => module.PageWriter));
 
-/** What the template a row was made from still says about it: its body, and whose it is. */
 /**
  * The translated fields of the row a body belongs to (a page's title and summary), which «Translate what is missing» fills
  * along with the body (design of phase 7, §4.6). The editor's history holds the body and nothing else, so the owner writes
@@ -125,6 +124,7 @@ export interface TranslatableRow {
   ) => void;
 }
 
+/** What the template a row was made from still says about it: its body, and whose it is. */
 export interface BodyTemplate {
   readonly body: Body;
   readonly title: LocalizedString;
