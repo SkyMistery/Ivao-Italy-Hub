@@ -14,6 +14,7 @@ import { englishCommon } from './locales';
 const bands = englishCommon.blocks.bands;
 const editor = englishCommon.content.editor;
 const SLUG = 'beside';
+const ONE_BAND = 'beside-one';
 
 const en = (value: string) => ({ en: value, it: value });
 
@@ -110,6 +111,32 @@ test.describe('on the site', () => {
     await expect(right(page).getByText('1,284')).toBeVisible();
 
     await page.screenshot({ path: 'test-results/side-bands-1700.png', fullPage: true });
+  });
+
+  test('with one band only, the page stands where it stands with two, as wide and centred', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1700, height: 900 });
+
+    const pageSection = () =>
+      boxOf(page.locator('section').filter({ has: page.getByRole('heading', { name: 'The page itself' }) }));
+
+    await page.goto(`/${SLUG}`);
+    await expect(right(page)).toBeVisible();
+    const withTwo = await pageSection();
+
+    // The same page without its left band: the stubs again, since a stub of the whole API answers before the earlier ones.
+    await page.unrouteAll({ behavior: 'wait' });
+    await stubThePublishedPage(page, ONE_BAND, { ...body, sections: body.sections.slice(1) });
+    await stubTheBlockData(page, 'stats', figures);
+    await page.goto(`/${ONE_BAND}`);
+    await expect(right(page)).toBeVisible();
+    await expect(left(page)).toHaveCount(0);
+    const withOne = await pageSection();
+
+    // The empty column keeps its 20 rem: the page neither grows into it nor slides off the centre.
+    expect(withOne.x).toBeCloseTo(withTwo.x, 0);
+    expect(withOne.width).toBeCloseTo(withTwo.width, 0);
   });
 
   test('at 1200 pixels there are no bands, and the page is the one it was', async ({ page }) => {
@@ -212,6 +239,21 @@ test('a band is added from the page panel, takes a data block only, and is saved
 
   await page.getByRole('button', { name: englishCommon.blocks.stats.label }).click();
   await expect(drawn.getByText('1,284')).toBeVisible();
+
+  // A heading dragged from the palette lights the places of the page, never those of the band, which would refuse it.
+  await page.getByText('A heading').click();
+  const heading = page.getByRole('button', { name: englishCommon.blocks.heading.label, exact: true });
+  await expect(heading).toBeEnabled();
+  await heading.scrollIntoViewIfNeeded();
+  const from = await boxOf(heading);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 200, from.y + from.height / 2 + 40, { steps: 8 });
+  const preview = page.getByRole('region', { name: editor.preview });
+  await expect(preview.locator('[data-drop-index]:visible').first()).toBeVisible();
+  await expect(drawn.locator('[data-drop-index]:visible')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
 
   await page.getByRole('button', { name: editor.saveDraft }).click();
   await expect.poll(() => writes.at(-1)?.body.sections.at(-1)?.region).toBe('end');
