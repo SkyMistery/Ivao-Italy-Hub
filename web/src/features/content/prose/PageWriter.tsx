@@ -33,12 +33,13 @@ import { proseSchema } from './schema';
  *
  * - It starts from the text **in the language on screen** (`value`), never from what the page draws in its place (§3.5).
  * - A `prose` field is the document of `proseSchema`, read from the Markdown and written back with the reader of
- *   `MarkdownContent` (`markdown.ts`), and drawn with the page's own classes; a `line` is a line of plain text (`line.ts`).
+ *   `MarkdownContent` (`markdown.ts`), and drawn with the page's own classes; a `line` is a line of plain text (`line.ts`),
+ *   and so is a `plain` text: the page draws it as one paragraph, where a line break is a space (`WrittenMode`).
  * - What is written goes to the block at every pause and when the cursor leaves, and only if something was written: a block
  *   is rewritten in Markdown at its first write in the page, never when the writer opens (§2, principle 3).
  * - Inside the field ⌘Z is the field's own (`prosemirror-history`); one stay in the field is one step of the page's history
  *   (`gesture`, §3.7).
- * - Escape leaves, and so does Enter on a line; Tab does not, and in a list it indents (§3.3). Leaving keeps the block picked.
+ * - Escape leaves, and so does Enter on a line or a plain text; Tab does not, and in a list it indents (§3.3). Leaving keeps the block picked.
  */
 export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLeave }: WriterProps) {
   const { t, i18n } = useTranslation();
@@ -231,7 +232,8 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
           text: excerpt(mode === 'prose' ? plainOf(other.text) : other.text),
         });
 
-  const Frame = mode === 'line' ? 'span' : 'div';
+  // A `plain` text is inside a `<p>` or a quote, where a `div` may not stand.
+  const Frame = mode === 'prose' ? 'div' : 'span';
 
   return (
     <Frame className="relative block" onBlur={onBlur} onFocus={onFocus}>
@@ -240,7 +242,8 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
           host.current = element;
         }}
         // A line is inside the heading or the title it writes, which names it: a name of its own would rename the heading.
-        {...(mode === 'prose' ? { 'aria-label': t('content.editor.write.label') } : {})}
+        // A paragraph has no name around it, and takes the writer's.
+        {...(mode === 'line' ? {} : { 'aria-label': t('content.editor.write.label') })}
         // `pre-wrap`, as ProseMirror asks: without it a space typed at the end of a line is not seen until the next letter.
         className={`block whitespace-pre-wrap outline-none ${mode === 'prose' ? PROSE_FRAME : ''}`}
       />
@@ -252,7 +255,7 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
           {hint}
         </span>
       ) : null}
-      {bar === null || (mode === 'line' && (!empty || others.length === 0))
+      {bar === null || (mode !== 'prose' && (!empty || others.length === 0))
         ? null
         : createPortal(
             <div

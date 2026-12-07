@@ -272,6 +272,7 @@ interface CommonStrings {
       readonly empty: { readonly drafts: string };
     };
     readonly calendar: { readonly label: string; readonly fields: { readonly 'kinds.kind': string } };
+    readonly accordion: { readonly label: string; readonly fields: { readonly numbered: string } };
     readonly buttonGroup: {
       readonly label: string;
       readonly fields: { readonly 'buttons.href': string; readonly 'buttons.label': string };
