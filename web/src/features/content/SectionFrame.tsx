@@ -49,7 +49,8 @@ export function SectionFrame({
   background: Background;
   layout: Layout;
   onBackground: (next: Background) => void;
-  onLayout: (next: Layout) => void;
+  /** Absent where the layout is not a choice: a section of a side band is one column (design of phase 7, §5.3). */
+  onLayout?: ((next: Layout) => void) | undefined;
 }) {
   const { t } = useTranslation();
 
@@ -77,31 +78,33 @@ export function SectionFrame({
         })}
       </Choice>
 
-      <Choice label={t('content.section.fields.layout')}>
-        {LAYOUTS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={value === layout}
-            title={t(`content.section.options.layout.${value}`)}
-            aria-label={t(`content.section.options.layout.${value}`)}
-            onClick={() => onLayout(value)}
-            className={`flex h-7 w-12 items-center gap-0.5 rounded-sm border p-1 ${
-              value === layout ? 'border-primary ring-primary ring-1' : 'border-border'
-            }`}
-          >
-            {/* The picture is the layout: as many bars as columns, in the proportions the renderer
+      {onLayout === undefined ? null : (
+        <Choice label={t('content.section.fields.layout')}>
+          {LAYOUTS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={value === layout}
+              title={t(`content.section.options.layout.${value}`)}
+              aria-label={t(`content.section.options.layout.${value}`)}
+              onClick={() => onLayout(value)}
+              className={`flex h-7 w-12 items-center gap-0.5 rounded-sm border p-1 ${
+                value === layout ? 'border-primary ring-primary ring-1' : 'border-border'
+              }`}
+            >
+              {/* The picture is the layout: as many bars as columns, in the proportions the renderer
                 gives them. A name in a select could not say "one third and two thirds" as fast. */}
-            {sharesOf(value).map((share, index) => (
-              <span
-                key={index}
-                style={{ flexGrow: share }}
-                className={`h-full rounded-xs ${value === layout ? 'bg-primary' : 'bg-muted-foreground/40'}`}
-              />
-            ))}
-          </button>
-        ))}
-      </Choice>
+              {sharesOf(value).map((share, index) => (
+                <span
+                  key={index}
+                  style={{ flexGrow: share }}
+                  className={`h-full rounded-xs ${value === layout ? 'bg-primary' : 'bg-muted-foreground/40'}`}
+                />
+              ))}
+            </button>
+          ))}
+        </Choice>
+      )}
     </div>
   );
 }

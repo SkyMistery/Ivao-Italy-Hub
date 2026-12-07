@@ -40,6 +40,7 @@ import type { SectionRule } from './templateRules';
 export function BlockPalette({
   target,
   rule,
+  band = false,
   onAdd,
   draggable = false,
   holds,
@@ -49,6 +50,11 @@ export function BlockPalette({
   target: { id: string; name: string } | null;
   /** What the template allows in that section. Free rules when there is no template. */
   rule: SectionRule;
+  /**
+   * Whether that section stands in a side band of the page, which takes data blocks only (design of phase 7, §5.4): the
+   * rule already leaves the others out, and this says why on each of them.
+   */
+  band?: boolean;
   onAdd: (type: string) => void;
   /**
    * Whether an entry can also be **dragged** onto the page (G15, session 3). Only while the page is
@@ -181,6 +187,7 @@ export function BlockPalette({
                   blocks={group.blocks}
                   target={target}
                   rule={rule}
+                  band={band}
                   onAdd={onAdd}
                   draggable={draggable}
                   tooFewReaders={forFewerReaders}
@@ -215,6 +222,7 @@ export function BlockPalette({
                               blocks={subgroup.blocks}
                               target={target}
                               rule={rule}
+                              band={band}
                               onAdd={onAdd}
                               draggable={draggable}
                               tooFewReaders={forFewerReaders}
@@ -238,6 +246,7 @@ function Entries({
   blocks,
   target,
   rule,
+  band,
   onAdd,
   draggable,
   tooFewReaders,
@@ -245,6 +254,7 @@ function Entries({
   blocks: readonly BlockRegistration[];
   target: { id: string; name: string } | null;
   rule: SectionRule;
+  band: boolean;
   onAdd: (type: string) => void;
   draggable: boolean;
   tooFewReaders: (type: string) => boolean;
@@ -269,7 +279,9 @@ function Entries({
               audience
                 ? 'content.editor.notForThisAudience'
                 : target !== null && !allowed
-                  ? 'content.editor.notAllowedHere'
+                  ? band && block.kind !== 'Data'
+                    ? 'content.editor.notInABand'
+                    : 'content.editor.notAllowedHere'
                   : null
             }
             draggable={draggable}

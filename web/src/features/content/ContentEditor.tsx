@@ -574,6 +574,8 @@ export function ContentEditor({
       initial={body}
       onChange={changeBody}
       dashboard={kind === 'Dashboard'}
+      // Side bands on a page only, its template included (design of phase 7, §5.3, answer 9).
+      bands={kind === 'Page'}
       isTemplate={content?.isTemplate ?? startsAsTemplate}
       template={
         template.data === undefined
