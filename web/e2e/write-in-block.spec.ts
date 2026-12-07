@@ -21,14 +21,24 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-/** A block added from the outline, its first text written in the panel, and the page shown. */
-async function addBlock(page: Page, label: string, name: string, text: string): Promise<Locator> {
+/**
+ * A block added from the outline, its first text written in the panel, and the page shown. `more` writes the rest in the
+ * panel first: the entry of a list, which a block just added has none of (7.2).
+ */
+async function addBlock(
+  page: Page,
+  label: string,
+  name: string,
+  text: string,
+  more: (page: Page) => Promise<void> = () => Promise.resolve(),
+): Promise<Locator> {
   await page.goto('/staff/content/1');
   await page.getByRole('button', { name: editor.outline }).click();
   await page.getByRole('button', { name: editor.addSection }).first().click();
   await page.getByRole('searchbox', { name: editor.searchComponents }).fill(label);
   await page.getByRole('button', { name: label, exact: true }).click();
 
+  await more(page);
   const field = panel(page).locator(`[id="${name}.en"]`);
   await field.fill(text);
   await page.getByRole('button', { name: editor.onThePage }).click();
@@ -160,4 +170,79 @@ test('a language still empty does not get the other one’s text', async ({ page
     .getByRole('button', { name: 'EN', exact: true })
     .click();
   await expect(page.getByRole('heading', { name: 'About us', exact: true })).toBeVisible();
+});
+
+const addEntry = (page: Page) =>
+  page.getByRole('button', { name: englishCommon.form.addEntry, exact: true }).first().click();
+
+test('the title of a card and its text, written in the page (7.2)', async ({ page }) => {
+  const title = await addBlock(page, blocks.cardGrid.label, 'cards.0.title', 'Fly', async (on) => {
+    await addEntry(on);
+    await panel(on).locator('[id="cards.0.text.en"]').fill('Up there.');
+  });
+  const text = panel(page).locator('[id="cards.0.text.en"]');
+  const heading = page.getByRole('heading', { name: 'Fly', exact: true });
+
+  await heading.click();
+  await heading.click();
+  await expect(writer(page)).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' high');
+  await page.keyboard.press('Escape');
+
+  await expect(title).toHaveValue('Fly high');
+  await expect(page.getByRole('heading', { name: 'Fly high', exact: true })).toBeVisible();
+
+  // The text is a paragraph: written in it, Enter leaves, as on a line — the page has no line break to give it.
+  await page.getByText('Up there.', { exact: true }).click();
+  await expect(writer(page)).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' And beyond.');
+  await page.keyboard.press('Enter');
+
+  await expect(writer(page)).toHaveCount(0);
+  await expect(text).toHaveValue('Up there. And beyond.');
+  await expect(page.getByText('Up there. And beyond.', { exact: true })).toBeVisible();
+});
+
+test('a numbered question: its words written in the page, its number left where it is (7.2)', async ({
+  page,
+}) => {
+  const question = await addBlock(
+    page,
+    blocks.accordion.label,
+    'items.0.question',
+    'Is it free',
+    async (on) => {
+      await panel(on).getByRole('switch', { name: blocks.accordion.fields.numbered }).click();
+      await addEntry(on);
+    },
+  );
+  // The row of the question, whatever its name says while it is written.
+  const trigger = page.locator('[data-pickable="block"] button[aria-expanded]');
+  const words = page.locator('[data-written="items.0.question"]');
+  await expect(trigger).toHaveAccessibleName('1. Is it free');
+
+  await trigger.click();
+  const before = await trigger.boundingBox();
+  // The outline names the entry too: the words in the page are the text that says which field it is.
+  await words.click();
+  await expect(writer(page)).toBeFocused();
+
+  // ⚠️ The number stays beside the words, on their line, and the words start right after it: in the trigger's row, which
+  // pushes its children apart, they stood in the middle (`WRITTEN_QUESTION`).
+  const [row, field] = await Promise.all([trigger.boundingBox(), writer(page).boundingBox()]);
+  expect(row!.height).toBeCloseTo(before!.height, 0);
+  expect(field!.x - row!.x).toBeLessThan(40);
+
+  // A space and the arrows are the writer's, not the question's button: the answer stays closed.
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type(' of charge?');
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Escape');
+
+  await expect(question).toHaveValue('Is it free of charge?');
+  await expect(trigger).toHaveAccessibleName('1. Is it free of charge?');
 });
