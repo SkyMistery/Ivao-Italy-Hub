@@ -27,7 +27,7 @@ const mediaLibrary = {
   queryFn: () => Promise.resolve({ items: [], page: 1, pageSize: 50, total: 0 }),
 } as unknown as MediaLibraryQuery;
 
-function bodyWith(props: Record<string, unknown>): Body {
+function bodyWith(props: Record<string, unknown>, type = 'text'): Body {
   return {
     schemaVersion: 1,
     sections: [
@@ -39,7 +39,7 @@ function bodyWith(props: Record<string, unknown>): Body {
         background: 'none',
         padding: 'md',
         width: 'default',
-        blocks: [{ id: 'b1', type: 'text', version: 1, column: 0, props }],
+        blocks: [{ id: 'b1', type, version: 1, column: 0, props }],
         sections: [],
       },
     ],
@@ -167,4 +167,44 @@ test('a locked body draws its text, and no writer opens', () => {
   fireEvent.click(screen.getByText('One word'));
 
   expect(document.querySelector('[contenteditable="true"]')).toBeNull();
+});
+
+test('a write in a card reaches that card alone, in the language on screen (7.2)', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const { last } = draw(
+    bodyWith(
+      {
+        columns: 2,
+        accent: 'brand',
+        cards: [
+          { title: { en: 'Fly', it: 'Vola' } },
+          { title: { en: 'Control', it: 'Controlla' }, text: { en: 'Down here.', it: 'Quaggiù.' } },
+        ],
+      },
+      'cardGrid',
+    ),
+  );
+
+  // The panel's list names the card too: the one in the page is the text that says which field it is.
+  const title = () => document.querySelector<HTMLElement>('[data-written="cards.1.title"]');
+  await vi.waitFor(() => expect(title()).not.toBeNull(), { timeout: 5_000 });
+  fireEvent.click(title()!);
+  fireEvent.click(title()!);
+  const editable = document.querySelector<HTMLElement>('[contenteditable="true"]')!;
+  expect(editable).toHaveTextContent('Control');
+  fireEvent.paste(editable, {
+    clipboardData: {
+      getData: (type: string) => (type === 'text/plain' ? ' tower' : ''),
+      types: ['text/plain'],
+    },
+  });
+  act(() => {
+    vi.advanceTimersByTime(300);
+  });
+
+  expect(last()?.sections[0]?.blocks[0]?.props.cards).toEqual([
+    // The first card is untouched, and its text nobody wrote is still not there (`writtenValues`).
+    { title: { en: 'Fly', it: 'Vola' } },
+    { title: { en: 'Control tower', it: 'Controlla' }, text: { en: 'Down here.', it: 'Quaggiù.' } },
+  ]);
 });

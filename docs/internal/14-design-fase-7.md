@@ -371,6 +371,40 @@ indirizzi (un'etichetta di un pulsante si scrive nel pannello, perché accanto h
     `e2e/write-in-block.spec.ts` (il §3.9: titolo scritto e pannello, doppio clic, grassetto ed elenco annidato con i segni
     giusti, ⌘Z fuori dal campo e il tasto dopo nel pannello, la lingua vuota). Nella suite senza server: il gesto non ha
     bisogno dell'API vera.
+- **Com'è andata** (PR 7.2, ramo `feat/7-2-written-lines`): `Written` nei componenti di `hero` (`eyebrow`, `title`, `text`),
+  `cardGrid` (`cards.N.title`, `cards.N.text`), `iconGrid` e `timeline` (`items.N.title`, `items.N.text`), `testimonial`
+  (`quote`, `role`), `accordion` (`title`, `items.N.question`, `items.N.answer`) e `tabs` (`tabs.N.label`). **Nessuna nota sua**,
+  nessun file del server, nessuno schema cambiato. I percorsi delle voci ripetute li leggevano e li scrivevano già `localizedAt` e
+  `writtenAt` della 7.1b. Le scelte della sessione, dentro il design:
+  - ⚠️ **`plain` è un paragrafo.** Lo schema chiama `multiline` questi testi e il pannello dà loro un riquadro su più righe, ma
+    il componente li disegna come parole in un `<p>` (la citazione in `BlockQuote`), dove un a capo è uno spazio. Uno scrittore
+    che offrisse l'a capo mostrerebbe una riga che la pagina poi non disegna: la bugia che il §3.4 vieta. Quindi un `plain` si
+    scrive come una riga (lo schema di `line.ts`; Invio esce; un incolla su più righe diventa una riga), dentro uno `span` perché
+    sta in un `<p>`, e con il nome dello scrittore (`aria-label`), perché un paragrafo non ha un titolo intorno che lo nomini.
+    Un a capo scritto nel pannello diventa uno spazio alla prima scrittura nella pagina: il visitatore non vede differenza.
+    Far disegnare gli a capo alla pagina (`whitespace-pre-line`) cambierebbe il sito pubblico dei testi che ne hanno uno:
+    **deciso da Carmine**, «Tienilo così, un paragrafo: niente a capo»
+    ([commento sulla #570](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/570#issuecomment-7480465285), riportato dal
+    master): la pagina continua a disegnare questi testi come oggi.
+  - ⚠️ **La domanda numerata.** Il numero è del blocco e sta fuori da `Written`: per il visitatore numero e parole sono due
+    testi accanto, cioè lo stesso testo di prima, senza elementi nuovi. Nell'editor la riga del pulsante di Atmosphere
+    (`justify-between`) spingeva le parole, larghe quanto la loro riga, in mezzo: il pulsante porta classi
+    `[&>[data-written]]:…` (`WRITTEN_QUESTION` in `blocks.tsx`) che prendono solo un elemento con `data-written`, che la pagina
+    di un visitatore non ha. L'e2e misura dove cominciano le parole; senza le classi cade (254 px dall'inizio della riga).
+  - **Lo scrittore dentro un `<button>`** (la domanda, la linguetta): in Chromium si scrive, e lo spazio e le frecce restano
+    dello scrittore (Radix ignora i tasti che vengono da un discendente del pulsante); l'e2e lo prova con la risposta che resta
+    chiusa. Firefox e Safari non sono provati.
+  - **Che cosa resta nel pannello**: i pulsanti di `hero` (§3.8); `author` della citazione, che non è tradotto
+    (`z.string()`); un testo facoltativo vuoto, che la pagina non disegna (come il titolo vuoto di un callout nella 7.1b); le
+    risposte chiuse, perché nell'editor il clic sceglie e non apre una risposta (si scrive quella aperta da `initially`); il
+    corpo delle schede di `tabs`, che il §3.4 non nomina (sarebbe una riga sola, `prose`, come la risposta).
+  - **Le prove**: l'HTML pubblico di ogni blocco del nucleo e dei moduli, sullo schermo e su carta, senza contesto e con il
+    contesto `null`, confrontato prima e dopo con un test temporaneo: uguale, tranne le classi inerti del pulsante della
+    domanda. Il controllo del registro (`written.test.tsx`) elenca i campi nuovi, e una mutazione (`cards.N.title` dichiarato
+    `plain`) lo fa cadere; lì anche il percorso di una scheda, il `plain` dentro il suo `<p>` e il numero fuori dallo scrittore.
+    `PageWriter.test.tsx` il `plain`; `BodyEditor.write.test.tsx` una scrittura in `cards.1.title` che arriva a quella scheda
+    sola; `e2e/write-in-block.spec.ts` il titolo e il testo di una scheda e la domanda numerata. A schermo, nell'editor con
+    l'API finta della suite: ogni campo nuovo scritto, e il blocco disegnato uguale mentre si scrive e dopo l'uscita.
 
 ### 3.10 File del nucleo, nota sua
 

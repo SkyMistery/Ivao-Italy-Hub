@@ -53,8 +53,9 @@ export function Written({
 
   // ⚠️ As wide as its line, not as its words: a heading is a line of the page, and a click on it right of its last word is a
   // click on the heading, not on the air of the block. A `span` drawn as a block changes nothing of how the line is laid out.
-  const Wrapper = mode === 'line' ? 'span' : 'div';
-  const wide = mode === 'line' ? 'block' : undefined;
+  // A `plain` text too: it is the words of a `<p>` or of a quote, where a `div` may not stand.
+  const Wrapper = mode === 'prose' ? 'div' : 'span';
+  const wide = mode === 'prose' ? undefined : 'block';
 
   if (!active) {
     return (

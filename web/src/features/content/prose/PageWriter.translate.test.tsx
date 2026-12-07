@@ -94,8 +94,9 @@ test('a Markdown text goes as HTML, comes back as a write of this language, and 
   expect(localStorage.getItem(PRIVACY_SEEN_KEY)).toBe('true');
 });
 
-test('a line goes as plain text', async () => {
-  const { onWrite } = writer({ mode: 'line', others: [{ locale: 'it', text: 'Chi siamo' }] });
+// A line, and a plain text of several lines (7.2): both have the bar on an empty language, and both travel as plain text.
+test.each(['line', 'plain'] as const)('a %s goes as plain text', async (mode) => {
+  const { onWrite } = writer({ mode, others: [{ locale: 'it', text: 'Chi siamo' }] });
 
   fireEvent.click(screen.getByRole('button', { name: 'Translate from Italian' }));
 

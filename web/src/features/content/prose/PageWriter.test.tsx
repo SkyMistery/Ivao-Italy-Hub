@@ -133,3 +133,33 @@ test('a line has no bar, and Enter leaves it', () => {
   });
   expect(onLeave).toHaveBeenCalled();
 });
+
+test('a plain text is written as the page draws it: one paragraph, no bar, Enter leaves, a break is a space', () => {
+  // A break written in the panel: the page draws it as a space, and so does the writer.
+  const { onWrite, onLeave, bar, editable } = writer({ mode: 'plain', value: 'Up there.\nAnd beyond.' });
+
+  expect(bar.querySelector('[role="toolbar"]')).toBeNull();
+  expect(editable().textContent).toBe('Up there. And beyond.');
+  // A paragraph has no heading around it to name the field: it takes the writer's name.
+  expect(editable().closest('[aria-label]')).not.toBeNull();
+  // Spans, as a line's: the writer stands in a `<p>` or a quote, where a `div` may not.
+  expect(editable().tagName).toBe('SPAN');
+  expect(editable().parentElement?.tagName).toBe('SPAN');
+
+  fireEvent.paste(editable(), {
+    clipboardData: {
+      getData: (type: string) => (type === 'text/plain' ? ' More\nwords' : ''),
+      types: ['text/plain'],
+    },
+  });
+  act(() => {
+    vi.advanceTimersByTime(200);
+  });
+  expect(onWrite).toHaveBeenLastCalledWith('Up there. And beyond. More words', expect.any(Number));
+
+  fireEvent.keyDown(editable(), { key: 'Enter' });
+  act(() => {
+    vi.advanceTimersByTime(0);
+  });
+  expect(onLeave).toHaveBeenCalled();
+});
