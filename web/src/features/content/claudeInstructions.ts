@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { bodySchema, readBody, type Body } from '../../blocks';
+import { bodySchema, readBody, REGIONS, type Body } from '../../blocks';
 import type { LocalizedString } from '../../shared/api/bootstrap';
 import { ICON_NAMES } from '../../shared/icons';
 import type { BlockRegistration } from '../../shared/modules';
@@ -232,8 +232,50 @@ export function instructionRules(input: HeaderInput): unknown {
     template: [...input.template.entries()]
       .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
       .map(([key, rule]) => ({ key, ...rule })),
+    // Where a side band may stand and what it takes (design of phase 7, §5.5): a rule of the page, so a file written before
+    // a page could have bands, or before a data block was offered, is turned away as written to other rules.
+    bands: bandsOf(input),
     envelope: envelopeSchema(),
   };
+}
+
+/** The side bands this page may have, and the blocks they take: only a page has any (design of phase 7, §5.3, answer 9). */
+function bandsOf(input: HeaderInput): { regions: string[]; blocks: string[] } | null {
+  return input.content.kind === 'Page'
+    ? {
+        regions: [...REGIONS],
+        blocks: input.blocks.filter((block) => block.kind === 'Data').map((block) => block.type),
+      }
+    : null;
+}
+
+/** What the instructions say about the side bands of this page, from the same rule the fingerprint is taken of. */
+function bandsSection(input: InstructionsInput): string {
+  const bands = bandsOf(input);
+  if (bands === null) {
+    return '## Side bands\n\nThis kind of row has no side bands: never write `region`.';
+  }
+
+  const blocks =
+    bands.blocks.length === 0
+      ? 'none is offered on this page, so do not write a band'
+      : bands.blocks.map((type) => `\`${type}\``).join(', ');
+
+  return [
+    '## Side bands',
+    '',
+    'A page may have a band on each side of it, which a visitor sees only on a screen 1600 pixels wide or more: on a',
+    'narrower one, on a phone and on paper the bands are not there at all. So nothing the page needs goes in a band; a band',
+    'holds what is useful beside the page, such as the next events or who is online.',
+    '',
+    '- A band is the sections of the **first level** of `body.sections` that carry `region`: `start` for the band on the',
+    '  left, `end` for the one on the right. A section without `region` is the page. A row never carries `region`.',
+    '- The sections of a band are drawn in the order they stand in `body.sections`, one under the other, 20 rem wide.',
+    '- A section of a band is `stacked`, with no rows; its `width` means nothing there, and its `background` and `padding`',
+    '  count as in any section.',
+    `- A band holds **data blocks only**: ${blocks}.`,
+    '- Add a band only when the person asks for one, and keep the ones the draft has where they are unless asked.',
+  ].join('\n');
 }
 
 /** The header of the file, with both fingerprints taken. */
@@ -379,6 +421,7 @@ export async function composeInstructions(
       `- Languages of the division, every one to be written: ${input.locales.map((locale) => `\`${locale}\``).join(', ')}.`,
     ].join('\n'),
     templateSection(input),
+    bandsSection(input),
     addressesSection(input),
     blocksSection(input),
     `## Icons\n\nThe names a field marked \`"icon": true\` takes: ${ICON_NAMES.map((name) => `\`${name}\``).join(', ')}.`,

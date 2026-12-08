@@ -22,6 +22,7 @@ import {
   columnsOf,
   newGesture,
   placedAt,
+  regionOf,
   sizeOf,
   sizedAt,
   spanOf,
@@ -133,13 +134,17 @@ export function SectionProperties({
   }
 
   const named = typeof section.key === 'string' && section.key.length > 0;
+  // A section of a side band (design of phase 7, §5.3): one column, as wide as its band, and only data blocks.
+  const band = regionOf(section);
 
   // The block types this section may allow, labelled the way the palette labels them: the generator
   // draws the labels it is handed and never translates a value of its own. A retired block is not
   // offered to a template either, unless the section already allows it: dropping the entry would
-  // drop the value from the field the next time it is saved.
+  // drop the value from the field the next time it is saved. In a band only a data block, which is all the server
+  // takes there (`errors.body.bandOnlyData`).
   const blocks = registry.blocks
     .filter((block) => block.retired !== true || section.allowedBlocks?.includes(block.type) === true)
+    .filter((block) => band === null || block.kind === 'Data')
     .map((block) => ({
       value: block.type,
       label: t(block.editorLabelKey),
@@ -166,10 +171,12 @@ export function SectionProperties({
         background={section.background}
         layout={section.layout}
         onBackground={(background) => onFrame({ background })}
-        onLayout={(layout) => onFrame({ layout })}
+        onLayout={band === null ? (layout) => onFrame({ layout }) : undefined}
       />
 
-      <p className="text-muted-foreground text-sm">{t('content.section.howToDivide')}</p>
+      <p className="text-muted-foreground text-sm">
+        {band === null ? t('content.section.howToDivide') : t(`content.section.inBand.${band}`)}
+      </p>
 
       {isTemplate && named ? (
         // Written once, then shown. Changing it would break the match with every page already made
@@ -181,7 +188,12 @@ export function SectionProperties({
         // Remounted when the section changes shape under it — a key written for the first time
         // takes the field away — so the form is never one field out of date with its own schema.
         key={`${section.id}:${String(named)}`}
-        schema={sectionSettingsSchema(isTemplate ? { blocks, unnamed: !named } : null)}
+        // A band's width is the band's: the field stays in the values, and is not drawn (design of phase 7, §5.3).
+        schema={
+          band === null
+            ? sectionSettingsSchema(isTemplate ? { blocks, unnamed: !named } : null)
+            : withoutDrawing(sectionSettingsSchema(isTemplate ? { blocks, unnamed: !named } : null), 'width')
+        }
         defaults={defaults}
         locales={locales}
         labels="content.section"

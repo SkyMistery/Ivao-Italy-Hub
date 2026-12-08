@@ -74,6 +74,11 @@ const isAlign = (value: unknown): value is Align => ALIGNS.includes(value as Ali
 export const REGIONS = ['start', 'end'] as const;
 export type Region = (typeof REGIONS)[number];
 
+/** The band a section stands in, or `null` for the page: a row never stands in one, and an absent `region` is the page. */
+export function regionOf(section: SectionEnvelope): Region | null {
+  return section.region ?? null;
+}
+
 /**
  * Whether a block still carries the alignment it had in its own `props` before PR 3.9. Only `buttonGroup` had one, and
  * the only one asked is a block that is `alignable`: whatever `align` its props hold is that old one, because an
@@ -262,7 +267,8 @@ export function readBody(value: unknown): Body {
  * block draws a title is a fact about blocks.
  */
 export function startsWithPageTitle(body: Body): boolean {
-  const first = body.sections[0]?.blocks[0];
+  // The first section of the page, not of a band: a band is drawn beside the page, and not on a phone at all.
+  const first = body.sections.find((section) => regionOf(section) === null)?.blocks[0];
   if (first === undefined) {
     return false;
   }

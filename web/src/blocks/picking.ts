@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { BlockEnvelope, Span } from './envelope';
+import type { BlockEnvelope, Region, Span } from './envelope';
 
 /**
  * Composing a page **on the page**, instead of in an outline beside a preview.
@@ -75,9 +75,15 @@ export interface Picking {
    * on a body nothing may be added to. Rows are offered only inside a section whose `actions` answer
    * `addRow`, so the template's rules and the depth the server accepts stay in the editor. `byKeyboard`
    * says the press came from the keyboard: the button it was on is about to mean something else, and
-   * where the cursor goes next is the editor's, which owns the panel.
+   * where the cursor goes next is the editor's, which owns the panel. `region` is the side band a section of the first
+   * level is born in (design of phase 7, §5.4): the one of the section it is inserted next to; none, the page.
    */
-  readonly onAddSection?: (parentId?: string, at?: number, byKeyboard?: boolean) => void;
+  readonly onAddSection?: (
+    parentId?: string,
+    at?: number,
+    byKeyboard?: boolean,
+    region?: Region | null,
+  ) => void;
   /**
    * The name to draw a block by while nothing has been written into it, or `null` once something
    * has (Carmine, 11 September 2026). A heading without words draws nothing, and nothing is what

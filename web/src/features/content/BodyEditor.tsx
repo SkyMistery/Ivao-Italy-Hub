@@ -10,7 +10,7 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { Button, useSidebar } from '@ivao/atmosphere-react';
-import { ChevronLeft, Eye, List, Redo2, Undo2 } from 'lucide-react';
+import { ChevronLeft, Eye, List, PanelLeft, PanelRight, Redo2, Undo2 } from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
@@ -28,10 +28,14 @@ import {
   columnsOf,
   EmbeddingContext,
   PickingContext,
+  REGIONS,
+  regionOf,
   sizedAt,
   type BlockEnvelope,
   type Body,
   type PickAction,
+  type Region,
+  type SectionEnvelope,
   type Span,
   type WriterProps,
 } from '../../blocks';
@@ -97,6 +101,17 @@ import { NO_RULES, ruleOfSection, templateRules } from './templateRules';
 
 /** The panel on the right, by id: where a double click on the page sends the cursor. */
 const PROPERTIES_PANEL = 'content-properties';
+
+/**
+ * The block types a side band takes: the data blocks (design of phase 7, §5.3), as the server reads them from `kind`. Asked
+ * when needed and not when this file loads: the registry is filled by the modules, which import this editor.
+ */
+const dataTypes = (): string[] =>
+  registry.blocks.filter((block) => block.kind === 'Data').map((block) => block.type);
+
+/** Whether a block of this type may stand in this section: anywhere, but in a side band only a data block. */
+const standsIn = (type: string, section: SectionEnvelope | undefined) =>
+  section === undefined || regionOf(section) === null || dataTypes().includes(type);
 
 /**
  * The writer in the page (design of phase 7, §3.2), in a piece of the bundle of its own. ⚠️ Measured, not assumed: this
@@ -203,6 +218,7 @@ export function BodyEditor({
   onCompare,
   locked = false,
   captures = true,
+  bands = false,
   row,
 }: {
   /** The body the editor opens on. Read once: from then on the editor owns it and says so through `onChange`. */
@@ -253,6 +269,11 @@ export function BodyEditor({
    * "frozen" — it would promise a capture that never comes.
    */
   captures?: boolean;
+  /**
+   * Whether this body may have side bands (design of phase 7, §5.4, answer 9): only a page's, its template's included. The
+   * server holds the same answer (`errors.body.bandNotHere`); here it says whether the page's panel offers to add one.
+   */
+  bands?: boolean;
   /** The row's own translated fields, for «Translate what is missing»; absent where the row has none to offer. */
   row?: TranslatableRow | undefined;
 }) {
@@ -545,6 +566,15 @@ export function BodyEditor({
     const dragged = active.data.current as PaletteDrag | BlockDrag | SectionDrag | undefined;
     const target = over?.data.current as SlotDrop | SectionDrag | undefined;
 
+    // Not a block that is not a data block into a side band: the save would refuse it (`errors.body.bandOnlyData`).
+    if (
+      (dragged?.kind === 'palette' || dragged?.kind === 'block') &&
+      target?.kind === 'slot' &&
+      !standsIn(dragged.type, findSection(body, target.section))
+    ) {
+      return;
+    }
+
     if (dragged?.kind === 'palette' && target?.kind === 'slot') {
       addBlockTo(target.section, dragged.type, target.column, target.index);
       return;
@@ -596,11 +626,24 @@ export function BodyEditor({
 
   const targetRule = ruleOfSection(rules, body, targetSection?.id);
 
+  // A side band takes data blocks only (design of phase 7, §5.3; `errors.body.bandOnlyData`): of what the template allows
+  // there, the data blocks.
+  const targetBand = targetSection === undefined ? null : regionOf(targetSection);
+
   const paletteRule =
     // A locked section is one whose blocks a page may edit and whose shape it may not, so nothing
     // can be added to it. Said with the same words as a block the template forbids, because to
     // whoever is writing it is the same sentence: not here.
-    targetRule.locked ? { ...targetRule, allowedBlocks: [] } : targetRule;
+    targetRule.locked
+      ? { ...targetRule, allowedBlocks: [] }
+      : targetBand !== null
+        ? {
+            ...targetRule,
+            allowedBlocks: dataTypes().filter(
+              (type) => targetRule.allowedBlocks === null || targetRule.allowedBlocks.includes(type),
+            ),
+          }
+        : targetRule;
 
   const paletteTarget =
     targetSection === undefined
@@ -608,6 +651,8 @@ export function BodyEditor({
       : {
           id: targetSection.id,
           name: [
+            // Which band, said first: "Band on the right · Events".
+            ...(targetBand === null ? [] : [t(`content.editor.band.${targetBand}`)]),
             read(targetSection.title) || targetSection.key || t('content.editor.untitledSection'),
             // Which column, said only where there is a choice: "column 1" of a stacked section
             // tells nobody anything.
@@ -650,7 +695,33 @@ export function BodyEditor({
       {/* ⚠️ Always mounted and merely hidden, never unmounted: the owner's fields may be **one** form that owns
           its values, its validation and the mapping of what the server refuses back onto the fields, and whose
           submit button lives in the toolbar — a button cannot submit a form that is not in the document. */}
-      <div {...(selection === null ? {} : { hidden: true })}>
+      <div {...(selection === null ? {} : { hidden: true })} className="flex flex-col gap-4">
+        {/* The side bands of a page, added from the page's own panel (design of phase 7, §5.4): a section in that band,
+            at the end of it. Only on a page, and not on a body nothing may be added to. */}
+        {bands && !locked ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              {REGIONS.map((region) => (
+                <Button
+                  key={region}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => addSectionAt(undefined, undefined, false, region)}
+                >
+                  {region === 'start' ? (
+                    <PanelLeft aria-hidden className="mr-2 size-4" />
+                  ) : (
+                    <PanelRight aria-hidden className="mr-2 size-4" />
+                  )}
+                  {t(`content.editor.addBand.${region}`)}
+                </Button>
+              ))}
+            </div>
+            <p className="text-muted-foreground text-xs">{t('content.editor.bandsHint')}</p>
+          </div>
+        ) : null}
+
         {pageProperties ?? <p className="text-muted-foreground text-sm">{t('content.editor.pickHint')}</p>}
       </div>
 
@@ -730,7 +801,11 @@ export function BodyEditor({
             ruleOfSection(rules, body, block.section.id).locked
               ? []
               : allSections(body)
-                  .filter((candidate) => !ruleOfSection(rules, body, candidate.id).locked)
+                  .filter(
+                    (candidate) =>
+                      !ruleOfSection(rules, body, candidate.id).locked &&
+                      standsIn(block.block.type, candidate),
+                  )
                   .map((candidate) => ({
                     value: candidate.id,
                     label: read(candidate.title) || candidate.key || t('content.editor.untitledSection'),
@@ -763,8 +838,8 @@ export function BodyEditor({
   // What may be done to a section or a block, written once and reached from two places: the rows
   // of the outline, and the bar on the picked thing itself on the page (Carmine, 11 September
   // 2026). The rules of the template are read here, so the page and the outline offer the same.
-  const addSectionAt = (parentId?: string, at?: number, byKeyboard = false) => {
-    const added = addSection(body, locales, parentId, at);
+  const addSectionAt = (parentId?: string, at?: number, byKeyboard = false, region?: Region | null) => {
+    const added = addSection(body, locales, parentId, at, region);
     // Reached with the keyboard, the cursor goes on to the new section's name, the way a double click does.
     focusWanted.current = byKeyboard;
     change(added.body);
@@ -797,6 +872,11 @@ export function BodyEditor({
   // The bar on the picked thing: what the outline's row offers, with the template's rules. A row
   // is offered down to the level the server still accepts, as in the outline. Written once, and
   // read by the page, by the keys below, and by nothing else.
+  const bandOf = (sectionId: string): Region | null => {
+    const found = findSection(body, sectionId);
+    return found === undefined ? null : regionOf(found);
+  };
+
   const actionsFor = ({ kind, id }: { kind: 'section' | 'block'; id: string }) => {
     // Nothing on a locked body: neither the bar on the picked thing nor the keys that run its commands.
     if (locked) {
@@ -821,9 +901,13 @@ export function BodyEditor({
     // (Carmine, 11 September 2026: "the sections already placed, I want to move them by hand on
     // the page"). The same arrows the outline has, on the thing itself.
     const rule = ruleOfSection(rules, body, id);
+    // A section of a side band takes no row: a band is one column (`errors.body.bandShape`).
     const takesRow = (sectionId: string) =>
       !ruleOfSection(rules, body, sectionId).locked &&
-      (depthOf(body, sectionId) ?? MAX_ROW_DEPTH) < MAX_ROW_DEPTH;
+      (depthOf(body, sectionId) ?? MAX_ROW_DEPTH) < MAX_ROW_DEPTH &&
+      bandOf(sectionId) === null;
+    // A section next to one of a band is born in that band.
+    const region = bandOf(id);
 
     // One above and one below, on every section and every row (Carmine, 5 November 2026, "dalla barra
     // della sezione"): the way to insert, which needs no air and no pointer. A section may stand next to
@@ -835,11 +919,12 @@ export function BodyEditor({
         : [
             {
               key: place.parent === null ? 'sectionAbove' : 'rowAbove',
-              run: (byKeyboard) => addSectionAt(place.parent ?? undefined, place.index, byKeyboard),
+              run: (byKeyboard) => addSectionAt(place.parent ?? undefined, place.index, byKeyboard, region),
             },
             {
               key: place.parent === null ? 'sectionBelow' : 'rowBelow',
-              run: (byKeyboard) => addSectionAt(place.parent ?? undefined, place.index + 1, byKeyboard),
+              run: (byKeyboard) =>
+                addSectionAt(place.parent ?? undefined, place.index + 1, byKeyboard, region),
             },
           ];
 
@@ -924,8 +1009,11 @@ export function BodyEditor({
       setSelection({ kind: 'section', id: sectionId });
       setChosenColumn({ section: sectionId, column });
     },
-    // A section a template locks takes no new block, so its empty columns must not offer one.
-    accepts: (sectionId: string) => !ruleOfSection(rules, body, sectionId).locked,
+    // A section a template locks takes no new block, so its empty columns must not offer one; nor does a section of a
+    // side band light up for a block that is not a data block while it is dragged, which the drop would refuse.
+    accepts: (sectionId: string) =>
+      !ruleOfSection(rules, body, sectionId).locked &&
+      (dragging === null || standsIn(dragging.type, findSection(body, sectionId))),
     // Where a dragged component may land, drawn by the renderer, known to dnd-kit only here.
     DropZone,
     // The width of a tile of a dashboard, from its handle; one step of the history per gesture.
@@ -1025,6 +1113,7 @@ export function BodyEditor({
                   <BlockPalette
                     target={paletteTarget}
                     rule={paletteRule}
+                    band={targetBand !== null}
                     draggable={preview}
                     holds={holds}
                     visibility={visibility}

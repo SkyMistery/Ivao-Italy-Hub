@@ -13,7 +13,14 @@ import { ArrowDown, ArrowUp, Copy, GripVertical, Lock, Plus, Trash2 } from 'luci
 import { useTranslation } from 'react-i18next';
 
 import { registry } from '../../app/registry';
-import { columnsOf, type BlockEnvelope, type Body, type SectionEnvelope } from '../../blocks';
+import {
+  columnsOf,
+  regionOf,
+  type BlockEnvelope,
+  type Body,
+  type Region,
+  type SectionEnvelope,
+} from '../../blocks';
 import { useLocalized } from '../../shared/i18n/useLocalized';
 
 import { ruleFor, ruleInside, type SectionRule } from './templateRules';
@@ -115,28 +122,57 @@ export function SectionTree({
         {body.sections.length === 0 ? (
           <p className="text-muted-foreground text-sm">{t('content.editor.noSections')}</p>
         ) : (
-          <SortableContext
-            items={body.sections.map((section) => section.id)}
-            strategy={verticalListSortingStrategy}
-          >
-            {body.sections.map((section) => (
-              <SectionNode
-                key={section.id}
-                section={section}
-                rule={ruleFor(rules, section.key)}
-                rules={rules}
-                selection={selection}
-                onSelect={onSelect}
-                onAddSection={onAddSection}
-                onMoveSection={onMoveSection}
-                onMoveBlock={onMoveBlock}
-                onDuplicateBlock={onDuplicateBlock}
-                onDuplicateSection={onDuplicateSection}
-                onRemoveSection={onRemoveSection}
-                onRemoveBlock={onRemoveBlock}
-              />
-            ))}
-          </SortableContext>
+          // With side bands, three groups in the order they stand on a wide screen: the band on the left, the page, the
+          // band on the right (design of phase 7, §5.4). One sortable list each, because a section dragged from the page
+          // onto a band's would move in the list and not on the page (`reorderSections` refuses it). Without bands, the
+          // one list it always was.
+          groupsOf(body.sections).map(({ region, sections }) => {
+            const list = (
+              <SortableContext
+                key={region ?? 'page'}
+                items={sections.map((section) => section.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {sections.map((section) => (
+                  <SectionNode
+                    key={section.id}
+                    section={section}
+                    rule={ruleFor(rules, section.key)}
+                    rules={rules}
+                    selection={selection}
+                    onSelect={onSelect}
+                    onAddSection={onAddSection}
+                    onMoveSection={onMoveSection}
+                    onMoveBlock={onMoveBlock}
+                    onDuplicateBlock={onDuplicateBlock}
+                    onDuplicateSection={onDuplicateSection}
+                    onRemoveSection={onRemoveSection}
+                    onRemoveBlock={onRemoveBlock}
+                  />
+                ))}
+              </SortableContext>
+            );
+
+            return body.sections.every((section) => regionOf(section) === null) ? (
+              list
+            ) : (
+              <div
+                key={region ?? 'page'}
+                role="group"
+                aria-label={region === null ? t('content.editor.page') : t(`content.editor.band.${region}`)}
+                className="flex flex-col gap-2"
+              >
+                <span className="text-muted-foreground text-xs font-medium">
+                  {region === null ? t('content.editor.page') : t(`blocks.bands.composing.${region}`)}
+                </span>
+                {sections.length === 0 ? (
+                  <p className="text-muted-foreground text-sm">{t('content.editor.noSections')}</p>
+                ) : (
+                  list
+                )}
+              </div>
+            );
+          })
         )}
 
         <div>
@@ -148,6 +184,22 @@ export function SectionTree({
       </div>
     </DndContext>
   );
+}
+
+/**
+ * The sections of the first level by where they stand: the band on the left, the page, the band on the right. A band with
+ * no section is not a group; the page always is.
+ */
+function groupsOf(
+  sections: readonly SectionEnvelope[],
+): { region: Region | null; sections: SectionEnvelope[] }[] {
+  const of = (region: Region | null) => sections.filter((section) => regionOf(section) === region);
+
+  return [
+    { region: 'start' as const, sections: of('start') },
+    { region: null, sections: of(null) },
+    { region: 'end' as const, sections: of('end') },
+  ].filter((group) => group.region === null || group.sections.length > 0);
 }
 
 function SectionNode({
@@ -274,7 +326,8 @@ function SectionNode({
       {/* Down to the fourth level, which is where the server stops (`BlockDocumentWalker.MaxDepth`;
           Carmine, 11 September 2026: "a section in a section in a section in a section"). Until
           then a row was offered inside a section of the first level only. */}
-      {rule.locked || depth >= MAX_ROW_DEPTH ? null : (
+      {/* Not in a side band, which is one column and takes no row (`errors.body.bandShape`). */}
+      {rule.locked || depth >= MAX_ROW_DEPTH || regionOf(section) !== null ? null : (
         <div>
           <Button type="button" variant="ghost" size="sm" onClick={() => onAddSection(section.id)}>
             <Plus aria-hidden className="mr-2 size-4" />

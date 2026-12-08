@@ -2,10 +2,12 @@ import type { z } from 'zod';
 
 import {
   newId,
+  regionOf,
   spanOf,
   type BlockEnvelope,
   type Body,
   type Layout,
+  type Region,
   type SectionEnvelope,
   type Span,
 } from '../../blocks';
@@ -184,12 +186,16 @@ export function findBlock(
  * What it buys: a section carries the frame — the background, the air around it, how wide it is —
  * and each row inside it carries its own column layout. So one band of colour can hold two columns
  * and then three, which before took two sections and therefore two bands.
+ *
+ * `region` puts a section of the first level in a side band of the page (design of phase 7, §5.4): it is born
+ * `stacked`, the one shape a band takes, and a row never takes one.
  */
 export function addSection(
   body: Body,
   locales: readonly string[],
   parentId?: string,
   at?: number,
+  region?: Region | null,
 ): { body: Body; id: string } {
   const id = newId('s');
   const section: SectionEnvelope = {
@@ -207,7 +213,9 @@ export function addSection(
     siblings.toSpliced(at ?? siblings.length, 0, added);
 
   if (parentId === undefined) {
-    return { body: { ...body, sections: placed(body.sections, section) }, id };
+    const inPlace: SectionEnvelope =
+      region === undefined || region === null ? section : { ...section, region };
+    return { body: { ...body, sections: placed(body.sections, inPlace) }, id };
   }
 
   // A row is born without a frame of its own: the section around it already draws one, and a second
@@ -270,8 +278,30 @@ export function removeSection(body: Body, id: string): Body {
  * Moves a section one place up or down **among its siblings**: a section of the page among the
  * page's sections, a row among the rows of its section. Until 11 September 2026 only the first
  * level moved, and the arrows on a row in the outline did nothing.
+ *
+ * On the first level the siblings are the sections **drawn with it** (design of phase 7, §5.4): the page's, or its side
+ * band's. The sections of a body are one list wherever they stand, so the neighbour is the nearest one of the same place
+ * in that direction, the way a block's is the nearest of its column (`moveBlock`); a section of the page never trades
+ * places with one of a band, which would move nothing on the page.
  */
 export function moveSection(body: Body, id: string, delta: -1 | 1): Body {
+  const top = body.sections.findIndex((section) => section.id === id);
+  if (top >= 0) {
+    const region = regionOf(body.sections[top]!);
+    let other = top + delta;
+    while (other >= 0 && other < body.sections.length && regionOf(body.sections[other]!) !== region) {
+      other += delta;
+    }
+
+    if (other < 0 || other >= body.sections.length) {
+      return body;
+    }
+
+    const sections = [...body.sections];
+    [sections[top], sections[other]] = [sections[other]!, sections[top]!];
+    return { ...body, sections };
+  }
+
   const walk = (sections: SectionEnvelope[]): SectionEnvelope[] =>
     sections.some((section) => section.id === id)
       ? move(sections, (section) => section.id === id, delta)
@@ -283,9 +313,16 @@ export function moveSection(body: Body, id: string, delta: -1 | 1): Body {
 /**
  * A section dropped onto another one (design M1 §9.3). Only within the same list: a drop that
  * crosses from one parent into another moves nothing, which is what makes the arrows and the drag
- * two ways of doing the *same* thing rather than two different powers.
+ * two ways of doing the *same* thing rather than two different powers. On the first level, only
+ * within the same place, for the same reason: the page, or one side band (design of phase 7, §5.4).
  */
 export function reorderSections(body: Body, activeId: string, overId: string): Body {
+  const active = body.sections.find((section) => section.id === activeId);
+  const over = body.sections.find((section) => section.id === overId);
+  if (active !== undefined && over !== undefined && regionOf(active) !== regionOf(over)) {
+    return body;
+  }
+
   const walk = (sections: SectionEnvelope[]): SectionEnvelope[] => {
     const moved = reorder(sections, activeId, overId);
     return moved ?? sections.map((section) => ({ ...section, sections: walk(section.sections) }));

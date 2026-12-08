@@ -70,6 +70,8 @@ A page is a list of **sections**; a section holds **blocks** and may hold **rows
 - A **section** has `layout` (one column, `stacked`, or two or three columns), `background`, `padding` and `width`.
   Spacing, background and width belong to the section and never to a block. Its `title` is a name only the editors see:
   write it in every language, it helps them find their way.
+- A section of the first level of a page may stand in a **side band** with `region`, beside the page and not in it: the
+  part «Side bands» below says when, and what a band holds.
 - A **block** in a section with columns says which one with `column` (0 is the first). In a `stacked` section leave it
   out.
 - A block whose entry below says it **may be aligned** stands on the left of its column, or in the middle or on the
@@ -179,7 +181,7 @@ The JSON Schema of the envelope (sections and the frame of a block) is below, af
   - A **locked** section stays in the page, and only the `props` of the blocks it already has may change. That is what
     "the texts of its blocks" means in the table: the words, and any other value of the block's schema, such as the tone
     of a callout or the address of a button, when the person's request calls for it. Everything else stays exactly as in
-    the draft: its `layout`, `background`, `mediaId`, `padding`, `width` and `title`; its blocks, each with its `id`,
+    the draft: its `layout`, `background`, `mediaId`, `padding`, `width`, `region` and `title`; its blocks, each with its `id`,
     `type` and `column`, in the same order; its rows. It takes no new block and no new row, and loses none. What has to
     stand near it goes in a section of its own, before or after it.
   - A section that **lists its blocks** takes only those as new blocks. The blocks it already has stay, listed or not.

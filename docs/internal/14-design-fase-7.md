@@ -795,6 +795,36 @@ rifiuti, l'opzione di chi salva), il salvataggio di un contenuto in `Core/Conten
 per Claude), i file di lingua, `docs/UI-GUIDELINES.md`. **Nota sua**: no; la decisione è la risposta 3 di Carmine del 22 ottobre più le
 domande 8–10 di questo documento.
 
+**Com'è andata** (PR 7.5b, ramo `feat/7-5b-side-bands-drawing`). Il §5.4–§5.5 com'è scritto, con quattro cose misurate nella PR:
+
+- ⚠️ **Il contenitore del layout pubblico non arrivava mai a 1600 px.** Il `main` di `Shell` (`app/layouts/Chrome.tsx`) è largo al più
+  `max-w-6xl` (72 rem, 1152 px): una container query di 100 rem su di lui non scatta su nessuno schermo, e le fasce non si sarebbero mai
+  viste. Il `main` ora cresce **solo per una pagina che ha fasce** (`has-[[data-bands]]:max-w-[112rem]`, 20 + 70 + 20 rem più il suo
+  margine), e il renderer tiene la colonna di mezzo a 70 rem sotto la soglia: una pagina senza fasce non cambia di un pixel, una con le
+  fasce sotto i 1600 px è quella di prima. La soglia resta letta sulla pagina (`--container-view-bands: 100rem`), non sulla finestra:
+  le fasce compaiono quando la colonna arriva a 1600 px, cioè con una finestra di circa 1650. `Chrome.tsx` è un file del nucleo che il
+  §5.7 non elencava: una classe e il suo commento.
+- ⚠️ **Il `.hidden` di Atmosphere vince sulle nostre varianti.** Le utility già compilate di Atmosphere stanno nel foglio dopo le nostre,
+  quindi `hidden @view-bands:block` restava nascosto anche a 1700 px (misurato: la griglia c'era, la fascia no). La fascia usa
+  `@max-view-bands:hidden`, che non ha bisogno di vincere su niente.
+- **Ogni blocco di dati regge 20 rem** (misurato nella galleria con ogni blocco in una colonna di 18 rem, la fascia meno il suo spazio
+  interno, cercando quello che esce dal bordo): tutti tranne le schede degli eventi (`events.eventList`) e dei tour
+  (`flightops.tourCards`), che sceglievano le colonne con `sm:`/`lg:` sulla finestra e a 1700 px ne disegnavano tre da 80 px. Ora sono
+  container query sulla colonna alle larghezze di `sm` e `lg` (`@view-sm:`, `@min-[64rem]:`): nessun tipo è escluso dalle fasce, e le
+  stesse schede in una colonna stretta di una pagina, che prima si rompevano allo stesso modo, si piegano. Sulle schermate dei moduli la
+  colonna è il `main` meno il suo margine, quindi le due e le tre colonne arrivano 32 px di finestra più tardi (672 e 1056 invece di 640 e
+  1024): accettato nella revisione del master.
+- **Scelte piccole, nel codice**: nel documento la pagina viene prima delle fasce (chi legge con un lettore di schermo trova la pagina
+  per prima, e le fasce come `<aside>` col loro nome); le colonne sono **sempre tre**, e quella di una fascia che non c'è resta vuota, così
+  una pagina con una fascia sola è larga e centrata come con due (revisione del master: con due colonne il mezzo arrivava a ~90 rem e usciva
+  dal centro sotto l'header); un blocco dal vivo in una fascia nascosta
+  sotto i 1600 px chiede comunque i suoi dati (la fascia è nascosta dal CSS, non tolta, perché la soglia è una container query e React
+  non la conosce). Nell'editor una sezione si sposta e si trascina solo fra quelle del suo gruppo (fascia a sinistra, pagina, fascia a
+  destra), e un blocco che non è di dati non può scegliere una sezione di fascia come destinazione, né la vede accendersi mentre lo si
+  trascina (`accepts` guarda anche il tipo trascinato).
+- **L'impronta `rules`** delle istruzioni per Claude cambia per ogni pagina (`bands`: le regioni e i blocchi di dati offerti): un file
+  scaricato prima della 7.5b è rifiutato con `content.import.rulesChanged`, e va detto nelle note di rilascio.
+
 ## 6. Il colore delle parole: già fatto
 
 Deciso il 22 ottobre (risposta 1: un insieme chiuso di colori del marchio), disegnato nella fase 3 (§4.6, risposta 3 del 31 ottobre: blu,

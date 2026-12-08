@@ -783,6 +783,29 @@ be somebody else's by the time it is read), and draws an empty state that says w
 is no registry of dashboard widgets: a module's tile is a block of its manifest, filed in the palette
 under Data, "For whoever is looking".
 
+### How a block sits in a side band
+
+A **page** (and only a page) may have two side bands, one on the left (`region: "start"`) and one on the right
+(`region: "end"`): sections of the first level, in the order they stand in the body, drawn beside the page (design of
+phase 7, §5). What a band is, for whoever builds a block:
+
+- **Data blocks only.** A band holds what the hub computes — the next events, the tours, the figures — never prose,
+  pictures or buttons. The server refuses anything else (`errors.body.bandOnlyData`), the palette disables the others
+  with the reason, and the import of a file written with Claude refuses them with the same words.
+- **20 rem wide, always.** A band's section is stacked, has no rows and no width to choose (`errors.body.bandShape`):
+  its blocks get a column of 18 rem once the section's padding is taken. **Every data block must read well at 18 rem**:
+  it lays itself out with container queries on the column it stands in (`@view-sm:`, `@view-md:`, or `@min-[…]` at a
+  window's threshold), never with `sm:` or `lg:` on the window — at 1700 pixels of window a grid of cards on `lg:`
+  draws three columns of 80 pixels in a band. Check a new data block in the gallery at that width.
+- **From 1600 pixels of page.** Under that the bands are not drawn at all, and the page is the one it was; on paper
+  neither. The threshold is a container query on the page (`--container-view-bands: 100rem` in `styles/index.css`),
+  and the public frame grows past its reading column to make room only for a page that has bands (`Shell`,
+  `has-[[data-bands]]`). The middle column keeps its widths — `narrow`, `default`, `wide`, `full` — measured on itself,
+  and a `full` section goes from one band to the other.
+- **Kept in view.** A band is an `<aside>` named for a screen reader ("Column on the left", "Column on the right"),
+  sticky, and scrolls by itself when it is taller than the window. In the document it comes after the page, so the page
+  is read first.
+
 ### How a list block names a collection
 
 `newsList` and `documentList` list one collection of one department. The property is still called
@@ -980,6 +1003,14 @@ puts it in the section that is selected — the section itself, or the one holdi
 A block the template forbids there is **disabled and still shown**, with the reason on it, rather
 than filtered out: the target changes as you click around the page, and a list that changed shape
 each time would be one nobody could learn.
+
+**A side band is composed after the page.** The page in the editor is narrower than the 1600 pixels a band needs, so
+the bands are drawn under it, each with its label ("Band on the right — shown from 1600 px") and at the band's own width,
+so that what does not fit 20 rem shows while composing. They are added from the page's own panel ("+ band on the left",
+"+ band on the right"), only on a page; with a band picked the palette offers data blocks only, the panel of its section
+has no layout and no width, and a section added next to one of a band is born in that band. The outline shows three
+groups, the band on the left, the page and the band on the right, and a section moves and is dragged among the ones of
+its own group. The preview in a tab of its own shows the bands for real, at the width of the window.
 
 **A section is reordered by dragging *and* by two arrows, and the arrows are not decoration.**
 Dragging is a pointer and nothing else — no keyboard, no screen reader, no touch worth the name — so
