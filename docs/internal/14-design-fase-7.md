@@ -6,7 +6,10 @@
 consigli», nella chat del master;
 [il commento sulla #562](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/562#issuecomment-7245354426)). Il codice comincia dopo il
 merge di questo documento, nell'ordine del §8. La nota del 22 ottobre voleva la fase 7 «dopo che lo staff ha provato le fasi 1–4»: la
-0.27.0, con le fasi 1–4, è sulla prova dal 28 novembre 2026.
+0.27.0, con le fasi 1–4, è sulla prova dal 28 novembre 2026. **L'8 dicembre 2026** (piano 1.60) **la fase è chiusa nel codice, in
+otto PR**: le sette righe del §8, con la 7.3 divisa in due, il server (7.3a, #567) e il tasto (7.3b, #568); con loro la 7.5a (#564),
+la 7.1a (#565), la 7.1b (#569), la 7.2 (#570), la 7.4 (#571) e la 7.5b (#572). Ogni PR ha scritto il suo «Com'è andata» qui sotto,
+tranne la 7.5a, che lo dice nel corpo della #564.
 **Classificazione** (`CLAUDE.md` §5): **(c)** per tre pezzi nuovi del nucleo — scrivere nel blocco (§3), la traduzione con un servizio
 esterno (§4), le fasce ai lati come parte del modello della pagina (§5) —; il quarto, il colore delle parole, **è già fatto** (§6).
 Come i design delle fasi 3 e 4, questo documento è la nota della fase: ogni pezzo dice quale meccanismo estende, quali file del nucleo
