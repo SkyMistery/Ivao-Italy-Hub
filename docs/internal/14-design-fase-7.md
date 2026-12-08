@@ -650,6 +650,66 @@ per HTML. Nessuna nota sua.
     della privacy detta una volta per due campi. La prova di `LocaleFields` carica il viaggio come la radice: è una prova, che
     compone quello che compone la radice.
 
+**Com'è andata** (PR 7.4, ramo `feat/7-4-translate-missing`). Il §4.6 com'è scritto, più il tasto nello scrittore della pagina
+rimasto fuori dalla 7.3b. Nessuna nota sua, nessun file del server, nessuna chiave nuova del contratto (`pnpm gen:api` non
+serve); `Written` e `picking`, che la 7.2 tocca accanto, non cambiano.
+
+- **Il tasto** «Translate what is missing» / «Traduci quello che manca» è uno dei `tools` di `BodyEditor`, accanto ad Annulla e
+  Ripeti, e c'è solo dove c'è l'offerta della 7.3b (`useTranslationOffer`: la chiave dell'installazione e `Content.Translate`).
+  Quindi compare anche nel briefing di un tour e nella descrizione di un evento, che usano lo stesso editor, per il loro corpo.
+  I campi della riga li porta chi possiede l'editor (`BodyEditor.row`, `TranslatableRow`): oggi solo `ContentEditor`, con il
+  titolo e il riassunto. ⚠️ Il titolo di un tour o di un evento sta nel loro form, non qui: lì si traduce col tasto del campo.
+- **Che cosa trova** (`features/content/missingTexts.ts`): ogni campo `localized` dello schema di ogni blocco — anche dentro un
+  oggetto o in ogni voce di una lista, letto con `readFields` come lo legge il pannello —, vuoto nella lingua sullo schermo
+  mentre un'altra lingua lo ha, con il percorso dello scrittore (`cards.2.title`, `writtenAt`, `bodyPath.ts`). Con più di due
+  lingue la fonte è la prima scritta nell'ordine di `division.json → locales`. **Restano fuori**: il nome di una sezione (non si
+  disegna per chi visita, e la pubblicazione non lo chiede in ogni lingua: `MissingLocales` legge le `props` dei blocchi), un
+  oggetto tradotto (`localizedObject`, come la SEO della riga: il §4.6 dice titolo e riassunto), un blocco di un tipo che
+  questa build non conosce.
+- **Prima di partire** il `ConfirmDialog` che c'è già: «3 campi, 412 caratteri, dall'italiano», che la traduzione entra come un
+  passo solo e annullabile e che niente è salvato prima della bozza, e la frase della privacy (§4.5). I caratteri sono quelli
+  scritti, non l'HTML che viaggia: è quello che chi scrive riconosce. Se non manca niente la domanda lo dice e il tasto di
+  conferma è spento.
+- **Le richieste** (`translateFields`, in `shared/forms/translation.ts`, accanto a `translateField`, che ora passa da lì: un
+  campo è una lista di uno). ⚠️ **Una richiesta per coppia di lingue e per formato, non una sola**: il formato è della
+  richiesta (l'endpoint della 7.3a, `{ from, to, format, texts }`), quindi una pagina con titoli e testi Markdown fa **due**
+  richieste, una `plain` e una `html`. Mandare anche il testo semplice come HTML vorrebbe dire scriverne e rileggerne gli
+  `&lt;` e affidare al servizio gli a capo di un testo su più righe, che in HTML non contano: due richieste costano meno.
+  Oltre i limiti di una chiamata (1000 testi, 50 000 caratteri contati su quello che viaggia, l'HTML compreso, come li conta
+  il server) la lista si divide, e le richieste partono una dopo l'altra. **Tutto o niente**: una richiesta rifiutata lancia
+  l'`ApiError` di ogni chiamata, e niente di quello che hanno risposto le richieste prima arriva alla pagina.
+- **Un passo solo** (`BodyEditor.translateInto`): la risposta si scrive sul corpo **com'è quando arriva**, non com'era quando si
+  è premuto, e solo nei testi ancora vuoti: quello che è stato scritto nel frattempo vince, e la barra dice quanti campi sono
+  rimasti fuori (`content.editor.translateMissing.leftOut`), come `form.translate.leftOut` per un campo. Ogni scrittura passa
+  da `writtenValues`, come quella della pagina. I campi della riga vanno a chi la possiede con lo stesso passo
+  (`step.before`, `step.after`): in `ContentEditor` il ricordo dell'import (`ImportRun`) è diventato **`RowStep`**, un passo
+  che ha scritto anche i campi della riga, con quello che fanno l'annulla e il ripeti; l'import e la traduzione ne sono due
+  casi, e la regola «annullando oltre `before` si rimettono i campi» è scritta una volta. Se manca solo il titolo il corpo non
+  cambia, ma il passo c'è lo stesso (un oggetto nuovo uguale al corpo): è il passo con cui l'annulla riprende il titolo.
+  L'annulla rimette in ogni campo tradotto quello che c'era in quella lingua, e lascia le altre lingue come sono.
+- **Lo scrittore della pagina** (§3.5, §4.1): sulla lingua vuota, accanto a «Copia da …», «Traduci da …» con la stessa
+  `translateField`, lo stesso viaggio (`mode === 'prose'` va `html`) e le stesse parole per un rifiuto, dette nella barra
+  (`role="alert"`). La frase della privacy sta nel `title` del tasto e, finché chi scrive non ha tradotto una volta, accanto al
+  tasto; lo stato è quello di `TranslationOffer`, comune con i campi del form. La traduzione entra **come una scrittura**,
+  con `copyFrom`: un passo della storia come quello che si batte. ⚠️ Entra solo se lo scrittore è ancora aperto e il campo
+  ancora vuoto: una risposta che arriva dopo che si è scritto, o dopo che il cursore è uscito, resta fuori senza dirlo. Scriverla
+  dopo l'uscita vorrebbe dire scrivere con l'`onWrite` di uno scrittore chiuso, sopra un corpo che intanto può essere cambiato.
+- **Il bundle**: `TranslateMissing` sta nel pezzo dell'editor senza portarci ProseMirror; il viaggio arriva con il caricatore
+  della radice solo quando c'è un campo Markdown da tradurre.
+- **Le prove**: `missingTexts.test.ts` (i campi vuoti, nelle voci di una lista e nelle sezioni annidate; il nome della sezione
+  e un tipo sconosciuto no; la fonte con tre lingue; i campi della riga), `translateFields.test.ts` (una richiesta per formato,
+  le risposte nell'ordine, il viaggio caricato solo per il Markdown, due lingue di partenza, i tagli a 1000 testi e a 50 000
+  caratteri, un rifiuto che non restituisce niente), `BodyEditor.translateMissing.test.tsx` (nessun tasto senza l'offerta; la
+  domanda con i numeri e la privacy; corpo e titolo in un passo, e un annulla che torna al corpo di prima; solo il titolo; niente
+  da tradurre; il 503 e il 429 che lasciano la pagina com'era; il titolo scritto mentre la risposta arrivava, rimasto fuori),
+  `prose/PageWriter.translate.test.tsx` (nessun tasto senza l'offerta; prosa per HTML e riga semplice; il 429 nella barra; una
+  risposta dopo una scrittura, rimasta fuori), e in un browser `e2e/translate-missing.spec.ts` (titolo, titolo di blocco e testo
+  Markdown tradotti con un tasto, un annulla che toglie tutto e un ripeti che lo rimette; il tasto dello scrittore su un
+  titolo vuoto), con `/api/translate` risposto dalla prova. Due mutazioni provate: senza il controllo «ancora vuoto» nello
+  scrittore e nei campi della riga cadono le due prove di quello che resta fuori.
+- **Non verificato**: il servizio vero, senza una chiave — come per la 7.3, nessuna prova chiama Azure; in particolare che
+  Microsoft risponda a una lista di HTML lunga tenendo gli attributi `data-*` (§3.9) resta da vedere con la chiave.
+
 ## 5. Le fasce ai lati (voce 10)
 
 ### 5.1 Che cosa

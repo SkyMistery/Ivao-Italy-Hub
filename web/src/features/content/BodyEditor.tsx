@@ -73,10 +73,12 @@ import {
   updateSection,
   writtenAt,
 } from './body';
+import { textAt, type RowText } from './missingTexts';
 import type { PageVisibility } from './palette';
 import { PanelColumns } from './PanelSplitter';
 import { PreviewFrame, type PublishedView } from './PreviewFrame';
 import { MAX_ROW_DEPTH, SectionTree, type Selection } from './SectionTree';
+import { TranslateMissing, type Translated } from './TranslateMissing';
 import { useBodyHistory, useHistoryShortcuts, useSelectionShortcuts } from './useBodyHistory';
 import { applyDifference, templateDiff } from './templateDiff';
 import { LockedByTemplate, TemplateDifferences } from './TemplatePanel';
@@ -107,6 +109,20 @@ const PROPERTIES_PANEL = 'content-properties';
  * Asked once, and asked again only if it did not arrive (`loadOnce`).
  */
 const loadPageWriter = loadOnce(() => import('./prose/PageWriter').then((module) => module.PageWriter));
+
+/**
+ * The translated fields of the row a body belongs to (a page's title and summary), which «Translate what is missing» fills
+ * along with the body (design of phase 7, §4.6). The editor's history holds the body and nothing else, so the owner writes
+ * what came back and takes it away again when the undo goes back over `step.before` — the way an import does.
+ */
+export interface TranslatableRow {
+  readonly fields: readonly RowText[];
+  readonly write: (
+    written: readonly { readonly field: string; readonly text: string }[],
+    locale: string,
+    step: { readonly before: Body; readonly after: Body },
+  ) => void;
+}
 
 /** What the template a row was made from still says about it: its body, and whose it is. */
 export interface BodyTemplate {
@@ -187,6 +203,7 @@ export function BodyEditor({
   onCompare,
   locked = false,
   captures = true,
+  row,
 }: {
   /** The body the editor opens on. Read once: from then on the editor owns it and says so through `onChange`. */
   initial: Body;
@@ -236,6 +253,8 @@ export function BodyEditor({
    * "frozen" — it would promise a capture that never comes.
    */
   captures?: boolean;
+  /** The row's own translated fields, for «Translate what is missing»; absent where the row has none to offer. */
+  row?: TranslatableRow | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const read = useLocalized();
@@ -367,6 +386,56 @@ export function BodyEditor({
       coalesce: `write:${id}:${field}:${gesture}`,
     });
     setOutsideWrites((count) => count + 1);
+  };
+
+  // «Translate what is missing» (design of phase 7, §4.6): what came back, written as one step of the history over the body
+  // as it is when it comes — and only where the text is still empty: what was written meanwhile wins, and is counted as left
+  // out. The row's fields go to the owner with the same step, so that the undo takes them back too.
+  const translateInto = (translated: readonly Translated[], locale: string): number => {
+    if (locked) {
+      return translated.length;
+    }
+
+    let next = body;
+    let leftOut = 0;
+    const rowWritten: { field: string; text: string }[] = [];
+
+    for (const { missing, text } of translated) {
+      if (missing.block === null) {
+        const value = row?.fields.find((field) => field.field === missing.field)?.value;
+        if (row === undefined || (value?.[locale] ?? '').trim() !== '') {
+          leftOut++;
+        } else {
+          rowWritten.push({ field: missing.field, text });
+        }
+        continue;
+      }
+
+      const found = findBlock(next, missing.block);
+      const registration = registry.blocks.find((known) => known.type === found?.block.type);
+      if (
+        found === undefined ||
+        registration === undefined ||
+        textAt(found.block.props, missing.field, locale).trim() !== ''
+      ) {
+        leftOut++;
+        continue;
+      }
+
+      const props = writtenAt(found.block.props, missing.field, locale, text);
+      next = updateBlock(next, missing.block, { props: writtenValues(registration.schema, props) });
+    }
+
+    if (next === body && rowWritten.length === 0) {
+      return leftOut;
+    }
+
+    // A step of its own even when only the row's fields were missing: it is the step the undo takes them back with.
+    const after = next === body ? { ...body } : next;
+    row?.write(rowWritten, locale, { before: body, after });
+    change(after);
+    setOutsideWrites((count) => count + 1);
+    return leftOut;
   };
 
   const undo = () => !locked && restore(history.undo());
@@ -891,6 +960,16 @@ export function BodyEditor({
         <Redo2 aria-hidden className="mr-2 size-4" />
         {t('content.editor.redo')}
       </Button>
+
+      {/* Only where the installation translates and the member may ask (`useTranslationOffer`). */}
+      <TranslateMissing
+        body={body}
+        locale={previewLocale}
+        locales={locales}
+        rowTexts={row?.fields}
+        disabled={locked}
+        apply={translateInto}
+      />
     </>
   );
 
