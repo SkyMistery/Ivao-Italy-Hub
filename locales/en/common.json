@@ -731,6 +731,16 @@
       "publishMissing": "What is missing before this can be published",
       "undo": "Undo",
       "redo": "Redo",
+      "translateMissing": {
+        "button": "Translate what is missing",
+        "title": "Translate what is missing in {{language}}?",
+        "description_one": "One field, {{characters}} characters, from {{sources}}. The translation goes onto the page as one step you can undo: read it before publishing. Nothing is saved until the draft is.",
+        "description_other": "{{count}} fields, {{characters}} characters, from {{sources}}. The translation goes onto the page as one step you can undo: read it before publishing. Nothing is saved until the draft is.",
+        "nothing": "Every text of the page is written in {{language}}: there is nothing to translate.",
+        "confirm": "Translate",
+        "leftOut_one": "One field was written while the translation was coming, so it was left out.",
+        "leftOut_other": "{{count}} fields were written while the translation was coming, so they were left out."
+      },
       "page": "Page",
       "pickHint": "Pick a section or a block, on the page or in the outline, to change it here.",
       "panelWidth": {

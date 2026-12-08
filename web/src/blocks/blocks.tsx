@@ -429,10 +429,24 @@ export function HeroBlock({ props }: BlockComponentProps) {
           sets on the text, so the bar and an icon elsewhere cannot drift apart. */}
       <span className={`h-1 w-12 rounded-full ${ACCENT_GLYPH[accent]} bg-current`} aria-hidden />
       {eyebrow === '' ? null : (
-        <span className="text-muted-foreground text-sm font-semibold tracking-wide uppercase">{eyebrow}</span>
+        <span className="text-muted-foreground text-sm font-semibold tracking-wide uppercase">
+          <Written field="eyebrow" as="line">
+            {eyebrow}
+          </Written>
+        </span>
       )}
-      <H1>{read(text(props, 'title'))}</H1>
-      {body === '' ? null : <p className="max-w-prose text-lg leading-relaxed">{body}</p>}
+      <H1>
+        <Written field="title" as="line">
+          {read(text(props, 'title'))}
+        </Written>
+      </H1>
+      {body === '' ? null : (
+        <p className="max-w-prose text-lg leading-relaxed">
+          <Written field="text" as="plain">
+            {body}
+          </Written>
+        </p>
+      )}
       <HeroActions props={props} />
     </div>
   );
@@ -971,8 +985,18 @@ export function TimelineBlock({ props }: BlockComponentProps) {
               )}
               {when === '' ? null : <time className="tabular-nums">{when}</time>}
             </div>
-            <H4>{read(text(item, 'title'))}</H4>
-            {body === '' ? null : <p className="text-muted-foreground">{body}</p>}
+            <H4>
+              <Written field={`items.${String(index)}.title`} as="line">
+                {read(text(item, 'title'))}
+              </Written>
+            </H4>
+            {body === '' ? null : (
+              <p className="text-muted-foreground">
+                <Written field={`items.${String(index)}.text`} as="plain">
+                  {body}
+                </Written>
+              </p>
+            )}
           </li>
         );
       })}
@@ -1148,8 +1172,18 @@ export function CardGridBlock({ props }: BlockComponentProps) {
               {typeof card.icon === 'string' ? (
                 <ChosenIcon name={card.icon} className={`size-6 ${ACCENT_GLYPH[accent]}`} />
               ) : null}
-              <H4>{read(text(card, 'title'))}</H4>
-              {body === '' ? null : <p className="text-muted-foreground">{body}</p>}
+              <H4>
+                <Written field={`cards.${String(index)}.title`} as="line">
+                  {read(text(card, 'title'))}
+                </Written>
+              </H4>
+              {body === '' ? null : (
+                <p className="text-muted-foreground">
+                  <Written field={`cards.${String(index)}.text`} as="plain">
+                    {body}
+                  </Written>
+                </p>
+              )}
             </CardContent>
           </CardRoot>
         );
@@ -1196,8 +1230,18 @@ export function IconGridBlock({ props }: BlockComponentProps) {
             >
               <ChosenIcon name={plain(item, 'icon')} className="size-7" />
             </span>
-            <H4>{read(text(item, 'title'))}</H4>
-            {body === '' ? null : <p className="text-muted-foreground">{body}</p>}
+            <H4>
+              <Written field={`items.${String(index)}.title`} as="line">
+                {read(text(item, 'title'))}
+              </Written>
+            </H4>
+            {body === '' ? null : (
+              <p className="text-muted-foreground">
+                <Written field={`items.${String(index)}.text`} as="plain">
+                  {body}
+                </Written>
+              </p>
+            )}
           </div>
         );
       })}
@@ -1419,7 +1463,11 @@ export function TabsBlock({ props }: BlockComponentProps) {
     items.map((tab, index) => [
       String(index),
       {
-        trigger: read(text(tab, 'label')),
+        trigger: (
+          <Written field={`tabs.${String(index)}.label`} as="line">
+            {read(text(tab, 'label'))}
+          </Written>
+        ),
         // Markdown per entry, never blocks: the same sanitized renderer as `text` (design §1.5).
         content: (
           <div className="pt-4">
@@ -1435,6 +1483,16 @@ export function TabsBlock({ props }: BlockComponentProps) {
 }
 
 // ---- accordion -------------------------------------------------------------------------------
+
+/**
+ * ⚠️ The question written in the page (phase 7.2), in the editor only. Atmosphere's trigger is a row that pushes its
+ * children apart (`justify-between`), and the text `Written` wraps there is a line as wide as its line: beside the number it
+ * stood in the middle of the row. It takes the room left by the number and the chevron, from the start. Only an element
+ * that says which field it is (`[data-written]`) is touched, and a visitor's page has none: for a visitor the row is what it
+ * was. The space after the number, at the end of its own piece of the row, would be swallowed: it is given back as padding.
+ */
+const WRITTEN_QUESTION = '[&>[data-written]]:flex-1 [&>[data-written]]:text-start';
+const WRITTEN_QUESTION_NUMBERED = `${WRITTEN_QUESTION} [&>[data-written]]:ps-[0.25em]`;
 
 /**
  * Questions and answers (design of the editor's phase 3, §5.4): a title above them when it is written, the questions
@@ -1456,7 +1514,14 @@ export function AccordionBlock({ props }: BlockComponentProps) {
   };
   // A level above the questions, which Atmosphere's accordion sets as `h3`: the title stands where a heading block added
   // by hand would, at the level a page's own headings start from.
-  const heading = title === '' ? null : <H2>{title}</H2>;
+  const heading =
+    title === '' ? null : (
+      <H2>
+        <Written field="title" as="line">
+          {title}
+        </Written>
+      </H2>
+    );
 
   // Unfolded for paper, question and answer one under the other, for the reason `tabs` is (G14).
   if (printing) {
@@ -1473,11 +1538,34 @@ export function AccordionBlock({ props }: BlockComponentProps) {
     );
   }
 
+  // The words of a question written in the page, and its number beside them and not in them: the number is the block's,
+  // not the writer's. For a visitor the two are one text, as before (`Written` draws its children and nothing else).
+  const written = (item: Record<string, unknown>, index: number) => {
+    const words = (
+      <Written field={`items.${String(index)}.question`} as="line">
+        {read(text(item, 'question'))}
+      </Written>
+    );
+
+    return numbered ? (
+      <>
+        {`${String(index + 1)}. `}
+        {words}
+      </>
+    ) : (
+      words
+    );
+  };
+
   const items = all.map((item, index) => (
     <AccordionItem key={index} value={String(index)}>
-      <AccordionTrigger>{question(item, index)}</AccordionTrigger>
+      <AccordionTrigger className={numbered ? WRITTEN_QUESTION_NUMBERED : WRITTEN_QUESTION}>
+        {written(item, index)}
+      </AccordionTrigger>
       <AccordionContent>
-        <MarkdownContent source={read(text(item, 'answer'))} />
+        <Written field={`items.${String(index)}.answer`} as="prose">
+          <MarkdownContent source={read(text(item, 'answer'))} />
+        </Written>
       </AccordionContent>
     </AccordionItem>
   ));
@@ -1531,7 +1619,11 @@ export function TestimonialBlock({ props }: BlockComponentProps) {
 
   return (
     <figure className="bg-muted flex flex-col gap-4 rounded-lg p-6">
-      <BlockQuote className="text-lg">{read(text(props, 'quote'))}</BlockQuote>
+      <BlockQuote className="text-lg">
+        <Written field="quote" as="plain">
+          {read(text(props, 'quote'))}
+        </Written>
+      </BlockQuote>
       {/* A row, like the buttons of a group: it follows the block's alignment through the wrapper (PR 3.9). */}
       <figcaption data-align-row="" className="flex items-center gap-3">
         {portrait === null ? null : (
@@ -1544,7 +1636,13 @@ export function TestimonialBlock({ props }: BlockComponentProps) {
         )}
         <span className="flex flex-col">
           <span className="font-semibold">{plain(props, 'author')}</span>
-          {role === '' ? null : <span className="text-muted-foreground text-sm">{role}</span>}
+          {role === '' ? null : (
+            <span className="text-muted-foreground text-sm">
+              <Written field="role" as="line">
+                {role}
+              </Written>
+            </span>
+          )}
         </span>
       </figcaption>
     </figure>

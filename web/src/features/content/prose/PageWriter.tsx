@@ -1,4 +1,5 @@
 import { Button } from '@ivao/atmosphere-react';
+import { useMutation } from '@tanstack/react-query';
 import { baseKeymap, toggleMark } from 'prosemirror-commands';
 import { history, redo, undo } from 'prosemirror-history';
 import { keymap } from 'prosemirror-keymap';
@@ -12,6 +13,12 @@ import { useTranslation } from 'react-i18next';
 
 import { newGesture, type WriterProps } from '../../../blocks';
 import { FormattingBar, type FormattingCommands } from '../../../shared/forms/FormattingBar';
+import {
+  translateField,
+  useTranslationOffer,
+  type FieldToTranslate,
+} from '../../../shared/forms/translation';
+import { describeProblem } from '../../../shared/forms/useProblemDetails';
 import { asSuggestions, useAddressesToLinkTo } from '../siteAddresses';
 
 import {
@@ -33,12 +40,16 @@ import { proseSchema } from './schema';
  *
  * - It starts from the text **in the language on screen** (`value`), never from what the page draws in its place (§3.5).
  * - A `prose` field is the document of `proseSchema`, read from the Markdown and written back with the reader of
- *   `MarkdownContent` (`markdown.ts`), and drawn with the page's own classes; a `line` is a line of plain text (`line.ts`).
+ *   `MarkdownContent` (`markdown.ts`), and drawn with the page's own classes; a `line` is a line of plain text (`line.ts`),
+ *   and so is a `plain` text: the page draws it as one paragraph, where a line break is a space (`WrittenMode`).
  * - What is written goes to the block at every pause and when the cursor leaves, and only if something was written: a block
  *   is rewritten in Markdown at its first write in the page, never when the writer opens (§2, principle 3).
  * - Inside the field ⌘Z is the field's own (`prosemirror-history`); one stay in the field is one step of the page's history
  *   (`gesture`, §3.7).
- * - Escape leaves, and so does Enter on a line; Tab does not, and in a list it indents (§3.3). Leaving keeps the block picked.
+ * - Escape leaves, and so does Enter on a line or a plain text; Tab does not, and in a list it indents (§3.3). Leaving keeps the block picked.
+ * - On a language still empty, its bar copies the other language's text and, where the installation translates and the
+ *   member may ask (`useTranslationOffer`), translates it (§3.5, §4.1): the field's button of the form, here. What comes
+ *   back is written like anything typed, and only into a field still empty: what was typed meanwhile wins.
  */
 export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLeave }: WriterProps) {
   const { t, i18n } = useTranslation();
@@ -219,6 +230,26 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
       return true;
     });
 
+  // The other language's text translated (§4.1), as the button of a field of the form: the same request, the same trip of
+  // the Markdown, the same words for a refusal. It goes in only if the field is still empty and still open when it comes.
+  const offer = useTranslationOffer();
+  const translation = useMutation({
+    mutationFn: (asked: FieldToTranslate) => {
+      if (offer === null) {
+        throw new Error('Translation is not offered here.');
+      }
+      return translateField(asked, offer.loadTrip);
+    },
+    onSuccess: (translated) => {
+      offer?.sayPrivacyNoMore();
+      const current = view.current;
+      if (current !== null && current.state.doc.textContent.trim() === '') {
+        copyFrom(translated);
+      }
+    },
+  });
+  const problem = describeProblem(translation.error, t, i18n.language);
+
   const names = new Intl.DisplayNames([i18n.language], { type: 'language' });
   const nameOf = (code: string) => names.of(code) ?? code;
   const other = others[0];
@@ -231,7 +262,8 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
           text: excerpt(mode === 'prose' ? plainOf(other.text) : other.text),
         });
 
-  const Frame = mode === 'line' ? 'span' : 'div';
+  // A `plain` text is inside a `<p>` or a quote, where a `div` may not stand.
+  const Frame = mode === 'prose' ? 'div' : 'span';
 
   return (
     <Frame className="relative block" onBlur={onBlur} onFocus={onFocus}>
@@ -240,7 +272,8 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
           host.current = element;
         }}
         // A line is inside the heading or the title it writes, which names it: a name of its own would rename the heading.
-        {...(mode === 'prose' ? { 'aria-label': t('content.editor.write.label') } : {})}
+        // A paragraph has no name around it, and takes the writer's.
+        {...(mode === 'line' ? {} : { 'aria-label': t('content.editor.write.label') })}
         // `pre-wrap`, as ProseMirror asks: without it a space typed at the end of a line is not seen until the next letter.
         className={`block whitespace-pre-wrap outline-none ${mode === 'prose' ? PROSE_FRAME : ''}`}
       />
@@ -252,7 +285,7 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
           {hint}
         </span>
       ) : null}
-      {bar === null || (mode === 'line' && (!empty || others.length === 0))
+      {bar === null || (mode !== 'prose' && (!empty || others.length === 0))
         ? null
         : createPortal(
             <div
@@ -287,6 +320,39 @@ export function PageWriter({ mode, value, locale, others, at, bar, onWrite, onLe
                     </Button>
                   ))
                 : null}
+              {empty && offer !== null
+                ? others.map((entry) => (
+                    <Button
+                      key={`translate-${entry.locale}`}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      // What leaves the hub (§4.5), as on the button of the form.
+                      title={t('form.translate.privacy')}
+                      disabled={translation.isPending}
+                      onClick={() =>
+                        translation.mutate({
+                          text: entry.text,
+                          from: entry.locale,
+                          to: locale,
+                          markdown: mode === 'prose',
+                        })
+                      }
+                    >
+                      {translation.isPending && translation.variables.from === entry.locale
+                        ? t('form.translate.pending')
+                        : t('form.translate.from', { language: nameOf(entry.locale) })}
+                    </Button>
+                  ))
+                : null}
+              {empty && offer !== null && others.length > 0 && offer.privacyToSay ? (
+                <span className="text-muted-foreground px-1 text-xs">{t('form.translate.privacy')}</span>
+              ) : null}
+              {problem === null ? null : (
+                <span role="alert" className="text-destructive px-1 text-xs">
+                  {problem}
+                </span>
+              )}
             </div>,
             bar,
           )}

@@ -50,6 +50,7 @@ interface CommonStrings {
   };
   readonly form: {
     readonly addEntry: string;
+    readonly translate: { readonly privacy: string };
     readonly suggest: { readonly emptyClosed: string };
     readonly busy: { readonly open: string; readonly legend: string; readonly blocks: string };
     readonly markdown: {
@@ -217,6 +218,7 @@ interface CommonStrings {
       readonly outline: string;
       readonly undo: string;
       readonly redo: string;
+      readonly translateMissing: { readonly button: string; readonly confirm: string };
       readonly onThePage: string;
       readonly componentsHint: string;
       readonly searchComponents: string;
@@ -279,6 +281,7 @@ interface CommonStrings {
       readonly empty: { readonly drafts: string };
     };
     readonly calendar: { readonly label: string; readonly fields: { readonly 'kinds.kind': string } };
+    readonly accordion: { readonly label: string; readonly fields: { readonly numbered: string } };
     readonly buttonGroup: {
       readonly label: string;
       readonly fields: { readonly 'buttons.href': string; readonly 'buttons.label': string };

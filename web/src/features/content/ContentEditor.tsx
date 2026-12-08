@@ -14,7 +14,7 @@ import type { MediaLibraryQuery } from '../../shared/ui';
 import { ConfirmDialog, PageActions } from '../../shared/ui';
 
 import { AddressPreview } from './AddressPreview';
-import { BodyEditor } from './BodyEditor';
+import { BodyEditor, type TranslatableRow } from './BodyEditor';
 import { CHANGELOG_MAX, changeSummary } from './changeSummary';
 import { ClaudeDownload } from './ClaudeDownload';
 import {
@@ -68,23 +68,24 @@ import { VersionHistory } from './VersionHistory';
 const METADATA_FORM = 'content-metadata';
 
 /**
- * The last import of this editor, as the way back and forth over it needs it (`useBodyHistory` undoes the body and
- * nothing else; note 2026-10-30-una-pagina-scritta-con-claude §3.3: **Annulla** takes the import away, and the import
- * wrote the title and the summary too). The two bodies are the two sides of it, told apart by identity: what the history
- * hands back is the very object it was given.
+ * A step of this editor that wrote the row's fields along with the body, as the way back and forth over it needs it
+ * (`useBodyHistory` undoes the body and nothing else). An import (note 2026-10-30-una-pagina-scritta-con-claude §3.3:
+ * **Annulla** takes the import away, and the import wrote the title and the summary too), and «Translate what is missing»
+ * (design of phase 7, §4.6), which fills them with the body. The two bodies are the two sides of it, told apart by
+ * identity: what the history hands back is the very object it was given. Each side is handed the row's fields as they are
+ * when the history crosses it.
  */
-interface ImportRun {
+interface RowStep {
   readonly before: Body;
   readonly after: Body;
-  readonly fieldsBefore: Pick<ContentFormValues, 'title' | 'summary'>;
-  readonly fieldsAfter: Pick<ContentFormValues, 'title' | 'summary'>;
-  /** What the row said about its draft before: an import may undo back to another import, of another day. */
-  readonly fromFileBefore: boolean;
-  readonly pendingBefore: readonly ImportPending[];
-  readonly pendingAfter: readonly ImportPending[];
+  readonly undo: (fields: ContentFormValues) => void;
+  readonly redo: (fields: ContentFormValues) => void;
   /** Which side of it the editor is on. */
   applied: boolean;
 }
+
+/** The row's translated fields «Translate what is missing» fills along with the body. */
+const ROW_TEXTS = ['title', 'summary'] as const;
 
 /**
  * The version of the row a draft is based on: the one it was opened at, moved on by `adopt` with
@@ -279,7 +280,7 @@ export function ContentEditor({
     setLeftoversNow(pending);
     rememberLeftovers(id, pending);
   };
-  const importRuns = useRef<ImportRun[]>([]);
+  const rowSteps = useRef<RowStep[]>([]);
 
   // What the next save says about where the draft came from, once Undo or Redo has crossed an import. Every other save
   // says nothing, and the row keeps what it has (`decisions/2026-11-04-la-bozza-che-viene-da-un-file.md`).
@@ -373,29 +374,53 @@ export function ContentEditor({
     }
   };
 
-  // The body as the editor says it is. Undoing back over an import takes its title and its summary with it, and doing it
-  // again puts them back; anything else leaves the fields to whoever is writing them.
+  // The body as the editor says it is. Undoing back over an import, or over a translation of what was missing, takes the
+  // title and the summary it wrote with it, and doing it again puts them back; anything else leaves the fields to whoever
+  // is writing them.
   const changeBody = (next: Body) => {
     setBody(next);
 
-    if (content === null) {
-      return;
-    }
-
-    const undone = importRuns.current.findLast((run) => run.applied && next === run.before);
-    const redone = importRuns.current.find((run) => !run.applied && next === run.after);
+    const undone = rowSteps.current.findLast((run) => run.applied && next === run.before);
+    const redone = rowSteps.current.find((run) => !run.applied && next === run.after);
 
     if (undone !== undefined) {
       undone.applied = false;
-      fromFileToSay.current = undone.fromFileBefore;
-      takeFields({ ...metadata, ...undone.fieldsBefore });
-      setLeftovers(content.id, undone.pendingBefore);
+      undone.undo(metadata);
     } else if (redone !== undefined) {
       redone.applied = true;
-      fromFileToSay.current = true;
-      takeFields({ ...metadata, ...redone.fieldsAfter });
-      setLeftovers(content.id, redone.pendingAfter);
+      redone.redo(metadata);
     }
+  };
+
+  // The title and the summary «Translate what is missing» found empty in the language on screen, written with the step
+  // that wrote the body (design of phase 7, §4.6). The undo puts back what each language held, the redo the translation.
+  const translatableRow: TranslatableRow = {
+    fields: ROW_TEXTS.map((field) => ({ field, value: metadata[field] })),
+    write: (written, locale, step) => {
+      if (written.length === 0) {
+        return;
+      }
+
+      const before = new Map(written.map(({ field }) => [field, rowText(metadata, field)[locale] ?? '']));
+      const put = (fields: ContentFormValues, text: (field: string, translated: string) => string) => ({
+        ...fields,
+        ...Object.fromEntries(
+          written.map(({ field, text: translated }) => [
+            field,
+            { ...rowText(fields, field), [locale]: text(field, translated) },
+          ]),
+        ),
+      });
+
+      rowSteps.current.push({
+        before: step.before,
+        after: step.after,
+        undo: (fields) => takeFields(put(fields, (field) => before.get(field) ?? '')),
+        redo: (fields) => takeFields(put(fields, (_, translated) => translated)),
+        applied: true,
+      });
+      takeFields(put(metadata, (_, translated) => translated));
+    },
   };
 
   // A file that passed its checks (`ClaudeImport`): saved first, as a press on «save draft» is, over the version it
@@ -423,14 +448,22 @@ export function ContentEditor({
       }
     });
 
-    importRuns.current.push({
+    // What the row said about its draft before: an import may undo back to another import, of another day.
+    const fieldsBefore = { title: metadata.title, summary: metadata.summary };
+    const pendingBefore = leftovers;
+    rowSteps.current.push({
       before: body,
       after: file.body,
-      fieldsBefore: { title: metadata.title, summary: metadata.summary },
-      fieldsAfter,
-      fromFileBefore,
-      pendingBefore: leftovers,
-      pendingAfter: file.pending,
+      undo: (fields) => {
+        fromFileToSay.current = fromFileBefore;
+        takeFields({ ...fields, ...fieldsBefore });
+        setLeftovers(stored.id, pendingBefore);
+      },
+      redo: (fields) => {
+        fromFileToSay.current = true;
+        takeFields({ ...fields, ...fieldsAfter });
+        setLeftovers(stored.id, file.pending);
+      },
       applied: true,
     });
 
@@ -605,6 +638,7 @@ export function ContentEditor({
       // A template has no readers of its own: the page made from it is the one held to its visibility.
       visibility={(content?.isTemplate ?? startsAsTemplate) ? undefined : metadata.visibility}
       pageProperties={pageProperties}
+      row={translatableRow}
       toolbar={(tools, editor) => (
         // ⚠️ At the top and sticky, and it used to sit at the **bottom of the metadata form** — which
         // measured 1182 pixels in a window of 950, so the page being composed and the buttons that
@@ -757,4 +791,9 @@ export function ContentEditor({
       }
     />
   );
+}
+
+/** One of the row's translated fields, as the form holds it. */
+function rowText(fields: ContentFormValues, field: string): Readonly<Record<string, string>> {
+  return fields[field as (typeof ROW_TEXTS)[number]] ?? {};
 }

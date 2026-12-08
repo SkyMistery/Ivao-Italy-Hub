@@ -141,9 +141,14 @@ export interface Picking {
 
 /**
  * How a field is written in the page (§3.4), which the schema decides: `line` is one line of plain text, where Enter leaves
- * (a heading, a callout's title); `prose` is the Markdown `MarkdownContent` draws, written without its signs.
+ * (a heading, a callout's title); `plain` is a longer plain text, one the schema calls `multiline` with no Markdown (the
+ * text of a hero, of a card, a quote); `prose` is the Markdown `MarkdownContent` draws, written without its signs.
+ *
+ * ⚠️ A `plain` text is written as the page draws it: as one paragraph. Its component draws it as words in a `<p>`, where a
+ * line break is a space, so the writer has none to offer — Enter leaves, as on a line — and a break written in the panel
+ * becomes a space at the first write in the page, which changes nothing a visitor sees (phase 7.2, §3.9).
  */
-export type WrittenMode = 'line' | 'prose';
+export type WrittenMode = 'line' | 'plain' | 'prose';
 
 /** What `Written` hands the editor's writer. */
 export interface WriterProps {

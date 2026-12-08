@@ -254,6 +254,90 @@ describe('the language', () => {
   });
 });
 
+describe('the short lines of the other blocks (7.2)', () => {
+  const cards = () =>
+    block('cardGrid', {
+      columns: 2,
+      accent: 'brand',
+      cards: [
+        { title: { en: 'Fly', it: 'Vola' }, text: { en: 'Up there.', it: 'Lassù.' } },
+        { title: { en: 'Control', it: 'Controlla' }, text: { en: 'Down here.', it: 'Quaggiù.' } },
+      ],
+    });
+
+  test('a visitor gets the words of a card and nothing around them', () => {
+    renderWithProviders(<ContentRenderer body={bodyOf(cards())} />);
+
+    expect(screen.getByRole('heading', { name: 'Control' }).firstChild?.nodeType).toBe(Node.TEXT_NODE);
+    expect(screen.getByText('Down here.').tagName).toBe('P');
+    expect(document.querySelectorAll('[data-written]')).toHaveLength(0);
+  });
+
+  test('a repeated entry is named by its path, and the writer gets that entry’s text', () => {
+    const onWrite = vi.fn();
+    renderWithProviders(<Composed body={bodyOf(cards())} overrides={{ onWrite }} />);
+
+    fireEvent.click(screen.getByText('Control'));
+    fireEvent.click(screen.getByText('Control'));
+    expect(screen.getByTestId('writer')).toHaveTextContent('writing line in en');
+    expect(lastHanded()?.value).toBe('Control');
+    expect(lastHanded()?.others).toEqual([{ locale: 'it', text: 'Controlla' }]);
+
+    lastHanded()?.onWrite('Coordinate', 3);
+    expect(onWrite).toHaveBeenCalledWith('b1', 'cards.1.title', 'en', 'Coordinate', 3);
+  });
+
+  test('the text of a card is a plain text, written inside its paragraph', () => {
+    renderWithProviders(<Composed body={bodyOf(cards())} />);
+
+    fireEvent.click(screen.getByText('Up there.'));
+    fireEvent.click(screen.getByText('Up there.'));
+
+    const writer = screen.getByTestId('writer');
+    expect(writer).toHaveTextContent('writing plain in en');
+    // A `span`, as a line's: a `div` may not stand in a `<p>`.
+    expect(writer.closest('[data-written]')?.tagName).toBe('SPAN');
+    expect(writer.closest('p')).not.toBeNull();
+    expect(lastHanded()?.value).toBe('Up there.');
+  });
+
+  test('the number of a question stays beside the words, and out of the writer', () => {
+    renderWithProviders(
+      <Composed
+        body={bodyOf(
+          block('accordion', {
+            numbered: true,
+            initially: 'first',
+            allowMultiple: false,
+            items: [
+              {
+                question: { en: 'How do I join?', it: 'Come mi iscrivo?' },
+                answer: { en: 'Easily.', it: 'Facile.' },
+              },
+              { question: { en: 'Is it free?', it: 'È gratis?' }, answer: { en: 'Yes.', it: 'Sì.' } },
+            ],
+          }),
+        )}
+      />,
+    );
+
+    const question = screen.getByText('Is it free?');
+    expect(question.closest('button')).toHaveTextContent('2. Is it free?');
+    expect(question).toHaveAttribute('data-written', 'items.1.question');
+
+    fireEvent.click(question);
+    fireEvent.click(screen.getByText('Is it free?'));
+    expect(lastHanded()?.value).toBe('Is it free?');
+    // The number is the block's: still there, outside the writer.
+    expect(screen.getByTestId('writer').closest('button')).toHaveTextContent('2.');
+
+    // The answer open on the page is written as prose.
+    act(() => lastHanded()!.onLeave());
+    fireEvent.click(screen.getByText('Easily.'));
+    expect(screen.getByTestId('writer')).toHaveTextContent('writing prose in en');
+  });
+});
+
 describe('a block with nothing written in it', () => {
   test('a click on its placeholder, once picked, writes in its first text', () => {
     renderWithProviders(
@@ -287,7 +371,7 @@ describe('a block with nothing written in it', () => {
 });
 
 /** How the schema says a translated field is written in the page (§3.4); `null` when it is not one the page writes. */
-function modeOf(field: FieldNode): WrittenMode | 'plain' | null {
+function modeOf(field: FieldNode): WrittenMode | null {
   if (field.kind !== 'localized') {
     return null;
   }
@@ -348,8 +432,30 @@ test('every text a block writes in the page names a property of that kind in its
     }
   }
 
-  // The three of the voice 3 at least (§3.4, answer 4); 7.2 adds the short lines of the others.
+  // The three of the voice 3 (§3.4, answer 4), and the short lines of the others (7.2): every one of them, so that a text
+  // that stops being written in the page is seen here.
   expect(checked).toEqual(
-    expect.arrayContaining(['heading.text', 'text.markdown', 'callout.text', 'callout.title']),
+    expect.arrayContaining([
+      'heading.text',
+      'text.markdown',
+      'callout.text',
+      'callout.title',
+      'hero.eyebrow',
+      'hero.title',
+      'hero.text',
+      'cardGrid.cards.0.title',
+      'cardGrid.cards.2.text',
+      'iconGrid.items.0.title',
+      'iconGrid.items.2.text',
+      'timeline.items.0.title',
+      'timeline.items.1.text',
+      'testimonial.quote',
+      'testimonial.role',
+      'accordion.title',
+      'accordion.items.1.question',
+      // The first answer, the one the example opens with: a closed answer is not drawn, and nothing in it is written.
+      'accordion.items.0.answer',
+      'tabs.tabs.1.label',
+    ]),
   );
 });

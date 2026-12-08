@@ -731,6 +731,16 @@
       "publishMissing": "Che cosa manca per poterla pubblicare",
       "undo": "Annulla",
       "redo": "Ripeti",
+      "translateMissing": {
+        "button": "Traduci quello che manca",
+        "title": "Tradurre quello che manca in {{language}}?",
+        "description_one": "Un campo, {{characters}} caratteri, da {{sources}}. La traduzione entra nella pagina come un passo solo, che si annulla: rileggila prima di pubblicare. Niente è salvato finché non si salva la bozza.",
+        "description_other": "{{count}} campi, {{characters}} caratteri, da {{sources}}. La traduzione entra nella pagina come un passo solo, che si annulla: rileggila prima di pubblicare. Niente è salvato finché non si salva la bozza.",
+        "nothing": "Ogni testo della pagina è scritto in {{language}}: non c'è niente da tradurre.",
+        "confirm": "Traduci",
+        "leftOut_one": "Un campo è stato scritto mentre la traduzione arrivava, quindi è rimasto fuori.",
+        "leftOut_other": "{{count}} campi sono stati scritti mentre la traduzione arrivava, quindi sono rimasti fuori."
+      },
       "page": "Pagina",
       "pickHint": "Scegli una sezione o un blocco, sulla pagina o nella struttura, per modificarlo qui.",
       "panelWidth": {
