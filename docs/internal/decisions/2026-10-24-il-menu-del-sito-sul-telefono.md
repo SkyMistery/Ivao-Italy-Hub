@@ -1,7 +1,7 @@
 # Il menu del sito sul telefono
 
 **Data:** 24 ottobre 2026
-**Stato:** **Proposta** — scritta da `gabbosonc31` per la #381; la domanda è a Carmine, sulla issue. Nessun codice prima della risposta.
+**Stato:** **deciso da Carmine**, la **A**: «si, A», in chat al master il 31 ottobre 2026; riportato sulla #381 ([il commento](https://github.com/SkyMistery/Ivao-Italy-Hub/issues/381#issuecomment-6550679354)). Proposta scritta da `gabbosonc31`; il codice è della sessione di Carmine che ha preso la issue il 19 dicembre 2026.
 **Regola applicata:** `CLAUDE.md` §5, caso **(c)**: la correzione chiede una forma nuova della barra del sito, e l'unico pezzo di
 Atmosphere fatto per questo (`Sheet`) non si può usare così com'è. Il caso è al confine con la lista chiusa dei componenti
 (`docs/UI-GUIDELINES.md` §3), quindi la scelta è di Carmine.
@@ -70,6 +70,29 @@ il menu proprio dove serve. Scartata.
 che passa a quella forma quando la riga non ci sta più (misurata), non a una larghezza fissa?**
 Raccomandazione: **sì, la A**, con il passaggio misurato. Se preferisci un pannello laterale, la B, sapendo che è un componente nuovo
 nella lista chiusa.
+
+## 6. La risposta
+
+Carmine, 31 ottobre 2026, in chat al master: **«si, A»**, riportato sulla issue con le sue parole
+([#381, il commento](https://github.com/SkyMistery/Ivao-Italy-Hub/issues/381#issuecomment-6550679354)). Quindi la strada A, come
+raccomandata: dove la riga non ci sta, la barra del sito diventa il marchio e un pulsante «Menu» con il `DropdownMenu` di Atmosphere
+(le stesse voci della barra, una voce con figli come sottomenu, poi lingua, tema, «Staff» se tocca, accesso o uscita), e passa a
+quella forma quando la riga non ci sta più, misurata con un `ResizeObserver`, non a una larghezza fissa. Nessun componente nuovo.
+
+## 7. Com'è stata fatta (fix/site-header-menu, #381)
+
+- **La misura** (`useFoldsWhenTheRowDoesNotFit` in `Chrome.tsx`): un `ResizeObserver` sul `nav` della barra e sulle sue tre zone. Aperta,
+  la riga non ci sta quando `scrollWidth > clientWidth`, e la larghezza che chiedeva si tiene, perché chiusa la riga non c'è più da
+  misurare; chiusa, la riga torna quando la barra è larga almeno così. Quando cambia quello che la riga contiene (lingua, menu,
+  account) la misura tenuta non vale più e la riga si ridisegna e si rimisura.
+- **Il menu** è il `DropdownMenu` di Atmosphere composto dai suoi pezzi (`DropdownMenuRoot`, `…Item asChild`, `…Sub`,
+  `…RadioGroup`), non dalla scorciatoia `items`, perché una voce qui è un link (del router, o la navigazione piena dell'accesso) e la
+  scorciatoia conosce solo pulsanti. Le voci sono le stesse `sections` che disegna il `NavigationMenu`.
+- **Scostamenti dalla §4.A**: nel menu va anche la **ricerca**, che la domanda non nominava, perché il menu prende il posto di tutta
+  la zona degli strumenti; la lingua è un gruppo di scelte con i codici della barra (`EN`, `IT`) e il nome per il lettore di
+  schermo, come `LocaleSwitcher`; la scelta della lingua (cookie e lingua del membro) esce da `LocaleSwitcher` in
+  `shared/ui/localeChoice.ts`, perché barra e menu la usano entrambi; il pulsante «Menu» è alto come la tendina della lingua
+  (`h-10`), così la barra non cambia altezza quando si chiude.
 
 ## Da portare nel piano
 
