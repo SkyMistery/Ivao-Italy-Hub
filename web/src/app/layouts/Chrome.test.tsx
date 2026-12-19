@@ -522,12 +522,22 @@ describe('the bar folds into «Menu» where its one row does not fit', () => {
     );
     expect(within(menu).queryByRole('menuitem', { name: englishCommon.nav.staff })).not.toBeInTheDocument();
 
+    // The theme item switches the theme and stores a theme: the select event must not reach `toggleTheme`, which would
+    // store it as the theme (found on the real hub).
+    const before = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    await user.click(within(menu).getByRole('menuitem', { name: englishCommon.theme.toggle }));
+    const after = before === 'dark' ? 'light' : 'dark';
+    expect(document.documentElement).toHaveClass(after);
+    expect(localStorage.getItem('theme')).toBe(after);
+    await user.click(menuButton()!);
+    const reopened = await screen.findByRole('menu');
+
     // A parent is a submenu that opens on its own entry first, then its children: the bar's drop down.
-    const parent = within(menu).getByRole('menuitem', { name: 'Training' });
+    const parent = within(reopened).getByRole('menuitem', { name: 'Training' });
     expect(parent).toHaveAttribute('aria-haspopup', 'menu');
     parent.focus();
     await user.keyboard('{ArrowRight}');
-    const submenu = (await screen.findAllByRole('menu')).find((element) => element !== menu)!;
+    const submenu = (await screen.findAllByRole('menu')).find((element) => element !== reopened)!;
     expect(
       within(submenu)
         .getAllByRole('menuitem')

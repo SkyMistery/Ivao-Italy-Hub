@@ -393,7 +393,10 @@ function SiteMenu({
           </DropdownMenuRadioGroup>
         ) : null}
 
-        <DropdownMenuItem onSelect={toggleTheme} className="gap-2">
+        {/* ⚠️ A function of its own, never `onSelect={toggleTheme}`: Atmosphere's `toggleTheme(theme?)` takes any argument
+            as the theme to set, so the menu's select event became the theme («[object CustomEvent]» in `localStorage`, no
+            theme class at all). Found on screen, on the real hub, on 19 December 2026. */}
+        <DropdownMenuItem onSelect={() => toggleTheme()} className="gap-2">
           {theme === 'dark' ? (
             <Sun aria-hidden className="size-4" />
           ) : (
