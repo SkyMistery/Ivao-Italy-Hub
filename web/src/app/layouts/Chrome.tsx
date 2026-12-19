@@ -1,15 +1,27 @@
 import {
   Button,
   DarkModeToggle,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuRoot,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
   IVAOLogo,
   NavbarContainer,
   NavigationMenu,
   type NavigationMenuProps,
   Separator,
+  useTheme,
 } from '@ivao/atmosphere-react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { Search } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { Menu, Moon, Search, Sun } from 'lucide-react';
+import { Fragment, type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useLogout } from '../../features/me/queries';
@@ -17,7 +29,7 @@ import type { Bootstrap } from '../../shared/api/bootstrap';
 import { loginHref } from '../../shared/api/client';
 import { iconGlyph } from '../../shared/icons/glyphs';
 import { navLabel, resolveLocalized } from '../../shared/i18n/localized';
-import { LocaleSwitcher } from '../../shared/ui';
+import { LocaleSwitcher, useLocaleChoice } from '../../shared/ui';
 
 import { RouterAnchor } from './RouterAnchor';
 
@@ -76,6 +88,16 @@ export function AppHeader({ bootstrap }: { bootstrap: Bootstrap }) {
   // and asked here so that nobody has to remember the address: a member of staff who lands on the
   // public site had to type `/staff` to get back to work.
   const staff = user !== null && (user.isStaff || user.isSuperadmin);
+  const name = user === null ? null : displayName(user.firstName, user.lastName, user.vid);
+
+  // ⚠️ Two forms of one bar (note 2026-10-24-il-menu-del-sito-sul-telefono, Carmine's «si, A» on #381): the row, and
+  // where the row does not fit, the mark and a «Menu» that holds the same things. Measured, never a width written here:
+  // what the row needs is the staff's menu in the reader's language, 1347 px in Italian on the day the issue was opened.
+  const bar = useRef<HTMLElement>(null);
+  const folded = useFoldsWhenTheRowDoesNotFit(
+    bar,
+    JSON.stringify([i18n.language, sections, name, staff, bootstrap.division.locales]),
+  );
 
   return (
     // ⚠️ One row and not two (Carmine, 10 September 2026: the menu can live where the IVAO banner
@@ -87,7 +109,7 @@ export function AppHeader({ bootstrap }: { bootstrap: Bootstrap }) {
     // `font-head` and `font-sans` utilities, which point at exactly those two, so nothing here names a
     // font. The footer below does the same.
     // `print:hidden`: a bar of links is a picture of a menu on paper (G14, `styles/index.css`).
-    <header className="border-border font-head border-b print:hidden">
+    <header ref={bar} className="border-border font-head border-b print:hidden">
       {/* ⚠️ `NavbarContainer` and not `Navbar`, and the brand block written out here.
           `Navbar` puts its children in a box of their own at the far end of the line, which cannot
           be made to grow — so the menu could only ever be pushed against the tools on the right.
@@ -103,7 +125,9 @@ export function AppHeader({ bootstrap }: { bootstrap: Bootstrap }) {
       ) : null}
 
       <NavbarContainer className="gap-4">
-        <div className="flex shrink-0 items-center gap-3">
+        {/* Folded, the mark and the name are all the bar holds beside «Menu», and a long name gives way to it rather
+            than pushing the page sideways again. Unfolded they keep their width: the row is measured with them whole. */}
+        <div className={`flex items-center gap-3 ${folded ? 'min-w-0' : 'shrink-0'}`}>
           {/* ⚠️ The division's own mark where there is one, and IVAO's where there is not
               (Carmine, 10 September 2026). The mark of a division **is** the IVAO circle with the
               division's badge on it, so drawing both side by side would be the same circle twice.
@@ -120,98 +144,289 @@ export function AppHeader({ bootstrap }: { bootstrap: Bootstrap }) {
               </div>
             </>
           )}
-          <div className="bg-ocean-400 dark:bg-fuselage-400 h-8 w-0.5" />
-          <h1 className="font-sans text-lg font-extrabold text-white">{title}</h1>
+          <div className="bg-ocean-400 dark:bg-fuselage-400 h-8 w-0.5 shrink-0" />
+          <h1 className={`font-sans text-lg font-extrabold text-white ${folded ? 'truncate' : ''}`}>
+            {title}
+          </h1>
         </div>
 
-        {/* ⚠️ White for the entries on the bar, and **not** for the ones in a drop down. The first
+        {folded ? (
+          <SiteMenu
+            bootstrap={bootstrap}
+            sections={sections}
+            name={name}
+            staff={staff}
+            onLogout={() => logout.mutate()}
+            loggingOut={logout.isPending}
+            here={here}
+          />
+        ) : (
+          <>
+            {/* ⚠️ White for the entries on the bar, and **not** for the ones in a drop down. The first
             version forced white on every link inside the menu, and a drop down's panel is light: its
             entries were white on white, invisible — found on 11 September 2026 when Carmine asked
             whether the menu could have sub-entries, which it had had all along. The panel is told
             apart by `aria-labelledby`, which Radix puts on it because the content of a menu is
             labelled by the button that opens it: an accessibility contract, so a sturdier handle
             than the shape of the markup. */}
-        <div className="flex flex-1 justify-center text-white [&_[aria-labelledby]_a]:text-foreground [&_a]:text-white [&_button]:text-white">
-          <NavigationMenu sections={sections} asLink={RouterAnchor} />
-        </div>
+            <div className="flex flex-1 justify-center text-white [&_[aria-labelledby]_a]:text-foreground [&_a]:text-white [&_button]:text-white">
+              <NavigationMenu sections={sections} asLink={RouterAnchor} />
+            </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          {/* A tool of the frame and not a page of the site, which is why it sits here with the
+            <div className="flex shrink-0 items-center gap-1">
+              {/* A tool of the frame and not a page of the site, which is why it sits here with the
             language and the theme rather than in the menu: the menu is what the staff writes, and
             a search box is not something anybody should have to remember to add. */}
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className="text-white hover:bg-white/10 hover:text-white"
-            aria-label={t('search.open')}
-            title={t('search.open')}
-          >
-            <Link to="/search" search={{ q: '', page: 1 }}>
-              <Search aria-hidden className="size-4" />
-            </Link>
-          </Button>
+              <Button
+                asChild
+                variant="ghost"
+                size="sm"
+                className="text-white hover:bg-white/10 hover:text-white"
+                aria-label={t('search.open')}
+                title={t('search.open')}
+              >
+                <Link to="/search" search={{ q: '', page: 1 }}>
+                  <Search aria-hidden className="size-4" />
+                </Link>
+              </Button>
 
-          <LocaleSwitcher locales={bootstrap.division.locales} signedIn={user !== null} />
-          {/* `title` is the tooltip, `aria-label` is the accessible name: passing only the second
+              <LocaleSwitcher locales={bootstrap.division.locales} signedIn={user !== null} />
+              {/* `title` is the tooltip, `aria-label` is the accessible name: passing only the second
             leaves the tooltip on Atmosphere's own English, and a tooltip is not something a
             screenshot review notices because it only appears on hover.
 
             `children` is null because the component demands the prop in its types and then
             overwrites it: it draws a sun or a moon from the current theme. Anything passed here
             is dead markup, so the honest thing to pass is nothing. */}
-          <DarkModeToggle title={t('theme.toggle')} aria-label={t('theme.toggle')}>
-            {null}
-          </DarkModeToggle>
+              <DarkModeToggle title={t('theme.toggle')} aria-label={t('theme.toggle')}>
+                {null}
+              </DarkModeToggle>
 
-          {staff ? (
-            // Only for somebody the guard would let in. A button that leads to `/forbidden` is a
-            // button that teaches people to distrust the bar it sits in.
-            <Button asChild variant="secondary" size="sm">
-              <Link to="/staff">{t('nav.staff')}</Link>
-            </Button>
-          ) : null}
+              {staff ? (
+                // Only for somebody the guard would let in. A button that leads to `/forbidden` is a
+                // button that teaches people to distrust the bar it sits in.
+                <Button asChild variant="secondary" size="sm">
+                  <Link to="/staff">{t('nav.staff')}</Link>
+                </Button>
+              ) : null}
 
-          {user === null ? (
-            // A full navigation, not a router link: /auth/login is a Kestrel endpoint.
-            //
-            // It sends the whole address the visitor stands on, query and hash too: with the path
-            // alone, signing in on `/tours/<slug>/report?leg=2` came back without the leg.
-            //
-            // ⚠️ `secondary` and not the primary variant, now that it sits on the banner: the primary
-            // button is the same blue as the bar behind it, so the one call to action of the public
-            // site was a dark rectangle on a dark rectangle. Measured by looking at it.
-            <Button asChild variant="secondary" size="sm">
-              <a href={loginHref(here)}>{t('auth.login')}</a>
-            </Button>
-          ) : (
-            <>
-              <Button
-                asChild
-                variant="ghost"
-                size="sm"
-                className="text-white hover:bg-white/10 hover:text-white"
-              >
-                <Link to="/me">{displayName(user.firstName, user.lastName, user.vid)}</Link>
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-white hover:bg-white/10 hover:text-white"
-                onClick={() => logout.mutate()}
-                disabled={logout.isPending}
-              >
-                {t('auth.logout')}
-              </Button>
-            </>
-          )}
+              {user === null ? (
+                // A full navigation, not a router link: /auth/login is a Kestrel endpoint.
+                //
+                // It sends the whole address the visitor stands on, query and hash too: with the path
+                // alone, signing in on `/tours/<slug>/report?leg=2` came back without the leg.
+                //
+                // ⚠️ `secondary` and not the primary variant, now that it sits on the banner: the primary
+                // button is the same blue as the bar behind it, so the one call to action of the public
+                // site was a dark rectangle on a dark rectangle. Measured by looking at it.
+                <Button asChild variant="secondary" size="sm">
+                  <a href={loginHref(here)}>{t('auth.login')}</a>
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="text-white hover:bg-white/10 hover:text-white"
+                  >
+                    <Link to="/me">{name}</Link>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-white hover:bg-white/10 hover:text-white"
+                    onClick={() => logout.mutate()}
+                    disabled={logout.isPending}
+                  >
+                    {t('auth.logout')}
+                  </Button>
+                </>
+              )}
 
-          {/* No mark at this end of the line any more. It was put here first and then, once the
+              {/* No mark at this end of the line any more. It was put here first and then, once the
               division's mark took the place of IVAO's at the start of the bar, it was the same
               circle twice on one line — Carmine had it taken away on 10 September 2026. */}
-        </div>
+            </div>
+          </>
+        )}
       </NavbarContainer>
     </header>
+  );
+}
+
+/**
+ * Whether the bar's one row is wider than the bar, and so folds into «Menu».
+ *
+ * ⚠️ Measured, not a breakpoint (note 2026-10-24-il-menu-del-sito-sul-telefono §4.A): the width the row needs is the
+ * staff's menu, in the reader's language, with or without the account, so a width written here would be wrong for the
+ * next fork, the next language or the next entry. A `ResizeObserver` watches the bar and the three zones of its row:
+ * - unfolded, the row does not fit when the bar's content is wider than the bar (`scrollWidth > clientWidth`); the width
+ *   it asked for is kept, because once folded the row is gone and cannot be measured again;
+ * - folded, the row comes back when the bar is at least as wide as that;
+ * - when what the row holds changes (`words`: the language, the menu, the account), what was kept is stale and the row
+ *   is drawn and measured again. A row that came back too early (its fonts were still loading when it was measured)
+ *   overflows and folds again with the right width, so the two forms never chase each other.
+ */
+function useFoldsWhenTheRowDoesNotFit(header: RefObject<HTMLElement | null>, words: string): boolean {
+  const [needs, setNeeds] = useState<{ words: string; width: number } | null>(null);
+  const folded = needs !== null && needs.words === words;
+
+  useLayoutEffect(() => {
+    // The bar is `NavbarContainer`'s `nav`, the one child of the header: Atmosphere takes no ref on it.
+    const row = header.current?.querySelector<HTMLElement>(':scope > nav');
+    if (row === null || row === undefined) {
+      return;
+    }
+
+    const measure = () => {
+      if (!folded) {
+        if (row.scrollWidth > row.clientWidth) {
+          setNeeds({ words, width: row.scrollWidth });
+        }
+      } else if (row.clientWidth >= needs.width) {
+        setNeeds(null);
+      }
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    for (const zone of row.children) {
+      observer.observe(zone);
+    }
+    return () => observer.disconnect();
+  }, [header, folded, needs, words]);
+
+  return folded;
+}
+
+/**
+ * The bar folded: one «Menu» that holds what the row held, in its order (note 2026-10-24-il-menu-del-sito-sul-telefono).
+ * Atmosphere's `DropdownMenu`, from its pieces rather than its `items` shortcut, because an entry here is a link —
+ * the router's, or the full navigation of the sign-in — and the shortcut only knows buttons that run a function.
+ * Not `Sheet`: its content writes «Close» in English itself, the defect that made `StaffSidebar` replace `Sidebar`.
+ *
+ * The menu's entries are the bar's own `sections`, so a parent is a submenu that opens on its own first entry and then
+ * its children, exactly as the bar's drop down; then the search, the language and the theme, then the account.
+ */
+function SiteMenu({
+  bootstrap,
+  sections,
+  name,
+  staff,
+  onLogout,
+  loggingOut,
+  here,
+}: {
+  bootstrap: Bootstrap;
+  sections: NavigationMenuProps['sections'];
+  name: string | null;
+  staff: boolean;
+  onLogout: () => void;
+  loggingOut: boolean;
+  here: string;
+}) {
+  const { t } = useTranslation();
+  const { theme, toggleTheme } = useTheme();
+  const signedIn = name !== null;
+  const language = useLocaleChoice(bootstrap.division.locales, signedIn);
+
+  return (
+    <DropdownMenuRoot>
+      {/* `h-10`: as tall as the row's language select, so the bar keeps its height when it folds and the page under it
+          does not jump by four pixels at the switch. */}
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-10 shrink-0 text-white hover:bg-white/10 hover:text-white"
+        >
+          <Menu aria-hidden className="size-4" />
+          {t('nav.menu')}
+        </Button>
+      </DropdownMenuTrigger>
+
+      {/* `align="end"`: the button is at the end of the bar, and the panel opens under it towards the page. Scrolls
+          inside itself where a phone held sideways is shorter than the menu. */}
+      <DropdownMenuContent
+        align="end"
+        className="font-head max-h-(--radix-dropdown-menu-content-available-height) min-w-56 overflow-y-auto"
+      >
+        {sections.map((section) =>
+          'links' in section ? (
+            <DropdownMenuSub key={section.title}>
+              <DropdownMenuSubTrigger>{section.title}</DropdownMenuSubTrigger>
+              <DropdownMenuPortal>
+                <DropdownMenuSubContent className="font-head">
+                  {section.links.map((link) => (
+                    <DropdownMenuItem key={link.href} asChild>
+                      <RouterAnchor href={link.href}>{link.title}</RouterAnchor>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuPortal>
+            </DropdownMenuSub>
+          ) : (
+            <DropdownMenuItem key={section.href} asChild>
+              <RouterAnchor href={section.href}>{section.title}</RouterAnchor>
+            </DropdownMenuItem>
+          ),
+        )}
+
+        <DropdownMenuSeparator />
+
+        <DropdownMenuItem asChild>
+          <Link to="/search" search={{ q: '', page: 1 }} className="gap-2">
+            <Search aria-hidden className="size-4" />
+            {t('search.open')}
+          </Link>
+        </DropdownMenuItem>
+
+        {/* The bar's codes, with the language's name for a screen reader, as `LocaleSwitcher` says them. */}
+        {bootstrap.division.locales.length > 1 ? (
+          <DropdownMenuRadioGroup value={language.current ?? ''} onValueChange={language.choose}>
+            {bootstrap.division.locales.map((locale) => (
+              <DropdownMenuRadioItem key={locale} value={locale} aria-label={language.nameOf(locale)}>
+                {locale.toUpperCase()}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        ) : null}
+
+        <DropdownMenuItem onSelect={toggleTheme} className="gap-2">
+          {theme === 'dark' ? (
+            <Sun aria-hidden className="size-4" />
+          ) : (
+            <Moon aria-hidden className="size-4" />
+          )}
+          {t('theme.toggle')}
+        </DropdownMenuItem>
+
+        <DropdownMenuSeparator />
+
+        {staff ? (
+          <DropdownMenuItem asChild>
+            <Link to="/staff">{t('nav.staff')}</Link>
+          </DropdownMenuItem>
+        ) : null}
+
+        {signedIn ? (
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/me">{name}</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={onLogout} disabled={loggingOut}>
+              {t('auth.logout')}
+            </DropdownMenuItem>
+          </>
+        ) : (
+          // A full navigation, as on the row: /auth/login is a Kestrel endpoint, and it comes back to `here`.
+          <DropdownMenuItem asChild>
+            <a href={loginHref(here)}>{t('auth.login')}</a>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenuRoot>
   );
 }
 

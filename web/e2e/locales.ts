@@ -15,9 +15,10 @@ interface CommonStrings {
   readonly nav: {
     readonly staff: string;
     readonly modules: string;
+    readonly menu: string;
     readonly sidebar: { readonly collapse: string; readonly expand: string };
   };
-  readonly auth: { readonly login: string };
+  readonly auth: { readonly login: string; readonly logout: string };
   readonly common: {
     readonly edit: string;
     readonly save: string;
