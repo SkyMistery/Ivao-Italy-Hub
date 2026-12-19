@@ -914,6 +914,28 @@ code (`EN`, `IT`) and carries the full name as its accessible label: spelled out
 than the search, the theme and the account together, on every page of the site, to say something the
 reader already knows.
 
+**Where the row does not fit, the bar folds into one button, "Menu".** The bar has two shapes: the
+row above, and the brand on the left with a "Menu" button on the right, which opens Atmosphere's
+`DropdownMenu`. The menu holds what the row held, in the same order: the bar's entries (an entry with
+children is a submenu, as it is in the row), then the search, the language, the theme, "Staff" when
+it applies, and signing in or out. The language is a choice of codes, with the full name as its
+accessible label, as in the row. The button is as tall as the language switcher, so the bar keeps
+its height when it folds.
+
+It folds **when the row does not fit, measured**, never at a fixed width: the width the row needs
+depends on the entries the staff write and on the language, so a breakpoint would be wrong for some
+division on some day. A `ResizeObserver` watches the row; the bar folds when its content is wider than
+its box, keeps the width the row asked for, and unfolds when the bar is that wide again. When what
+the row holds changes (the language, the menu, the account) the bar draws the row again and measures
+it anew.
+
+It is a `DropdownMenu` and not a `Sheet`, the drawer a phone usually gets, because `SheetContent`
+writes its own "Close" for the screen reader: a word that is not a key, the reason `StaffSidebar`
+replaced Atmosphere's `Sidebar`. A drawer would be a new component on the closed list.
+
+Do not hand Atmosphere's `toggleTheme` to an event: it takes any argument as the theme to set, so
+`onSelect={toggleTheme}` stores the event as the theme. Call it as `() => toggleTheme()`.
+
 **The footer is the footer menu, drawn in columns.** A top level entry of `Scope = Footer` is a
 column and its children are its links; nothing in the component decides what is in them. Three
 shapes, and all three are states of the menu table:
