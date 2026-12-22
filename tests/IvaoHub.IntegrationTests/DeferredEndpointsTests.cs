@@ -1,4 +1,5 @@
 using System.Reflection;
+using IvaoHub.Core.Data;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -42,7 +43,12 @@ public sealed class DeferredEndpointsTests(MariaDbFixture mariaDb) : IAsyncLifet
     public void EveryRouteHandlerWaitsForItsFirstCall()
     {
         var handlers = Handlers();
-        Assert.NotEmpty(handlers);
+
+        // The core, the host and every module of the build, or the check below would pass on what it never saw.
+        var seen = handlers.Select(endpoint => endpoint.Metadata.GetMetadata<MethodInfo>()!.DeclaringType!.Assembly).ToHashSet();
+        Assert.Superset(
+            IvaoHub.Web.Modules.All.Select(module => module.GetType().Assembly).Append(typeof(HubDbContext).Assembly).Append(typeof(Program).Assembly).ToHashSet(),
+            seen);
 
         var eager = handlers
             .Where(endpoint => endpoint.RequestDelegate?.Target is not DeferredRequestDelegate)
@@ -56,9 +62,15 @@ public sealed class DeferredEndpointsTests(MariaDbFixture mariaDb) : IAsyncLifet
         var refused = new List<string>();
         foreach (var endpoint in Handlers())
         {
+            // One that is not deferred is the test above's to find.
+            if (endpoint.RequestDelegate?.Target is not DeferredRequestDelegate deferred)
+            {
+                continue;
+            }
+
             try
             {
-                Assert.NotNull(((DeferredRequestDelegate)endpoint.RequestDelegate!.Target!).Build());
+                deferred.Build();
             }
             catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentException)
             {
