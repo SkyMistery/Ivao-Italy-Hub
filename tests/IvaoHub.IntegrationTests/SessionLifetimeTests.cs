@@ -4,9 +4,7 @@ using IvaoHub.Core.Auth;
 using IvaoHub.Core.Auth.Permissions;
 using IvaoHub.Core.Data;
 using IvaoHub.Core.Division;
-using IvaoHub.Core.Services;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -31,15 +29,14 @@ public sealed class SessionLifetimeTests(MariaDbFixture mariaDb) : IAsyncLifetim
     private const int TwoDevicesVid = 791_003;
     private const int LogoutVid = 791_004;
 
-    private readonly MovableClock _clock = new();
+    private MovableClock _clock = null!;
     private HubWebApplicationFactory _base = null!;
     private WebApplicationFactory<Program> _factory = null!;
 
     public ValueTask InitializeAsync()
     {
         _base = new HubWebApplicationFactory(mariaDb.ConnectionString);
-        _factory = _base.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => services.AddSingleton<IClock>(_clock)));
+        _clock = MovableClock.In(_base, out _factory);
         return ValueTask.CompletedTask;
     }
 
@@ -268,12 +265,4 @@ public sealed class SessionLifetimeTests(MariaDbFixture mariaDb) : IAsyncLifetim
             .Select(permission => (
                 permission.GetProperty("name").GetString(),
                 permission.GetProperty("department").GetString()))];
-
-    /// <summary>The clock of the host, which a test moves forward: the real time, plus how far it was moved.</summary>
-    private sealed class MovableClock : IClock
-    {
-        public TimeSpan Offset { get; set; }
-
-        public DateTime UtcNow => DateTime.UtcNow + Offset;
-    }
 }
