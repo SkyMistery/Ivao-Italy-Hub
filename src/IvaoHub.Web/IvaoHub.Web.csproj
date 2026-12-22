@@ -47,17 +47,6 @@
     <PackageReference Include="Serilog.AspNetCore" />
   </ItemGroup>
 
-  <!--
-    The dependency injection container compiles a resolver for every service it is asked for twice, in the background, to be
-    faster over thousands of calls: a process that lives a minute pays for the compiling and stops before it gains (issue
-    #401, note 2026-12-22-i-delegati-degli-endpoint-alla-prima-chiamata). With this it keeps resolving as it does at the
-    first call. It lands in runtimeconfig.json. ⚠️ .NET does not document the switch: a version that dropped it would go back
-    to compiling, and nothing else would change.
-  -->
-  <ItemGroup>
-    <RuntimeHostConfigurationOption Include="Microsoft.Extensions.DependencyInjection.DisableDynamicEngine" Value="true" />
-  </ItemGroup>
-
   <!-- The integration tests exercise the host, including the internal configuration helpers. -->
   <ItemGroup>
     <InternalsVisibleTo Include="IvaoHub.IntegrationTests" />
