@@ -438,7 +438,8 @@ app.MapJobRunEndpoints().RequireRateLimiting(AuthEndpoints.RateLimitPolicy);
 // Last, so that a module cannot shadow a route of the core by mapping the same pattern first.
 app.MapModuleEndpoints();
 
-app.MapGet("/api/version", (BuildInfo build) => TypedResults.Ok(
+// Named, because this file is in no namespace: everywhere else MapGet is already the deferred one.
+IvaoHub.DeferredEndpoints.MapGet(app, "/api/version", (BuildInfo build) => TypedResults.Ok(
     new VersionResponse(build.Version, build.Commit, build.BuiltAt, build.Dotnet)));
 
 if (app.Environment.IsEnvironment(HubEnvironments.E2E))
