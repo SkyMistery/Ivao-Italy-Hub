@@ -246,6 +246,11 @@ codice nella sua vita** in mediana (p90 10,7 s), e vive 30 s. Il Request Delegat
 per 0,15 s su una CPU: sul server il passo `endpoints` vale 0,3–0,8 s e la tabella delle rotte è dentro la prima richiesta. Il guadagno è
 incerto e va misurato sul banco prima di scegliere; conta molto **solo se l'hub continua a spegnersi ogni minuto**.
 
+**Misurato e tagliato il 22 dic 2026** (#583, nota `2026-12-22-i-delegati-degli-endpoint-alla-prima-chiamata`, piano 1.64). Il pezzo più grosso non era
+dentro le richieste contate qui: erano i delegati di tutti gli endpoint, compilati con la tabella delle rotte prima della pipeline. Ora
+ognuno si compila alla sua prima chiamata: sul banco la prima risposta scende da 1,63 a 1,18 s. Gli altri tagli, con i loro numeri, sono
+nella nota.
+
 ### 3.4 `networkStats`: una cache più corta di un processo (#397)
 
 `IvaoApiClient.GetNetworkStatusAsync` (`src/IvaoHub.Core/Ivao/IvaoApiClient.cs:384-405`) tiene la fotografia della rete **in memoria per
@@ -286,7 +291,7 @@ reset. Vale qualche millisecondo per richiesta: non è da toccare prima del rest
 | C1 | **#398** i modelli dei moduli solo quando servono | sessione, nucleo | ~1 s stimato per risveglio | media |
 | C2 | **#397** `networkStats`: la fotografia oltre il processo, una lettura alla volta, Cloudflare per la domanda anonima | sessione, nucleo (+ nota per `no-store`) | ~0,5 s sulla prima pagina pubblica di un processo; meno risvegli dalle schede aperte | piccola–media |
 | C3 | **#400** `maplibre-gl` fuori dal file principale | sessione, sito | ~0,5 MB in meno da scaricare e compilare a ogni prima visita | piccola |
-| C4 | **#401** misurare e tagliare la compilazione delle prime richieste (RDG, JSON generato, impostazioni del JIT) | sessione, nucleo | incerto; conta solo se H1 non riesce | media |
+| C4 | ~~**#401** misurare e tagliare la compilazione delle prime richieste (RDG, JSON generato, impostazioni del JIT)~~ **Fatta il 22 dic 2026** (#583, nota `2026-12-22-i-delegati-degli-endpoint-alla-prima-chiamata`, piano 1.64): il delegato di un endpoint alla sua prima chiamata; RDG e impostazioni del JIT misurati e scartati, il JSON generato non provato | sessione, nucleo | sul banco 0,45 s alla prima risposta; sul server 1–1,5 s stimati a risveglio | media |
 | C5 | ~~**#399** il primo giro dei job dopo la prima pagina; `FlightCheckJob` non in ogni processo~~ **Fatta il 15 nov 2026** (nota `2026-11-14-il-primo-giro-dei-job-dopo-la-pagina`, piano 1.55): il primo giro dopo 3 s senza richieste, fra 5 e 30 s dall'avvio (#515), e `FlightCheckJob` che scrive la sua riga a ogni giro (#520). Il guadagno sulla prova lo diranno i suoi file dopo una consegna | sessione, nucleo + tour | piccolo | piccola |
 | C6 | **#402** la diagnostica: il tipo di blocco, le richieste in corso, le richieste tagliate da un arresto | sessione, nucleo | nessuno da solo: rende esatta la prossima misura | piccola |
 | H3 | **L'operazione pianificata** `POST /api/jobs/run` sul sito di prova (`docs/DEPLOYING.md`, «The scheduled jobs and the host's scheduled task»): una sola chiamata in otto giorni | Carmine (Plesk) | nessuno sulla velocità; i job notturni girano | piccola |
@@ -315,7 +320,8 @@ vive ore è già in cache, quindi diventa piccola), C3 e H2, che valgono per ogn
 ## 6. Che cosa non è verificato
 
 - **Che cosa ferma il processo**: le due ipotesi del §3.1 sono ipotesi; nessuna impostazione dell'hosting è stata vista.
-- **Il guadagno di #398 e #401**: stimato dal peso dei passi, non misurato.
+- **Il guadagno di #398 e #401**: stimato dal peso dei passi, non misurato. La #401 è misurata sul banco dal 22 dic 2026 (§3.3); sul
+  server lo dirà `starts.txt` dopo una consegna, `first answer at` meno `ready in`.
 - **Quanti dei 72 risvegli da un blocco siano la striscia di `networkStats`** e non un altro blocco: il file delle richieste scrive `{type}`;
   il log dice il tipo, ma non quale richiesta ha svegliato il processo.
 - **La quota della compilazione** (83%) è una sovrastima, per il contatore di processo con richieste in parallelo; la direzione (le prime
