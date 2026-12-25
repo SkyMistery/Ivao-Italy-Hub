@@ -321,7 +321,8 @@ vive ore è già in cache, quindi diventa piccola), C3 e H2, che valgono per ogn
 
 - **Che cosa ferma il processo**: le due ipotesi del §3.1 sono ipotesi; nessuna impostazione dell'hosting è stata vista.
 - **Il guadagno di #398 e #401**: stimato dal peso dei passi, non misurato. La #401 è misurata sul banco dal 22 dic 2026 (§3.3); sul
-  server lo dirà `starts.txt` dopo una consegna, `first answer at` meno `ready in`.
+  server lo dirà `starts.txt`, `first answer at` meno `ready in`, prima e dopo il 25 dic 2026: quel giorno la 0.28.3, che la porta, è
+  arrivata sulla prova (piano 1.65).
 - **Quanti dei 72 risvegli da un blocco siano la striscia di `networkStats`** e non un altro blocco: il file delle richieste scrive `{type}`;
   il log dice il tipo, ma non quale richiesta ha svegliato il processo.
 - **La quota della compilazione** (83%) è una sovrastima, per il contatore di processo con richieste in parallelo; la direzione (le prime

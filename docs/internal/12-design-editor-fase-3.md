@@ -446,9 +446,12 @@ Tutto è nella nota `2026-10-30-una-pagina-scritta-con-claude` (decisa, #420). Q
   etichette** (`questionOf`, piano §16 punto 5).
 - Un blocco di dati di un modulo che mostra numeri fa lo stesso nel suo schema: ~~i tour sono di Carmine e seguono nella stessa PR se ne
   hanno~~ i tour con la issue #521, una PR a parte (Carmine, 14 novembre 2026, «[Issue a parte per i
-  tour](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/511#issuecomment-6883857820)»); gli eventi sono di `dalberone`, a cui va una
+  tour](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/511#issuecomment-6883857820)»); ~~gli eventi sono di `dalberone`, a cui va una
   issue: la #518, per `events.atcCoverage` («[Sì a tutte e cinque, come
-  raccomandi](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/511#issuecomment-6883307038)»). **I blocchi di dati dei tour non
+  raccomandi](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/511#issuecomment-6883307038)»).~~ **nemmeno `events.atcCoverage`
+  prende etichette** (la #518 chiusa senza codice, nota `2026-12-24-le-etichette-della-copertura-atc`, piano 1.65, Carmine il 24
+  dicembre 2026: «[Sì, nessuna etichetta](https://github.com/SkyMistery/Ivao-Italy-Hub/issues/518#issuecomment-8028932277)»): i
+  suoi numeri sono una serie per evento, ognuno dentro una frase con il suo plurale, come nei tour. **I blocchi di dati dei tour non
   prendono etichette** (#526, la #521, nota `2026-11-15-le-etichette-dei-numeri-dei-tour`, piano 1.56, scelta della sessione dentro
   la issue): in `openIssues`, `reviewQueue`, il riepilogo di `myTours` ed `errorCatalog` il numero sta dentro una frase con il suo
   plurale, mai da solo con una parola sotto, e un campo tradotto, una stringa sola, non sa scrivere le due forme del plurale.
@@ -464,7 +467,7 @@ Tutto è nella nota `2026-10-30-una-pagina-scritta-con-claude` (decisa, #420). Q
   così un tasto nell'etichetta non fa una richiesta e un blocco senza parole ha la chiave di prima. Toccati in più del §5.7:
   `blocks/data.ts`, `blocks/ContentRenderer.tsx`. ⚖️ I blocchi di dati
   dei moduli che mostrano numeri hanno le stesse etichette, come dice il secondo punto, e `events.atcCoverage` è uno di questi: non in
-  questa PR, ma con la issue #518 per gli eventi e la #521 per i blocchi dei tour (Carmine, 14 novembre 2026, nota §2 con i link alle risposte). Il server non è cambiato.
+  questa PR, ma con la issue #518 per gli eventi e la #521 per i blocchi dei tour (Carmine, 14 novembre 2026, nota §2 con i link alle risposte); poi né gli uni né gli altri ne hanno prese (secondo punto, sopra). Il server non è cambiato.
 
 ### 5.8 La tabella delle frequenze dalle postazioni dell'hub (XX)
 
