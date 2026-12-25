@@ -36,6 +36,10 @@ two; while iterating on the specs themselves, reuse the last one:
 E2E_SKIP_PUBLISH=1 pnpm e2e:full
 ```
 
+The CI runs the specs in two parts at once, each on a bench of its own: `events-m4b-round`, which
+waits a quarter of an hour of the real clock, and all the others. So no spec may count on what
+another one left behind.
+
 ## What the bench is
 
 - **The published application**, one origin for the API and the SPA, so a deep address such as
