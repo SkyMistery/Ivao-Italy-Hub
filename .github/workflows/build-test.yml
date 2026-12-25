@@ -200,6 +200,7 @@ jobs:
   # others together: `events-m4b-round` waits for the end of an event, a quarter of an hour of the real
   # clock (the shortest shift the module accepts). Inside a part the specs still run one at a time.
   round:
+    name: round (${{ matrix.part }})
     needs: scope
     if: needs.scope.outputs.browser == 'true'
     runs-on: ubuntu-24.04
