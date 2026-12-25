@@ -16,39 +16,43 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   CI: 'true'
 
+# Four jobs, side by side (note decisions/2026-12-25-la-ci-in-parallelo.md): `scope` says whether the change
+# needs a browser, `checks` builds and tests everything that is not the round, `round` is the round against
+# the real API in two parts, and `build-test` is the one answer `main` asks for (the ruleset names it).
 jobs:
-  build-test:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      browser: ${{ steps.scope.outputs.browser }}
+
+    steps:
+      # Two commits: on a pull request the one checked out is its merge into the base, whose first parent is
+      # the base, so the difference between the two is what the pull request changes.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # Only a pull request may go without the browser. A push to main and a tag always run everything, so
+      # whatever this leaves out is run once more before anything is released.
+      - name: Say whether the change needs a browser
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          browser=true
+          if [ "$EVENT" = pull_request ]; then
+            browser="$(git diff --name-only --no-renames HEAD^1 HEAD | bash .github/scripts/browser-scope.sh)"
+          fi
+          echo "browser=$browser" | tee -a "$GITHUB_OUTPUT"
+
+  checks:
+    needs: scope
+
     # Pinned, not `ubuntu-latest`: on 9 Nov 2026 the label moved to 26.04, whose limit of 128 inotify
     # instances the integration hosts exhaust (711 tests failed at start-up). Every workflow uses the
     # same image; moving to a newer one is its own change (note 2026-11-09-l-immagine-della-ci).
     runs-on: ubuntu-24.04
-
-    # The database the end to end bench runs against. The integration tests are unaffected: they
-    # bring their own container through Testcontainers, because there the database belongs to the
-    # test. Here it belongs to a *process* that has to be up before a browser opens anything, which
-    # is a different job and wants a different tool (design M1 section 11.1).
-    services:
-      mariadb:
-        image: mariadb:11.4.10
-        env:
-          MARIADB_ROOT_PASSWORD: ivaohub-root
-          MARIADB_DATABASE: ivaohub_e2e
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
-
-      # The mailbox of the round (M2, T13b): the outcome of a report reaches the pilot as a mail,
-      # and the spec reads it through Mailpit's API on 8025. Pinned like the one in
-      # docker-compose.yml.
-      mailpit:
-        image: axllent/mailpit:v1.28.4
-        ports:
-          - 1025:1025
-          - 8025:8025
 
     steps:
       - uses: actions/checkout@v7
@@ -138,10 +142,12 @@ jobs:
       # that assembles them, and the fault that made it exist -- a provider missing above the
       # router, which took down every screen -- was invisible to all 74 of the unit tests.
       - name: Install the smoke browser
+        if: needs.scope.outputs.browser == 'true'
         run: pnpm e2e:install
         working-directory: web
 
       - name: Smoke test in a browser
+        if: needs.scope.outputs.browser == 'true'
         run: pnpm e2e
         working-directory: web
 
@@ -150,24 +156,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
-          path: web/playwright-report
-          retention-days: 7
-
-      # The round with the real API: a member of staff creates a page from a template, adds blocks,
-      # publishes, and a visitor reads what was published. The script publishes the application and
-      # runs it; Playwright waits on /health, which pings the database, so waiting on it means
-      # waiting for the migrations and the seed as well.
-      - name: The round, in a browser, against the real API
-        run: pnpm e2e:full
-        working-directory: web
-        env:
-          E2E_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=ivaohub_e2e;User ID=root;Password=ivaohub-root;MaximumPoolSize=15;DefaultCommandTimeout=30
-
-      - name: Upload the round's report when it fails
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report-full
           path: web/playwright-report
           retention-days: 7
 
@@ -202,3 +190,121 @@ jobs:
           name: publish
           path: artifacts/publish
           retention-days: 7
+
+  # The round with the real API: a member of staff creates a page from a template, adds blocks,
+  # publishes, and a visitor reads what was published. The script publishes the application and
+  # runs it; Playwright waits on /health, which pings the database, so waiting on it means
+  # waiting for the migrations and the seed as well.
+  #
+  # In two parts, each with its own database and its own mailbox, because one spec is longer than all the
+  # others together: `events-m4b-round` waits for the end of an event, a quarter of an hour of the real
+  # clock (the shortest shift the module accepts). Inside a part the specs still run one at a time.
+  round:
+    needs: scope
+    if: needs.scope.outputs.browser == 'true'
+    runs-on: ubuntu-24.04
+
+    strategy:
+      # A red spec in one part does not hide what the other has to say.
+      fail-fast: false
+      matrix:
+        # The same words, once to choose and once to leave out: a spec is always in one of the two parts. If
+        # the file is renamed, the first finds no test, which Playwright calls an error.
+        include:
+          - part: the-long-one
+            specs: --grep events-m4b-round
+          - part: all-the-others
+            specs: --grep-invert events-m4b-round
+
+    # The database the end to end bench runs against. The integration tests are unaffected: they
+    # bring their own container through Testcontainers, because there the database belongs to the
+    # test. Here it belongs to a *process* that has to be up before a browser opens anything, which
+    # is a different job and wants a different tool (design M1 section 11.1).
+    services:
+      mariadb:
+        image: mariadb:11.4.10
+        env:
+          MARIADB_ROOT_PASSWORD: ivaohub-root
+          MARIADB_DATABASE: ivaohub_e2e
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+      # The mailbox of the round (M2, T13b): the outcome of a report reaches the pilot as a mail,
+      # and the spec reads it through Mailpit's API on 8025. Pinned like the one in
+      # docker-compose.yml.
+      mailpit:
+        image: axllent/mailpit:v1.28.4
+        ports:
+          - 1025:1025
+          - 8025:8025
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: web
+
+      - name: Install the browser of the round
+        run: pnpm e2e:install
+        working-directory: web
+
+      - name: The round, in a browser, against the real API
+        run: pnpm e2e:full ${{ matrix.specs }}
+        working-directory: web
+        env:
+          E2E_CONNECTION_STRING: Server=127.0.0.1;Port=3306;Database=ivaohub_e2e;User ID=root;Password=ivaohub-root;MaximumPoolSize=15;DefaultCommandTimeout=30
+
+      - name: Upload the round's report when it fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-full-${{ matrix.part }}
+          path: web/playwright-report
+          retention-days: 7
+
+  # The one check the ruleset of `main` requires, under the name it has always had. It has to run whatever
+  # happened to the others (`always()`): GitHub reads a required check that was skipped as a passed one.
+  build-test:
+    needs: [scope, checks, round]
+    if: always()
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Every job passed, and the round was left out only where it may be
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          BROWSER: ${{ needs.scope.outputs.browser }}
+          CHECKS: ${{ needs.checks.result }}
+          ROUND: ${{ needs.round.result }}
+        run: |
+          echo "scope: $SCOPE (browser: $BROWSER), checks: $CHECKS, round: $ROUND"
+          [ "$SCOPE" = success ] || exit 1
+          [ "$CHECKS" = success ] || exit 1
+          case "$BROWSER:$ROUND" in
+            true:success) ;;
+            false:skipped) echo "Only internal documents: nothing here needs a browser." ;;
+            *) exit 1 ;;
+          esac
