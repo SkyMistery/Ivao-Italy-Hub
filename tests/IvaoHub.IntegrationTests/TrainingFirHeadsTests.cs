@@ -544,13 +544,8 @@ public sealed class TrainingFirHeadsTests(MariaDbFixture mariaDb) : IAsyncLifeti
     }
 
     /// <summary>A ban until somebody lifts it, written as the installation.</summary>
-    private async Task AddBanAsync(int vid, CancellationToken cancellationToken)
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<TrainingDbContext>();
-        database.TraineeBans.Add(new TraineeBan { Vid = vid, Reason = "trn-test: written by the installation" });
-        await database.SaveChangesAsync(cancellationToken);
-    }
+    private Task AddBanAsync(int vid, CancellationToken cancellationToken) =>
+        TraineeBanRows.AddAsync(_factory.Services, vid, "trn-test: written by the installation", cancellationToken);
 
     /// <summary>
     /// A person of this class, never with an address: their name, their ratings, and a position as the network spells it — a FIR's,

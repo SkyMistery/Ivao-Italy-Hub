@@ -9,7 +9,6 @@ using IvaoHub.Core.Ivao;
 using IvaoHub.Core.Modules;
 using IvaoHub.Core.Services;
 using IvaoHub.Modules.Training;
-using IvaoHub.Modules.Training.Bans;
 using IvaoHub.Modules.Training.Data;
 using IvaoHub.Modules.Training.Reference;
 using IvaoHub.Modules.Training.Requests;
@@ -281,15 +280,7 @@ public sealed class TrainingRequestTests(MariaDbFixture mariaDb) : IAsyncLifetim
         var chosen = await PositionAsync(atc, token);
         var until = DateTime.UtcNow.AddDays(3);
 
-        long banId;
-        await using (var scope = _factory.Services.CreateAsyncScope())
-        {
-            var database = scope.ServiceProvider.GetRequiredService<TrainingDbContext>();
-            var ban = new TraineeBan { Vid = BannedVid, Reason = "trn-test ban", EndsAt = until };
-            database.TraineeBans.Add(ban);
-            await database.SaveChangesAsync(token);
-            banId = ban.Id;
-        }
+        var banId = (await TraineeBanRows.AddAsync(_factory.Services, BannedVid, "trn-test ban", token, endsAt: until)).Id;
 
         using var banned = await SignedInAsync(BannedVid, token);
 

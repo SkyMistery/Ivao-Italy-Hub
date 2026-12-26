@@ -451,13 +451,7 @@ public sealed class TrainingBanClosingTests(MariaDbFixture mariaDb) : IAsyncLife
             using (ExecutionContext.SuppressFlow())
             {
                 written = Task.Run(
-                    async () =>
-                    {
-                        await using var scope = factory.Services.CreateAsyncScope();
-                        var database = scope.ServiceProvider.GetRequiredService<TrainingDbContext>();
-                        database.TraineeBans.Add(new TraineeBan { Vid = vid, Reason = "trn-test-312: while the theory is asked" });
-                        await database.SaveChangesAsync(cancellationToken);
-                    },
+                    () => TraineeBanRows.AddAsync(factory.Services, vid, "trn-test-312: while the theory is asked", cancellationToken),
                     cancellationToken);
             }
 
@@ -558,15 +552,8 @@ public sealed class TrainingBanClosingTests(MariaDbFixture mariaDb) : IAsyncLife
     }
 
     /// <summary>A ban until somebody lifts it, written as the installation.</summary>
-    private async Task<TraineeBan> AddBanAsync(int vid, CancellationToken cancellationToken)
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<TrainingDbContext>();
-        var ban = new TraineeBan { Vid = vid, Reason = "trn-test-312: written by the installation" };
-        database.TraineeBans.Add(ban);
-        await database.SaveChangesAsync(cancellationToken);
-        return ban;
-    }
+    private Task<TraineeBan> AddBanAsync(int vid, CancellationToken cancellationToken) =>
+        TraineeBanRows.AddAsync(_factory.Services, vid, "trn-test-312: written by the installation", cancellationToken);
 
     /// <summary>
     /// A training of the first trained rating of its ladder, written as the installation straight into the state the test starts from
