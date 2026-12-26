@@ -156,12 +156,28 @@ rubriche del nucleo. Nessuna tabella nuova contiene il VID di un pilota.
 
 **`evt_events.gates_published_at`**: quando lo staff ha pubblicato i gate in anticipo; vuoto, decide l'orario (§5).
 
-**`evt_slots.stand` resta com'è**: il gate scritto nel foglio. Il gate **che vale** è quello assegnato se c'è, altrimenti quello del
-foglio; lo dice **una funzione sola**, che le cinque letture del §1 chiamano. Così non si migra nessun dato e il foglio non cambia.
+**`evt_slots.stand` resta com'è**: il gate scritto nel foglio. Il gate **che vale** è quello dell'assegnazione **confermata**, se c'è,
+altrimenti quello del foglio. **Una riga `Proposed` non vale mai fuori dal tabellone dello staff**: né per il pilota, né nel promemoria, né
+nell'esportazione. Lo dice **una funzione sola**, che le cinque letture del §1 chiamano: la lista dello staff e l'esportazione leggono il
+gate che vale appena è confermato; la pagina dell'evento, `/events/mine` e il promemoria, che sono del pilota, aspettano anche l'ora del
+§5.4. Così non si migra nessun dato e il foglio non cambia.
 
 ⚠️ **Il gate di uno slot privato vale finché esiste la sua prenotazione.** Il pilota che si ritira cancella la prenotazione, ma non ha il
 permesso di cancellare una riga dello staff, e il guardiano dell'interceptor lo fermerebbe. Con `booking_id` l'assegnazione smette di
-contare da sola, e il prossimo salvataggio dello staff la toglie.
+contare da sola, e il prossimo salvataggio dei gate la toglie.
+
+**Quando lo staff cambia uno slot che ha già un gate:**
+
+- **gli aeroporti**: un'assegnazione conta solo se il suo aeroporto è uno scalo dell'evento che il volo tocca ancora. Altrimenti smette di
+  contare da sola, anche se era confermata, e il prossimo salvataggio dei gate la toglie: chi corregge uno slot può non avere
+  `EventGates`, quindi non è il suo salvataggio a cancellarla;
+- **gli orari o i tipi di aereo**: l'assegnazione resta, con il suo stato, e l'occupazione si ricalcola. Se ora c'è un conflitto lo mostra il
+  tabellone; nessun gate si sposta da solo. Il pilota riceve già la mail del volo cambiato (`events.bookingChanged`);
+- **uno slot eliminato** porta via le sue assegnazioni con la chiave nel database (`slot_id`, a cascata, nello stesso contesto).
+
+**«Duplica»** (`EventCopy`) copia il gate del foglio con lo slot, come oggi, e **nient'altro**: né le assegnazioni, né
+`gates_published_at`, né **le chiusure**, che sono di quella serata. Un parcheggio chiuso sempre lo dice `evt_stands.closed`, e vale anche
+per la copia.
 
 **Migrazioni**, additive: `AddStands` (8.3) con le prime due tabelle; `AddStandAssignments` (8.4) con le altre due e la colonna.
 
@@ -203,7 +219,10 @@ Chi li ha, in `division.json → positionGrants`, **la risposta 1**:
 - **Un arrivo con la sua partenza** — i due privati collegati, o due tratte consecutive di una rotazione — sono **un'occupazione sola**,
   dall'EIBT all'EOBT, **quando il pilota è lo stesso** o quando sono tutti e due liberi.
 - ⚠️ **Se i piloti sono due, gli aerei sono due**, anche se nella realtà sarebbe uno: chi parte si collega al parcheggio prima di partire
-  e chi arriva ci resta. Diventano due occupazioni, e se si toccano è un conflitto.
+  e chi arriva ci resta. Diventano due occupazioni, e se si toccano è un conflitto. Con i minuti qui sopra succede sotto gli 85 minuti fra
+  EIBT ed EOBT (30 + 45 + 10).
+- **Due tratte libere con lo stesso gate, prenotate poi da due piloti**, si dividono in quel momento: il conflitto compare sul tabellone e
+  nel numero dell'evento, e **niente si sposta da solo**. Lo staff ne sposta una.
 - Fra due occupazioni dello stesso parcheggio almeno `gateGapMinutes`.
 - **L'aereo** è quello scelto dal pilota; di uno slot ancora libero, il più grande fra quelli ammessi.
 
@@ -222,7 +241,8 @@ l'hub non sa.
    `Cargo`, `GeneralAviation` e `Other` solo per una compagnia che hanno fra le loro;
 3. vince quello della sua compagnia (le tre lettere del nominativo), poi il più piccolo che basta, poi l'ordine del nome; quello di
    un'altra compagnia per ultimo;
-4. un arrivo e la sua partenza prendono lo stesso;
+4. un arrivo e la sua partenza prendono lo stesso **quando sono un'occupazione sola** (§5.1); se i piloti sono due, sono due voli
+   qualunque, e la proposta non crea mai un conflitto da sé;
 5. chi non trova posto resta senza gate, **con il perché**.
 
 **Un parcheggio senza dimensione non si propone mai**: il tabellone dice quanti ne mancano. Una nuova proposta rifà solo le righe
@@ -237,15 +257,16 @@ macchina propone», come per il roster.
 - **Dove**: `/events/mine` e il blocco `events.myEvents`, in evidenza («Gate a LIRF: B12», «Riparti da qui con ITY102 alle 18:50»); la
   finestra dello slot; la colonna del gate nella pagina dell'evento, per gli slot pubblici. Un gate di uno slot **privato** lo vede solo
   il suo pilota. Prima dell'ora: «Il gate lo assegna lo staff: lo trovi qui dal …».
-- **Le mail**: il promemoria del giorno prima lo dice già e legge il gate che vale. Una mail nuova, `events.gateChanged`, parte quando
+- **Le mail**: il promemoria del giorno prima lo dice già, e dice il gate che il pilota vede in quel momento. Una mail nuova, `events.gateChanged`, parte quando
   cambia un gate che il pilota vedeva, o quando arriva dopo il promemoria: **una mail per pilota e per salvataggio**, spegnibile come le
   altre.
 - **Sul telefono** ogni volo è un blocco con il gate in grande; nessuna tabella da scorrere di lato.
 
 ### 5.5 L'esportazione
 
-Il contratto `Hub-Bookings-Contract` resta alla versione 1 e **`gate` dice il gate che vale**, anche per uno slot privato, dove oggi è
-sempre vuoto. Un volo fra due scali dell'evento dice quello dello scalo dello slot. `docs/events-bookings-export.md` e `docs/FORKING.md`,
+Il contratto `Hub-Bookings-Contract` resta alla versione 1 e **`gate` dice il gate che vale** (§3), anche per uno slot privato, dove oggi
+è sempre vuoto. **Un gate confermato c'è anche prima di `gatesVisibleHours`**: chi esporta tiene `EventBookings.View`, è staff, e l'ora
+riguarda solo il pilota. Una proposta non c'è mai. Un volo fra due scali dell'evento dice quello dello scalo dello slot. `docs/events-bookings-export.md` e `docs/FORKING.md`,
 che descrivono il Gate Manager come un programma esterno, si aggiornano nella stessa PR. ⚖️ §13.
 
 ## 6. Le schermate dello staff
