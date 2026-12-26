@@ -4560,3 +4560,16 @@ meccanismo del nucleo c'è già.
   - `pnpm e2e` ed `e2e:full`: nessuna pagina cambia; web non toccato;
   - il riempimento su una copia dei dati di produzione;
   - la CI, che la dice la PR.
+
+**La chiusura (#434)** (26 dicembre 2026, una sessione del maintainer, branch `fix/training-two-bans-chain`, dalla testa di #534 con
+`main` a `0e1c1f37`):
+
+- **Aggiunto**: la nota `2026-12-26-la-catena-dei-ban`, con la riga per la consegna sul ritorno al pacchetto precedente; e
+  `TraineeBanRows.AddAsync` (integrazione), che scrive un ban come l'installazione dopo il più recente, al posto delle copie in quattro
+  classi. Nessuna asserzione cambia.
+- **Dopo il merge di `main`** (277 commit, nessun conflitto): `AddBanChain` è ancora l'ultima migrazione del Training, `dotnet ef
+  migrations has-pending-model-changes` non trova differenze, `src/IvaoHub.Core` è quello di `main`.
+- **Verificato**: build **0 avvisi, 0 errori**; unità **1745/1745**; **integrazione intera, senza filtro: 946/946**, l'indice unico letto
+  nella MariaDB 11.4.10 della suite; web 4410/4410 al secondo giro (al primo, col PC carico, due rossi di cui non si è tenuto il nome:
+  `web/` qui è uguale a `main`).
+- **Non verificato**: il riempimento su una copia dei dati di produzione; il ritorno al pacchetto precedente, dedotto dal codice.
