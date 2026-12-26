@@ -79,6 +79,27 @@ public sealed class EventsBookingsTests
     }
 
     [Fact]
+    public void TheSlotsStillToComeAreTheOpenOnesAndThePrivateOnesByTheirTimeAtTheAirportOfTheEvent()
+    {
+        var at = Day.AddHours(17);
+        EventSlot[] slots =
+        [
+            Public(at, at.AddHours(1)),
+            new EventSlot { Kind = SlotKind.Private, OffBlockUtc = at },
+            new EventSlot { Kind = SlotKind.Private, IsArrival = true, OnBlockUtc = at },
+        ];
+
+        foreach (var (now, toCome) in new[] { (at.AddTicks(-1), true), (at, false), (at.AddMinutes(1), false) })
+        {
+            var asked = BookingRules.StillToCome(now).Compile();
+
+            Assert.All(slots, slot => Assert.Equal(toCome, asked(slot)));
+            // The same answer as the rule a booking is held to, for a public slot: the cards count what the verb would take.
+            Assert.Equal(BookingRules.IsOpen(slots[0], now), asked(slots[0]));
+        }
+    }
+
+    [Fact]
     public void TheBookingsOfAnEventOpenAtTheirMomentAndNeverOnACancelledEvent()
     {
         var opens = Day.AddDays(-7);

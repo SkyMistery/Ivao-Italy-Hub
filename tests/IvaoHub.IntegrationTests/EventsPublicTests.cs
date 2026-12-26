@@ -9,6 +9,7 @@ using IvaoHub.Core.Ivao;
 using IvaoHub.Core.Localization;
 using IvaoHub.Core.Services;
 using IvaoHub.Modules.Events;
+using IvaoHub.Modules.Events.Data;
 using IvaoHub.Modules.Events.Public;
 using IvaoHub.Modules.Events.Staff;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,8 @@ namespace IvaoHub.IntegrationTests;
 /// flight operations write the routes of an event and not the event; a visitor reads the page of a published event with its airports
 /// and its routes until its end, and gets 404 after it, a draft and one not seen yet — the staff of the events read it in every
 /// state —; an event for the members is hidden from visitors; the block of the list holds the events seen, to come and in progress,
-/// the soonest first, and narrows to the kinds it names.
+/// the soonest first, and narrows to the kinds it names; and its cards say the slots still free and whether controllers are sought
+/// (8.1), the same to everybody.
 /// <para>⚠️ Everybody here is seeded **without an address**, as in <see cref="EventsStaffTests"/>: the tests of the contacts assert who
 /// of the events, the ATC operations and the flight operations receives a message. What each holds comes from the grants of their
 /// position, which the division file gives.</para>
@@ -184,7 +186,7 @@ public sealed class EventsPublicTests(MariaDbFixture mariaDb) : IAsyncLifetime
         }
 
         await using var scope = _factory.Services.CreateAsyncScope();
-        Assert.False(await scope.ServiceProvider.GetRequiredService<Modules.Events.Data.EventsDbContext>().Routes
+        Assert.False(await scope.ServiceProvider.GetRequiredService<EventsDbContext>().Routes
             .AnyAsync(row => row.EventId == id, token));
         var keptId = Id(kept).ToString(System.Globalization.CultureInfo.InvariantCulture);
         Assert.True(await scope.ServiceProvider.GetRequiredService<HubDbContext>().AuditLog
@@ -367,6 +369,85 @@ public sealed class EventsPublicTests(MariaDbFixture mariaDb) : IAsyncLifetime
         Assert.Single((await OkAsync(one, token)).GetProperty("items").EnumerateArray());
     }
 
+    [Fact]
+    public async Task TheCardsSayTheFreeSlotsWhileTheBookingsAreOpenAndWhetherControllersAreSought()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var coordinator = await SignedInAsync(CoordinatorVid, token);
+        using var visitor = _factory.CreateApiClient();
+        using var member = await SignedInAsync(MemberVid, token);
+        var now = DateTime.UtcNow;
+        var opened = now.AddDays(-1);
+
+        // Bookings open: a public slot free and one taken, a private arrival free and a private departure taken — two free. With a
+        // roster and a position, its start far off: it takes availabilities.
+        var open = await WithSlotsAsync(coordinator, "facts-open", Starts(days: 30), opened, roster: true, token);
+        await SlotAsync(open, SlotKind.Public, isArrival: false, Starts(days: 30).AddHours(1), taken: false, token);
+        await SlotAsync(open, SlotKind.Public, isArrival: false, Starts(days: 30).AddHours(2), taken: true, token);
+        await SlotAsync(open, SlotKind.Private, isArrival: true, Starts(days: 30).AddHours(1), taken: false, token);
+        await SlotAsync(open, SlotKind.Private, isArrival: false, Starts(days: 30).AddHours(1), taken: true, token);
+        await PositionAsync(open, token);
+
+        // Every slot taken: zero, not nothing. A roster and no position: nobody can be available for anything yet.
+        var full = await WithSlotsAsync(coordinator, "facts-full", Starts(days: 31), opened, roster: true, token);
+        await SlotAsync(full, SlotKind.Public, isArrival: false, Starts(days: 31).AddHours(1), taken: true, token);
+
+        // The bookings open later: no number yet. A position, and no roster asked for.
+        var later = await WithSlotsAsync(coordinator, "facts-later", Starts(days: 32), now.AddDays(3), roster: false, token);
+        await SlotAsync(later, SlotKind.Public, isArrival: false, Starts(days: 32).AddHours(1), taken: false, token);
+        await PositionAsync(later, token);
+
+        // Bookings open and no slot: no number. Its start tomorrow: its availabilities have closed.
+        var none = await WithSlotsAsync(coordinator, "facts-none", now.AddDays(1), opened, roster: true, token);
+        await PositionAsync(none, token);
+
+        // In progress: a free slot whose off block has passed counts no more, and the last one to come does.
+        var running = await WithSlotsAsync(coordinator, "facts-now", now.AddHours(-2), opened, roster: false, token);
+        await SlotAsync(running, SlotKind.Public, isArrival: false, now.AddHours(-1), taken: false, token);
+        await SlotAsync(running, SlotKind.Private, isArrival: true, now.AddHours(-1), taken: false, token);
+        await SlotAsync(running, SlotKind.Public, isArrival: false, now.AddHours(1), taken: false, token);
+
+        // In progress with every slot behind it: nothing is «sold out», there is nothing left to say.
+        var past = await WithSlotsAsync(coordinator, "facts-past", now.AddHours(-3), opened, roster: false, token);
+        await SlotAsync(past, SlotKind.Public, isArrival: false, now.AddHours(-1), taken: false, token);
+
+        // Cancelled: neither, whatever it has.
+        var cancelled = await WithSlotsAsync(coordinator, "facts-cancelled", Starts(days: 33), opened, roster: true, token);
+        await SlotAsync(cancelled, SlotKind.Public, isArrival: false, Starts(days: 33).AddHours(1), taken: false, token);
+        await PositionAsync(cancelled, token);
+
+        foreach (var id in new[] { open, full, later, none, running, past, cancelled })
+        {
+            await PublishAsync(coordinator, id, token);
+        }
+
+        await OkAsync(await coordinator.PostAsJsonAsync(
+            $"{EventEndpoints.Pattern}/{cancelled}/cancel",
+            new EventCancelRequest(Text("evt-test-e4 weather"), default),
+            token), token);
+
+        // A booking is hidden from a visitor and a stranger, and the count is the same for both.
+        foreach (var reader in new[] { visitor, member })
+        {
+            var facts = (await BlockItemsAsync(reader, """{"limit":0}""", token)).ToDictionary(
+                item => Id(item),
+                item => (Free: item.GetProperty("freeSlots") is { ValueKind: JsonValueKind.Number } free ? free.GetInt32() : (int?)null,
+                    Seeks: item.GetProperty("seeksControllers").GetBoolean()));
+
+            Assert.Equal((2, true), facts[open]);
+            Assert.Equal((0, false), facts[full]);
+            Assert.Equal((null, false), facts[later]);
+            Assert.Equal((null, false), facts[none]);
+            Assert.Equal((1, false), facts[running]);
+            Assert.Equal((null, false), facts[past]);
+            Assert.Equal((null, false), facts[cancelled]);
+        }
+
+        // When the bookings open is on the card too: the head of the list counts down to it.
+        var announced = (await BlockItemsAsync(visitor, """{"limit":0}""", token)).Single(item => Id(item) == later);
+        Assert.True(announced.GetProperty("bookingOpensAtUtc").GetDateTime() > now.AddDays(2));
+    }
+
     // ---- helpers -------------------------------------------------------------------------------------------------------
 
     private static string Slug(string name) => $"{SlugStem}-{name}";
@@ -393,6 +474,85 @@ public sealed class EventsPublicTests(MariaDbFixture mariaDb) : IAsyncLifetime
         EndsAtUtc: starts.AddHours(5),
         Visibility: Visibility.Public,
         RowVersion: default);
+
+    /// <summary>A draft with public and private slots at the first airport, its bookings from a moment, with or without a roster.</summary>
+    private static async Task<long> WithSlotsAsync(
+        HttpClient client,
+        string name,
+        DateTime starts,
+        DateTime bookingOpens,
+        bool roster,
+        CancellationToken cancellationToken)
+    {
+        var id = Id(await CreatedAsync(
+            client,
+            EventEndpoints.Pattern,
+            Payload(name, starts) with { PublicSlots = true, PrivateSlots = true, BookingOpensAtUtc = bookingOpens, HasRoster = roster },
+            cancellationToken));
+        await CreatedAsync(client, EventAirportEndpoints.Pattern, Airport(id, First, 1), cancellationToken);
+        return id;
+    }
+
+    /// <summary>A slot written past the verbs — one whose time has passed among them —, with a booking of nobody the test signs in.</summary>
+    private async Task SlotAsync(long eventId, SlotKind kind, bool isArrival, DateTime at, bool taken, CancellationToken cancellationToken)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+        var isPublic = kind == SlotKind.Public;
+
+        var slot = new EventSlot
+        {
+            EventId = eventId,
+            Kind = kind,
+            EventAirportIcao = First,
+            IsArrival = isArrival,
+            Callsign = isPublic ? "XEC100" : null,
+            AircraftTypes = isPublic ? ["A320"] : [],
+            DepartureIcao = isPublic ? First : null,
+            ArrivalIcao = isPublic ? Second : null,
+            OffBlockUtc = isPublic || !isArrival ? at : null,
+            OnBlockUtc = isPublic ? at.AddHours(1) : isArrival ? at : null,
+            OwnerDepartment = Department.ED,
+            OwnerDepartmentMask = DepartmentMask.Of(Department.ED),
+        };
+        database.Slots.Add(slot);
+        await database.SaveChangesAsync(cancellationToken);
+
+        if (taken)
+        {
+            database.Bookings.Add(new EventBooking
+            {
+                EventId = eventId,
+                SlotId = slot.Id,
+                BookerVid = CoordinatorVid,
+                AircraftIcao = "A320",
+                CreatedAt = DateTime.UtcNow,
+                OwnerDepartment = Department.ED,
+                OwnerDepartmentMask = DepartmentMask.Of(Department.ED),
+            });
+            await database.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    /// <summary>A position open for the whole event, written past the verb, which asks the core for the callsign.</summary>
+    private async Task PositionAsync(long eventId, CancellationToken cancellationToken)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+        var parent = await database.Events.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == eventId, cancellationToken);
+
+        database.AtcPositions.Add(new EventAtcPosition
+        {
+            EventId = eventId,
+            Callsign = "XEC1_TWR",
+            Fir = "XECC",
+            FromUtc = parent.StartsAtUtc,
+            ToUtc = parent.EndsAtUtc,
+            OwnerDepartment = parent.OwnerDepartment,
+            OwnerDepartmentMask = parent.OwnerDepartmentMask,
+        });
+        await database.SaveChangesAsync(cancellationToken);
+    }
 
     private static EventAirportWriteDto Airport(long eventId, string icao, int ordinal) =>
         new(eventId, icao, ordinal, MaxMovementsPerHour: null, MaxArrivalsPerHour: null, MaxDeparturesPerHour: null, RowVersion: default);
