@@ -6,7 +6,11 @@
 > ottiene una decisione — sono in `CLAUDE.md` §0 e in `10-piano-implementazione-m4.md`, «Regole di tutte le fasi», e non si
 > ripetono qui.
 
-**Ultimo aggiornamento:** 26 dicembre 2026 — **la correzione dell'issue #444** (i form figli di un evento — rotte, aeroporti, slot,
+**Ultimo aggiornamento:** 26 dicembre 2026 — **fase 8.1**, l'elenco degli eventi (design `15-design-fase-8.md` §7), sul branch
+`m4/8.1-events-list` da `main` a `7333da6b`. Nessuna nota nuova, nessuna migrazione, nessun file del nucleo («Che cosa ha lasciato la 8.1»,
+sotto).
+
+**L'aggiornamento della correzione dell'issue #444:** 26 dicembre 2026 — **la correzione dell'issue #444** (i form figli di un evento — rotte, aeroporti, slot,
 domande, attività e regole dei premi — disegnano «Salva» ed «Elimina» dalle `actions` dell'evento, il seguito della #427 dal punto 3 della
 revisione della #439): scritta da `dalberone` (PR #535, 18 novembre), chiusa da una sessione del maintainer sul branch
 `fix/events-child-forms-flags`, che parte dal suo, con `main` a `0e1c1f37` e «Closes #444». Nessuna nota nuova, nessuna migrazione, nessun file del nucleo («Che cosa ha lasciato la
@@ -393,6 +397,26 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
 ## Lo stato
 
 *(Qui, in cima, il paragrafo «Che cosa ha lasciato <fase>» di ogni fase chiusa, la più recente per prima.)*
+
+### Che cosa ha lasciato la 8.1 (26 dicembre 2026, branch `m4/8.1-events-list`)
+
+- **Che cosa c'è** (il dettaglio in `10`, «La fase 8», 8.1):
+  - **`/events`** in due schede dell'indirizzo, `?tab=list|calendar`; senza `tab`, un link con `view` o `on` apre il calendario
+    (`eventsPublicTab`, `schemas.ts`). L'elenco è la testa grande del prossimo evento (`screens/NextEvent.tsx`) e gli altri a schede
+    (`EventCards`); i filtri per tipo, scalo e «Solo i miei» (`?mine=true`) valgono per tutte e due;
+  - **tre fatti sulla scheda** (`PublicEventCardDto`, `EventListProvider`), uguali per chiunque legga: `bookingOpensAtUtc`, `freeSlots`,
+    `seeksControllers`. Li ha anche il blocco `events.eventList`;
+  - **i miei** li calcola il browser da `/mine/bookings`, `/mine/shifts` e `/mine/registrations` (`myEventIds`); il blocco non li segna.
+- **Che cosa deve sapere chi viene dopo**:
+  - `freeSlots` ha tre risposte: un numero; **zero**, gli slot da venire sono tutti presi; **nullo**, non c'è niente da dire (prenotazioni non
+    aperte, o nessuno slot da venire). Non si confondono;
+  - un fatto nuovo sulla scheda si legge in `PublicEvents.CardsAsync` con una query per tutte, si manda in `EventListProvider` (il JSON è
+    scritto a mano: un campo dimenticato lì non arriva), si aggiunge a `EventCard` in `cards.ts` e all'esempio della galleria
+    (`blocks/index.ts`);
+  - `BookingRules.StillToCome` è la regola della chiusura di uno slot scritta per SQL: chi cambia `IsOpen` cambia anche lei, e un test le tiene
+    uguali;
+  - ⚠️ nel modulo, `flex-1` e `flex-col` non si disfano con una variante `@view-…`: il foglio di Atmosphere viene dopo il nostro e vince. Si
+    usa `@max-view-sm:flex-1` o una griglia.
 
 ### Che cosa ha lasciato la #444 (18 novembre – 26 dicembre 2026, branch `fix/events-child-forms-flags`, dalla PR #535)
 

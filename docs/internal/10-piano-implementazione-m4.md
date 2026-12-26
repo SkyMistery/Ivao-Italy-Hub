@@ -6229,3 +6229,47 @@ correzioni insieme, **la suite d'integrazione intera, senza filtro e da sola: 74
 [a314f]: https://github.com/SkyMistery/Ivao-Italy-Hub/issues/314#issuecomment-6269204922
 [q314f]: https://github.com/SkyMistery/Ivao-Italy-Hub/issues/314#issuecomment-6550988239
 [b314f]: https://github.com/SkyMistery/Ivao-Italy-Hub/issues/314#issuecomment-6555196512
+
+## La fase 8: il Gate Manager e l'elenco degli eventi
+
+Il design è `15-design-fase-8.md`, approvato da Carmine il 26 dicembre 2026 (#589); le fasi e le dipendenze sono nel suo §11.
+
+### 8.1 — L'elenco degli eventi
+
+Design 15 §7, §12 risposte 6 e 7. Branch `m4/8.1-events-list`, da `main` a `7333da6b`. Nessuna migrazione, nessun endpoint, nessun file del
+nucleo, nessuna nota nuova.
+
+**Com'è andata** (26 dicembre 2026):
+
+- **Il server**: `PublicEventCardDto` guadagna `BookingOpensAtUtc`, `FreeSlots` e `SeeksControllers`, e `EventListProvider` li manda. Gli slot
+  liberi sono una query sola per tutte le schede (solo gli eventi con le prenotazioni aperte, `BookingRules.EventClosed`; gli slot ancora da
+  venire, `BookingRules.StillToCome`; quelli che nessuna prenotazione nomina). «Cercansi controllori» è `AtcRules.IsOpen`: prima le regole
+  sulla riga, poi una query sola dice quali di quegli eventi hanno una postazione. Se nessuna scheda ha prenotazioni aperte o un roster, le
+  query non partono.
+- **La pagina**: due schede nell'indirizzo; `screens/NextEvent.tsx` è la testa grande, `EventCards` ha i pezzi in comune (`CardBadges`,
+  `CardAirports`, `CardFacts`); le regole sono funzioni pure (`nextEvent`, `myEventIds`, `narrowCards` in `cards.ts`, `untilStart` in
+  `bookingTimes.ts`, `eventsPublicTab` in `schemas.ts`).
+- **Le scelte che il design non diceva**, della sessione:
+  1. **il numero vuoto**: `FreeSlots` è nullo se le prenotazioni non sono aperte **e** se non resta nessuno slot da venire. «Slot esauriti»
+     vuol dire che quelli che restano sono tutti presi, mai che la serata è finita. Un arrivo privato conta fino alla sua ora allo scalo,
+     come lo offre la pagina dell'evento;
+  2. **«Oggi alle 18:00 LT»**: il giorno e l'ora della testa sono quelli della divisione, con la sigla; la riga degli orari sotto dice UTC e
+     ora della divisione per intero. I giorni sono di calendario, non di ventiquattro ore;
+  3. **`bookingOpensAtUtc` sulla scheda**, che il §7 non nomina: serve alla testa, che prima dell'apertura mostra il conto alla rovescia della
+     pagina dell'evento (`BookingOpening`), e all'apertura rilegge le schede;
+  4. **i filtri valgono per le due schede**, «Solo i miei» compreso (`?mine=true`); un visitatore con quell'indirizzo vede tutto. Finché le tre
+     letture non sono arrivate la pagina aspetta, e se una fallisce lo dice, invece di scrivere «nessuno»;
+  5. **passare di scheda scrive sempre `tab`**: un indirizzo che tiene il mese del calendario riaprirebbe il calendario;
+  6. **«In corso» detto una volta**: con l'evento in corso la testa non ripete lo stato;
+  7. **solo annullati**: niente testa, restano le schede.
+- ⚠️ **Il foglio di stile di Atmosphere viene dopo il nostro** e ridice `.flex-1` e `.flex-col`: `@view-sm:flex-none` e `@view-md:flex-row` non
+  vincono. Visto a schermo, non dai test. La testa è una griglia, i filtri usano `@max-view-sm:flex-1`. E l'`H2` di Atmosphere ha un margine
+  sopra quando non è il primo figlio.
+- **L'aspetto** l'ha approvato Carmine il 26 dicembre, sulle schermate mandate in chat (largo e telefono, con e senza banner, visitatore e socio,
+  evento in corso col tema scuro, calendario), disegnate con eventi inventati e l'API finta.
+- **Le prove**: d'integrazione `EventsPublicTests.TheCardsSayTheFreeSlotsWhileTheBookingsAreOpenAndWhetherControllersAreSought` (sette eventi:
+  aperto, tutto preso, prenotazioni più tardi, senza slot, in corso, in corso con gli slot passati, annullato; visitatore e membro leggono lo
+  stesso); unitario `BookingRules.StillToCome` contro `IsOpen`; nel browser `publicEvents.test.tsx`, `cards.test.ts`, `bookingTimes.test.ts`,
+  `schemas.test.ts` e la smoke `events-public.spec.ts` (le due schede, il link di prima, il telefono a 375 pixel). I comandi con i loro numeri
+  stanno nella PR.
+- **Visto e non toccato**: col tema scuro l'interruttore spento di Atmosphere si vede appena, qui come negli altri form.
