@@ -76,8 +76,9 @@ const bootstrapHolding = (...permissions: BootstrapPermission[]): Bootstrap => (
   },
   modules: [],
   navigation: { public: [], footer: [], staff: [] },
-  registries: { blocks: [], permissions: [] },
+  registries: { blocks: [], permissions: [], screens: [] },
   calendarKinds: [],
+  translation: false,
   version: '0.0.0-test',
   commit: null,
 });
@@ -427,6 +428,6 @@ describe('«Paste or load» the slots', () => {
     expect(screen.queryAllByRole('button', { name: englishEvents.slots.load.submit })).toHaveLength(
       loads ? 1 : 0,
     );
-    expect((screen.getByLabelText(englishEvents.slots.load.file) as HTMLInputElement).disabled).toBe(!loads);
+    expect(screen.getByLabelText<HTMLInputElement>(englishEvents.slots.load.file).disabled).toBe(!loads);
   });
 });
