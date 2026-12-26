@@ -61,6 +61,8 @@ M4 si fa in **tre blocchi** (Carmine, §17.1 n.8 e §17.2 n.6), con un calendari
   (§17.3 n.6). Il modello lascia la porta aperta: lo slot ha già un'identità stabile, lo stand è un campo suo, e
   l'esportazione del §7.4 è il contratto da cui partire. Fino ad allora il Gate Manager resta un programma esterno con il suo
   ponte su `atc.it.ivao.aero`, e l'hub gli dà le prenotazioni (§7.4) e nient'altro — nemmeno quelle di un evento in bozza.
+  **Dal 26 dic 2026 né gli stand né il Gate Manager sono più fuori** (piano 1.67): sono la fase 8, con il suo design approvato da
+  Carmine, `15-design-fase-8.md`. Dove questo documento e quello dicono diversamente, per i gate e per l'elenco `/events`, vale quello.
 - **Scrivere la prenotazione della postazione su IVAO** per il controllore, dal roster: Carmine la vorrebbe (§17.2 n.3), ma
   chiede il token IVAO del controllore con `bookings:write`, cioè il consenso a quello scope al login e un token conservato
   dall'hub per conto del membro. È un **meccanismo nuovo** (`CLAUDE.md` §5, caso c): una nota sua, dopo M4, con la
@@ -333,7 +335,7 @@ nell'ordine in cui sono scritte.
 | `aircraft_types` | solo pubblico: uno o più tipi ICAO ammessi, validati con `IAircraftTypeDirectory` (lista di codici in JSON) |
 | `departure_icao`, `arrival_icao` | solo pubblico |
 | `off_block_utc`, `on_block_utc` | pubblico: EOBT ed EIBT; privato: l'orario allo scalo dell'evento sta in uno dei due |
-| `stand` | pubblico: testo libero; privato: vuoto (§0.2) |
+| `stand` | pubblico: testo libero; privato: vuoto (§0.2). Con la fase 8.4 è **il gate del foglio**: vale quello assegnato e confermato, se c'è (`15-design-fase-8.md` §3) |
 | `rotation_code`, `rotation_leg` | pubblico: la catena di cui la tratta fa parte, e il suo posto (§3.1) |
 | `generated` | privato: creato dal generatore (§3.2) |
 | `row_version` | |
@@ -1499,6 +1501,9 @@ Cinque aree, perché ogni capacità che si delega a un altro dipartimento è **u
 
 Ogni area ha il suo `View` e il suo `Edit`: il guardiano chiede `{Area}.Edit` per ogni riga dello staff (trappola di A5).
 
+**Deciso il 26 dic 2026** (nota `2026-12-26-chi-assegna-i-gate-e-dove-stanno`, piano 1.67; nel codice con la fase 8.3): una sesta area,
+**`EventGates`** (`View`, `Edit`), i parcheggi e i gate, perché chi li assegna non scrive gli slot e non legge i VID di chi ha prenotato.
+
 **Deciso con E13b** (#283, nota `2026-10-16-i-no-show-i-registri-e-i-limiti`, la (A) di Carmine alla lettura 6 sull'issue #280,
 piano 1.37): **`EventBookings.Edit` è `DeniedToStakeholder`** nel catalogo — nessuno decide sulle proprie prenotazioni, iscrizioni e
 posti, e chi dello staff ha prenotato e non volato non toglie la propria voce dal registro; ritirare la propria prenotazione, iscrizione o
@@ -1539,6 +1544,8 @@ posto lo fa già da membro. È la regola «chi ha interesse non decide», una ri
   FIR, l'HQ e il super amministratore; un grant su un evento o su una riga riceve 403, e la voce non la vede.
 - **Dal 1 nov 2026** (#429, nota `2026-11-01-l-atc-di-un-solo-evento`): accanto ai registri, anche la sezione **«ATC degli eventi»**
   (§4.1) legge di un grant su un evento solo quell'evento.
+- **`EventGates.*`** (fase 8.3, `15-design-fase-8.md` §4): l'ED, tutti i livelli, su ogni scalo; lo staff dei FIR (CH, ACH, CHA) con
+  `firTeam`, sugli scali del suo FIR. AOD, FOD e MD no.
 
 ### 6.3 La collaborazione e la cancellazione
 
@@ -1561,7 +1568,9 @@ desse `Events.Delete` a un altro dipartimento lo darebbe davvero; è configurazi
 ### 7.1 Pubblico e membri
 
 - **`/events`** (pubblico): i prossimi eventi e quelli in corso, come schede, con filtri per tipo e scalo, e il
-  `CalendarView` del nucleo sugli stessi eventi. Nessun archivio pubblico (c2).
+  `CalendarView` del nucleo sugli stessi eventi. Nessun archivio pubblico (c2). **La fase 8.1 la riscrive** (`15-design-fase-8.md` §7, deciso
+  da Carmine il 26 dic 2026): il prossimo evento in grande, le schede con slot liberi, «Cercansi controllori» e «I miei eventi», il
+  calendario in una seconda scheda. L'archivio pubblico resta fuori.
 - **`/events/{slug}`** (pubblico fino alla fine): banner, titolo, date in UTC e nell'ora della divisione, tipo,
   organizzatore, scali, rotte, descrizione. Poi:
   - **slot pubblici**: la lista, con libero o preso, filtri, le rotazioni raggruppate, **«Prenota»** e **«Prenota tutta la
@@ -1645,6 +1654,9 @@ desse `Events.Delete` a un altro dipartimento lo darebbe davvero; è configurazi
   ritirare), due dello staff (approvare, rifiutare), la lettura pubblica del roster e quella degli avvisi di una cessione (§4.4-bis).
 
 ### 7.2 Staff
+
+**Con la fase 8** (`15-design-fase-8.md` §6) si aggiungono `/staff/events/gates`, il tabellone di uno scalo, e `/staff/events/stands`, i
+parcheggi.
 
 - **`/staff/events`**: lista generata — **Bozze**, **Prossimi**, **In corso**, **Conclusi**, **Annullati**.
 - **`/staff/events/{id}`**: il form generato dell'evento (campi tradotti, descrizione con l'editor dei blocchi, banner,
@@ -1800,6 +1812,10 @@ chi gestisce quali gate, che cosa vede il pilota), una fase nuova di M4 da numer
 «il Gate Manager legge l'hub»**. L'esportazione qui sopra **resta com'è**: non ha più il suo primo cliente, ma è un contratto pubblico
 che chi forka può usare; che cosa ne fa il Gate Manager nuovo lo dirà il suo design.
 
+**Il suo design è approvato dal 26 dic 2026** (`15-design-fase-8.md`, #589, piano 1.67). L'esportazione resta alla versione 1, e con la fase
+8.7 **`gate` dice il gate che vale** — quello confermato, altrimenti quello del foglio — anche per uno slot privato, dove oggi è vuoto; mai
+una proposta.
+
 ---
 
 ## 8. Calendario, ricerca, notifiche, job
@@ -1857,6 +1873,8 @@ pubblicazione nessuna. `atcShiftTransferDecided` di un'approvazione dice **nome 
 `eventCancelled` arrivano anche a **ogni controllore con un turno**, una mail per persona insieme a chi ha prenotato o si è iscritto.
 **Deciso con E17** (#271, nota `2026-10-15-le-attivita-e-la-conservazione-breve`, piano 1.35; il sì di Carmine sulla #271):
 `registrationReceived` parte anche a ogni posto preso o ridato (§4-bis.2).
+**Deciso il 26 dic 2026** (`15-design-fase-8.md` §5.4, piano 1.67; nel codice con la fase 8.7): un tipo in più, **`gateChanged`** — al pilota,
+quando cambia un gate che vedeva o quando il gate arriva dopo il promemoria, una mail per pilota e per salvataggio.
 
 ### 8.4 Job del modulo
 
@@ -2113,7 +2131,9 @@ L'anteprima dice una riga in più, i PIREP tenuti; `evt_reports.vid`, `evt_repor
   condivise da `IAtcActivitySource`; le regole dei rating dal vocabolario.
 - **Chi collabora** (AOD, FIR, FOD, MD) è **configurazione** (`positionGrants`).
 - **«Della divisione»** (l'online day) è il paese della divisione e le sue postazioni, dal nucleo.
-- **Il Gate Manager** è un programma esterno: l'hub gli dà un token e un formato.
+- ~~**Il Gate Manager** è un programma esterno: l'hub gli dà un token e un formato.~~ **Dal 26 dic 2026** (piano 1.67) il Gate Manager è dentro
+  il modulo: nessun parcheggio nel codice, la fonte è un indirizzo della divisione, e una divisione che non vuole i gate non dà a nessuno
+  `EventGates` (`15-design-fase-8.md` §9). Il token e il formato restano per chi usa un programma suo.
 
 ---
 
@@ -2170,6 +2190,9 @@ loro fase, sempre additive.
 poi E4, E5, E6a, E16, E11a, E11b, E12, E17, E13a, E14a, E14b (`AddAwardRules`); E15b nessuna. **Nel nucleo una tabella**, `ref_ivao_fras`
 (i minimi delle postazioni, E10c, la n.4 «se serve»: serviva), e una colonna, `cms_award_signals.notified_at` (E10d), in due migrazioni
 additive; i quattro tipi di E1 sono righe del seme.
+
+**La fase 8 ne aggiunge quattro** (`15-design-fase-8.md` §3, piano 1.67): `evt_stands` ed `evt_aircraft_sizes` (`AddStands`, 8.3),
+`evt_stand_assignments` ed `evt_stand_closures` con la colonna `evt_events.gates_published_at` (`AddStandAssignments`, 8.4).
 
 ---
 
