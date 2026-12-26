@@ -560,15 +560,8 @@ public sealed partial class TrainingTraineeTests(MariaDbFixture mariaDb) : IAsyn
     }
 
     /// <summary>A ban until somebody lifts it, written as the installation.</summary>
-    private async Task<TraineeBan> AddBanAsync(int vid, CancellationToken cancellationToken)
-    {
-        await using var scope = _factory.Services.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<TrainingDbContext>();
-        var ban = new TraineeBan { Vid = vid, Reason = "trn-test: written by the installation" };
-        database.TraineeBans.Add(ban);
-        await database.SaveChangesAsync(cancellationToken);
-        return ban;
-    }
+    private Task<TraineeBan> AddBanAsync(int vid, CancellationToken cancellationToken) =>
+        TraineeBanRows.AddAsync(_factory.Services, vid, "trn-test: written by the installation", cancellationToken);
 
     /// <summary>A ban lifted by the coordinator a moment ago, written as the installation.</summary>
     private async Task LiftBanAsync(long id, CancellationToken cancellationToken)
