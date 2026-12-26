@@ -10,7 +10,9 @@ import {
   eventHref,
   headMoment,
   headSpan,
+  myEventIds,
   narrowCards,
+  nextEvent,
   type EventCard,
 } from './cards';
 
@@ -37,6 +39,9 @@ function card(id: number, overrides: Partial<EventCard> = {}): EventCard {
     endsAtUtc: '2026-11-21T22:00:00.000Z',
     wholeDivision: false,
     airports: [first],
+    bookingOpensAtUtc: null,
+    freeSlots: null,
+    seeksControllers: false,
     ...overrides,
   };
 }
@@ -54,6 +59,27 @@ describe('the cards of /events', () => {
     expect(narrowCards(cards, { kind: 'rfo' })).toEqual([rome, cancelled]);
     expect(narrowCards(cards, { airport: 'XEA2' })).toEqual([rome, cancelled]);
     expect(narrowCards(cards, { kind: 'rfe', airport: 'XEA2' })).toEqual([]);
+  });
+
+  test('narrowed to the events the reader has a part in, with the other filters', () => {
+    const cards = [rome, milan, everywhere, cancelled];
+    const only = myEventIds([{ eventId: 1 }, { eventId: 1 }], [], [{ eventId: 2 }, { eventId: 99 }]);
+
+    expect([...only]).toEqual([1, 2, 99]);
+    expect(narrowCards(cards, { only })).toEqual([rome, milan]);
+    expect(narrowCards(cards, { only, kind: 'rfe' })).toEqual([milan]);
+    // None of the reader's is none, not every one.
+    expect(narrowCards(cards, { only: new Set() })).toEqual([]);
+  });
+
+  test('the next one is the first that is not cancelled, and the others keep their order', () => {
+    expect(nextEvent([cancelled, rome, milan])).toEqual({ next: rome, others: [cancelled, milan] });
+    // One in progress comes first in the server's order, and is the next one.
+    const running = card(5, { state: 'InProgress' });
+    expect(nextEvent([running, rome])).toEqual({ next: running, others: [rome] });
+    // Nothing left but cancelled ones: no event is drawn large.
+    expect(nextEvent([cancelled])).toEqual({ next: undefined, others: [cancelled] });
+    expect(nextEvent([])).toEqual({ next: undefined, others: [] });
   });
 
   test('an event of the whole division names no airport, so it is among the cards only when none is chosen', () => {

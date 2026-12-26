@@ -12,6 +12,7 @@ import {
   emptyAvailability,
   emptyRoute,
   eventsPublicSearchSchema,
+  eventsPublicTab,
   kindChoices,
   routeSchema,
   settingsFromFormValues,
@@ -223,4 +224,18 @@ test('the address of /events keeps the kind, the airport and the calendar, and d
     on: '2026-11-01',
   });
   expect(eventsPublicSearchSchema.parse({ view: 'agenda', airport: 42 })).toEqual({});
+  expect(eventsPublicSearchSchema.parse({ tab: 'calendar', mine: true })).toEqual({
+    tab: 'calendar',
+    mine: true,
+  });
+  expect(eventsPublicSearchSchema.parse({ tab: 'archive', mine: 'yes' })).toEqual({});
+});
+
+test('/events opens the tab its address names, the calendar for a link from before the tabs, and else the list', () => {
+  expect(eventsPublicTab({})).toBe('list');
+  expect(eventsPublicTab({ kind: 'rfo' })).toBe('list');
+  expect(eventsPublicTab({ view: 'week' })).toBe('calendar');
+  expect(eventsPublicTab({ on: '2026-11-01' })).toBe('calendar');
+  expect(eventsPublicTab({ tab: 'list', view: 'week', on: '2026-11-01' })).toBe('list');
+  expect(eventsPublicTab({ tab: 'calendar' })).toBe('calendar');
 });

@@ -49,6 +49,12 @@ export interface EventCard {
   readonly wholeDivision: boolean;
   /** Its own airports, in their order, with their names. */
   readonly airports: readonly EventAirport[];
+  /** When its pilots book from; null for an event that takes no booking. */
+  readonly bookingOpensAtUtc: string | null;
+  /** The slots a pilot may still take, zero when all are taken; null while the number says nothing (8.1, `PublicEvents`). */
+  readonly freeSlots: number | null;
+  /** Whether it takes availabilities of controllers now, whoever is looking. */
+  readonly seeksControllers: boolean;
 }
 
 /** What `EventListProvider` answers with; undefined while it is on its way. */
@@ -71,18 +77,40 @@ export const STATE_COLOURS: Readonly<Record<string, CalendarKindColour>> = {
 export interface CardFilters {
   readonly kind?: string | undefined;
   readonly airport?: string | undefined;
+  /** The reader's own events alone, by their ids. */
+  readonly only?: ReadonlySet<number> | undefined;
 }
 
 /**
- * The cards of one kind and at one airport. An event names the airports it is at; one of the whole division names none, so it is
+ * The cards of one kind, at one airport, among the reader's own. An event names the airports it is at; one of the whole division names none, so it is
  * among the cards only when no airport is chosen.
  */
 export function narrowCards(cards: readonly EventCard[], filters: CardFilters): EventCard[] {
   return cards.filter(
     (card) =>
       (filters.kind === undefined || card.kind === filters.kind) &&
-      (filters.airport === undefined || card.airports.some((airport) => airport.icao === filters.airport)),
+      (filters.airport === undefined || card.airports.some((airport) => airport.icao === filters.airport)) &&
+      (filters.only === undefined || filters.only.has(card.id)),
   );
+}
+
+/**
+ * The next event, which `/events` draws large, and the others after it (design 15 §7, phase 8.1): the first card that is not cancelled,
+ * in the server's order — the soonest first, so one in progress before what is to come —, and every other card in that same order, the
+ * cancelled ones with their state. No next event when nothing is left but cancelled ones.
+ */
+export function nextEvent(cards: readonly EventCard[]): { next: EventCard | undefined; others: EventCard[] } {
+  const next = cards.find((card) => card.state !== 'Cancelled');
+
+  return { next, others: cards.filter((card) => card !== next) };
+}
+
+/**
+ * The events the reader has a part in (§7, 8.1): a booking, a shift, a registration, from the three lists of their own. The answer of
+ * the cards stays the same for everybody, and the browser marks them.
+ */
+export function myEventIds(...lists: readonly (readonly { readonly eventId: number }[])[]): Set<number> {
+  return new Set(lists.flatMap((rows) => rows.map((row) => row.eventId)));
 }
 
 /** The kinds the cards are of, once each, in the order the cards come: the choices of the filter of the kinds. */
@@ -106,7 +134,7 @@ export function cardAirports(cards: readonly EventCard[]): EventAirport[] {
 }
 
 /**
- * The cards as entries of the calendar under them: the same events, each where its page is. A cancelled one is left out, as the
+ * The cards as entries of the calendar beside them: the same events, each where its page is. A cancelled one is left out, as the
  * division's calendar leaves it out (E3b): its card says it is cancelled, a square of a grid would only say it is on.
  */
 export function calendarItems(cards: readonly EventCard[]): CalendarItem[] {
