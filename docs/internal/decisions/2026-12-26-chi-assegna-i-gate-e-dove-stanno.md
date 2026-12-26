@@ -2,7 +2,8 @@
 
 **Data:** 26 dicembre 2026 — design della fase 8 (`15-design-fase-8.md` §3, §4 e §5)
 **Stato:** **chi**, **come** e **che cosa vede il pilota** sono **decisi** da Carmine il 26 dicembre 2026, in chat alla sessione del design
-(§1). La forma dei dati e dei permessi (§2) è **Proposta** ⚖️: si approva con il design. Nessun codice.
+(§1). La forma dei dati e dei permessi (§2) è **decisa**: Carmine ha approvato il design lo stesso giorno, in chat, «Approvo tutto». Nessun
+codice.
 **Regola applicata:** `CLAUDE.md` §5, caso **(c)** per la funzione nuova, con i soli meccanismi che ci sono: l'unico handler, i grant a una
 posizione e al team di un FIR, `IHasFir`, `IEventChild`.
 

@@ -2,9 +2,10 @@
 
 **Data:** 26 dicembre 2026, fase di test, fase 8 della nota `2026-10-22-il-piano-dopo-la-prova-dello-staff` (§4.H voce n, §5 riga 8) e
 nota `2026-10-18-il-gate-manager-nell-hub`.
-**Stato:** **Proposta, da approvare da Carmine prima di qualunque codice.** Le sette scelte del §12 le ha già fatte lui in chat, il 26
-dicembre 2026. Restano aperti, segnati ⚖️, i quattro punti del §13. Le altre scelte sono tecniche, della sessione, e sono scritte dove
-servono.
+**Stato:** **Approvato** da Carmine il 26 dicembre 2026, in chat alla sessione che lo ha scritto: «Approvo tutto», alla domanda se
+approvava il design con i quattro punti del §13 come raccomandati. Le sette scelte del §12 le aveva fatte lui lo stesso giorno. Le altre
+scelte sono tecniche, della sessione, e sono scritte dove servono. Il codice comincia dopo il merge di questo documento, nell'ordine del
+§11.
 **Chi scrive:** una sessione di lavoro di Carmine; la fase era di `dalberone`, avvisato sulla
 [#534](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/534#issuecomment-8091545567), che può riprenderne il codice.
 **Che cosa tocca:** il modulo Eventi (`src/IvaoHub.Modules.Events/`, `web/src/modules/events/`), con due migrazioni additive; il nucleo
@@ -182,7 +183,7 @@ per la copia.
 **Migrazioni**, additive: `AddStands` (8.3) con le prime due tabelle; `AddStandAssignments` (8.4) con le altre due e la colonna.
 
 **Impostazioni nuove** (`EventsSettings`): `gatesVisibleHours` 48, `gateMinutesAfterArrival` 30, `gateMinutesBeforeDeparture` 45,
-`gateGapMinutes` 10. Il 48 è nella risposta 4; gli altri sono ⚖️ (§13).
+`gateGapMinutes` 10. Il 48 è nella risposta 4; gli altri sono nel §13, punto 2.
 
 ## 4. I permessi
 
@@ -207,7 +208,7 @@ Chi li ha, in `division.json → positionGrants`, **la risposta 1**:
   all'ora stabilita si vedono comunque.
 - **Le dimensioni degli aerei** non hanno un FIR, quindi le scrive l'ED.
 - **I nomi dei piloti non sono sul tabellone**: `EventGates.View` non è `EventBookings.View`. Il tabellone dice «prenotato» o «libero», e
-  «stesso pilota» fra un arrivo e la sua partenza. ⚖️ §13.
+  «stesso pilota» fra un arrivo e la sua partenza (§13, punto 3).
 - **Nessun `DeniedToStakeholder`**: un gate non è una decisione su una persona.
 
 ## 5. Come si assegna, e che cosa vede il pilota
@@ -267,7 +268,7 @@ macchina propone», come per il roster.
 Il contratto `Hub-Bookings-Contract` resta alla versione 1 e **`gate` dice il gate che vale** (§3), anche per uno slot privato, dove oggi
 è sempre vuoto. **Un gate confermato c'è anche prima di `gatesVisibleHours`**: chi esporta tiene `EventBookings.View`, è staff, e l'ora
 riguarda solo il pilota. Una proposta non c'è mai. Un volo fra due scali dell'evento dice quello dello scalo dello slot. `docs/events-bookings-export.md` e `docs/FORKING.md`,
-che descrivono il Gate Manager come un programma esterno, si aggiornano nella stessa PR. ⚖️ §13.
+che descrivono il Gate Manager come un programma esterno, si aggiornano nella stessa PR (§13, punto 4).
 
 ## 6. Le schermate dello staff
 
@@ -393,16 +394,17 @@ Date scegliendo fra le opzioni proposte; fra virgolette l'opzione scelta, o le s
 6. **L'elenco degli eventi**: «Il prossimo in grande», con il calendario in una seconda scheda.
 7. **Le aggiunte all'elenco**: «Slot liberi, Cercansi controllori, I miei eventi». **Non** scelto l'archivio degli eventi passati.
 
-## 13. Che cosa resta aperto ⚖️ (Proposta)
+## 13. I quattro punti emersi scrivendo, decisi
 
-Non ancora chiesti a Carmine: sono emersi scrivendo. Nessuno ferma la 8.1 e la 8.2a.
+Chiesti a Carmine con la raccomandazione, dopo la prima stesura. **Decisi come raccomandati** il 26 dicembre 2026, in chat: «Approvo
+tutto».
 
-1. **Il sector file non dichiara una licenza.** È della divisione, ma lo scrive l'AOD. Raccomandato: Carmine lo dice all'AOD prima della
-   8.2b, e l'AOD aggiunge una licenza al repository. Insieme si segnalano le righe da correggere del §2.2.
-2. **I minuti dell'occupazione**: 30 dopo un arrivo, 45 prima di una partenza, 10 fra due voli. Raccomandato: questi, da impostazioni, e si
+1. **Il sector file non dichiara una licenza.** È della divisione, ma lo scrive l'AOD. **Carmine lo dice all'AOD prima della
+   8.2b**, e l'AOD aggiunge una licenza al repository. Insieme si segnalano le righe da correggere del §2.2.
+2. **I minuti dell'occupazione**: 30 dopo un arrivo, 45 prima di una partenza, 10 fra due voli. **Questi**, da impostazioni, e si
    aggiustano dopo la prima prova.
-3. **I nomi dei piloti sul tabellone.** Raccomandato: no. L'ED li ha già nella scheda «Prenotazioni».
-4. **`gate` pieno anche per gli slot privati nell'esportazione**, dentro la versione 1. Raccomandato: sì; un programma che oggi legge un
+3. **I nomi dei piloti sul tabellone: no.** L'ED li ha già nella scheda «Prenotazioni».
+4. **`gate` pieno anche per gli slot privati nell'esportazione**, dentro la versione 1: **sì**; un programma che oggi legge un
    vuoto legge un valore in più.
 
 **Non verificato**: la pagina di IVAO che definisce il formato `.gts` ha risposto 403 alla lettura automatica, quindi il formato è quello

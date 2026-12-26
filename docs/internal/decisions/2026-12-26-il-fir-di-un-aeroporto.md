@@ -1,7 +1,8 @@
 # Il FIR di un aeroporto nella rubrica del nucleo
 
 **Data:** 26 dicembre 2026 — design della fase 8 (`15-design-fase-8.md` §4 e §8)
-**Stato:** **Proposta** ⚖️: si approva con il design. Nessun codice.
+**Stato:** **decisa**, approvata da Carmine con il design il 26 dicembre 2026, in chat alla sessione del design («Approvo tutto»). Nessun
+codice.
 **Regola applicata:** `CLAUDE.md` §5, caso **(b)**: si estende `IAirportDirectory`. PR del nucleo a sé (fase 8.2a).
 
 ## 1. Che cosa serve
