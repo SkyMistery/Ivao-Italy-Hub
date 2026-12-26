@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using IvaoHub.Core.Auth.Permissions;
 using IvaoHub.Core.Data;
 using Microsoft.AspNetCore.Builder;
@@ -28,7 +29,13 @@ public interface IAirportDirectory
     Task<IReadOnlySet<string>> KnownCountriesAsync(IReadOnlyCollection<string> countryIds, CancellationToken cancellationToken = default);
 }
 
-/// <summary>One airport, as a field offers it and a leg freezes it. Every airport of the snapshot has coordinates (T1).</summary>
+/// <summary>
+/// One airport, as a field offers it and a leg freezes it. Every airport of the snapshot has coordinates (T1).
+/// <para><c>Fir</c> is the centre the network puts the airport under, the same one <see cref="IAtcPositionDirectory"/> gives
+/// the positions of that airport, and null when the network does not say it: a module copies it on a row of an airport that a
+/// FIR team may write (phase 8, design §4). Last and optional, so that a list of airports of a module's own — its tests' —
+/// need not name one.</para>
+/// </summary>
 public sealed record AirportDto(
     string Icao,
     string? Iata,
@@ -36,10 +43,22 @@ public sealed record AirportDto(
     string CountryId,
     double? Latitude,
     double? Longitude,
-    int? ElevationFeet);
+    int? ElevationFeet,
+    string? Fir = null);
 
 internal sealed class AirportDirectory(HubDbContext database) : IAirportDirectory
 {
+    /// <summary>A row of the snapshot as the directory answers it, the same from the search and from the find.</summary>
+    private static readonly Expression<Func<IvaoAirport, AirportDto>> AsDto = airport => new AirportDto(
+        airport.Icao,
+        airport.Iata,
+        airport.Name,
+        airport.CountryId,
+        airport.Latitude,
+        airport.Longitude,
+        airport.ElevationFeet,
+        airport.CenterId);
+
     public async Task<IReadOnlyList<AirportDto>> SearchAsync(string? text, int limit, CancellationToken cancellationToken = default)
     {
         var query = database.IvaoAirports.AsNoTracking();
@@ -55,14 +74,7 @@ internal sealed class AirportDirectory(HubDbContext database) : IAirportDirector
             .OrderBy(airport => airport.Icao.StartsWith(typed) ? 0 : airport.Iata == typed ? 1 : 2)
             .ThenBy(airport => airport.Icao)
             .Take(limit)
-            .Select(airport => new AirportDto(
-                airport.Icao,
-                airport.Iata,
-                airport.Name,
-                airport.CountryId,
-                airport.Latitude,
-                airport.Longitude,
-                airport.ElevationFeet))
+            .Select(AsDto)
             .ToListAsync(cancellationToken);
     }
 
@@ -85,14 +97,7 @@ internal sealed class AirportDirectory(HubDbContext database) : IAirportDirector
 
         return await database.IvaoAirports.AsNoTracking()
             .Where(airport => wanted.Contains(airport.Icao))
-            .Select(airport => new AirportDto(
-                airport.Icao,
-                airport.Iata,
-                airport.Name,
-                airport.CountryId,
-                airport.Latitude,
-                airport.Longitude,
-                airport.ElevationFeet))
+            .Select(AsDto)
             .ToDictionaryAsync(airport => airport.Icao, StringComparer.Ordinal, cancellationToken);
     }
 
