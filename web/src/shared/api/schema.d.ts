@@ -4309,7 +4309,13 @@ export interface components {
             manufacturer: null | string;
             model: string;
         };
-        /** @description One airport, as a field offers it and a leg freezes it. Every airport of the snapshot has coordinates (T1). */
+        /**
+         * @description One airport, as a field offers it and a leg freezes it. Every airport of the snapshot has coordinates (T1).
+         *     Fir is the centre the network puts the airport under, the same one IAtcPositionDirectory gives
+         *     the positions of that airport, and null when the network does not say it: a module copies it on a row of an airport that a
+         *     FIR team may write (phase 8, design §4). Last and optional, so that a list of airports of a module's own — its tests' —
+         *     need not name one.
+         */
         AirportDto: {
             icao: string;
             iata: null | string;
@@ -4321,6 +4327,7 @@ export interface components {
             longitude: null | number;
             /** Format: int32 */
             elevationFeet: null | number;
+            fir?: null | string;
         };
         /**
          * @description The aircraft a tour admits: types and groups of types, nothing else (Carmine, 16 September 2026 — IVAO's
