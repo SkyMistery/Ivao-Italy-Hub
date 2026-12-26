@@ -15,6 +15,16 @@
     "tooManyRequests": {
       "title": "Too many requests in a short time: wait a minute and try again"
     },
+    "translation": {
+      "unavailable": "Translation is not available right now: try again later, or write it yourself.",
+      "localeUnknown": "That is not a language of the division.",
+      "sameLocale": "Translate into a language other than the one the text is written in.",
+      "formatUnknown": "A text is translated as plain words or as HTML.",
+      "nothingToTranslate": "There is nothing to translate.",
+      "textEmpty": "An empty text has nothing to translate.",
+      "tooManyTexts": "One request translates a thousand texts at most.",
+      "tooLong": "One request translates fifty thousand characters at most."
+    },
     "required": "This field is required.",
     "invalid": "This value is not valid.",
     "localized": {
@@ -69,7 +79,12 @@
       "sourceNotPermitted": "Adding or changing the code of an interactive block needs the permission to embed code.",
       "spanUnknown": "This block has a width a dashboard does not have.",
       "alignUnknown": "This block asks for an alignment that does not exist: left, centre or right.",
-      "blockAudience": "This block is for fewer readers than the page: take it out, or make the page visible to fewer people."
+      "blockAudience": "This block is for fewer readers than the page: take it out, or make the page visible to fewer people.",
+      "regionUnknown": "This section asks for a place on the page that does not exist: the band on the left, the band on the right, or the page.",
+      "regionNotTopLevel": "Only a section of the page itself can be a side band, not a section inside another one.",
+      "bandShape": "A side band is one narrow column: no sections inside it and no columns.",
+      "bandOnlyData": "A side band holds data blocks only. Move this block into the page.",
+      "bandNotHere": "Only a page has side bands. Move this section into the body, or take it out."
     },
     "content": {
       "templateNotPublishable": "A template is not published: make a page from it and publish that.",
@@ -77,6 +92,7 @@
       "mediaNotVisible": "This picture is not visible to the readers of this page. Make it public in the media library, or choose another one.",
       "mediaToChoose": "This picture has not been chosen yet. Choose one from the media library.",
       "mediaNotPicture": "This file is not a picture: a document cannot be shown here. Choose a picture from the media library.",
+      "addressNotFramed": "This block has no address, or one on a site the hub cannot show here. Paste the address of the page from one of the sites the block lists.",
       "linkNowhere": "This link leads nowhere: no screen and no published content has this address. Publish that page first, or choose another address.",
       "linkLessVisible": "This link leads somewhere the readers of this page cannot go. Choose another address, or change who can read one of the two.",
       "notADocument": "Only a document carries this. Leave it empty on a page or a news item.",
@@ -101,7 +117,7 @@
       },
       "position": {
         "needsPublish": "This page is online: who reads it and where it is are changed by whoever may publish it.",
-        "needsApproval": "This page is online and goes through approval: who reads it and where it is are changed by whoever may approve it.",
+        "needsApproval": "This is changed by whoever may approve: the address always, even on a draft, and who reads it and where it is once it is online and goes through approval.",
         "picturesHidden": "A picture of the page online is not visible to these readers. Make it visible in the media library, or change it and publish again.",
         "capturesNarrower": "The page online carries data captured for fewer readers. Publish it again, so that it is captured for these.",
         "blockAudience": "The page online carries a block for fewer readers. Take it out and publish again, then change who reads it."
@@ -110,7 +126,9 @@
       "collectionInvalid": "A collection is named by its key: lower case letters, digits and dashes.",
       "settings": {
         "stylePageNotFound": "Choose a published page you can read.",
-        "stylePageTooNarrow": "Only one department reads this page: whoever downloads the instructions must be able to read it, so choose one for the whole staff."
+        "stylePageTooNarrow": "Only one department reads this page: whoever downloads the instructions must be able to read it, so choose one for the whole staff.",
+        "guidePageNotFound": "Choose a published page you can read.",
+        "guidePageTooNarrow": "Only one department reads this page: whoever writes in any department opens the guide, so choose one for the whole staff."
       }
     },
     "maintenance": {
@@ -144,7 +162,9 @@
     "calendar": {
       "endsBeforeStart": "This entry ends before it starts.",
       "kindUnknown": "This is not one of the kinds the division uses. Pick one from the list.",
-      "colourUnknown": "This is not one of the colours a chip can take."
+      "colourUnknown": "This is not one of the colours a chip can take.",
+      "blocked": "This time is taken by an entry of the calendar that blocks it. Pick a free hour.",
+      "window": "Ask for a window that ends after it starts and lasts at most 62 days."
     },
     "menu": {
       "pathNotAllowed": "A menu entry leads to a page of this site, to one of its screens, or to a link of the library. Anywhere else is added to the links first, so that every outside address lives in one place.",

@@ -114,7 +114,14 @@ public sealed partial class ContentWriteDtoValidator : AbstractValidator<Content
         RuleFor(content => content.Body).Custom((body, context) =>
         {
             var payload = context.InstanceToValidate;
-            var validation = walker.ValidateEnvelope(body, blocks.Types, payload.IsTemplate);
+
+            // Side bands only on a page (design 14 §5.3, Carmine's answer 9): news and documents are read, and a
+            // dashboard has its own tiles. A page's template holds them like any other section.
+            var validation = walker.ValidateEnvelope(
+                body,
+                blocks.Types,
+                payload.IsTemplate,
+                bandBlockTypes: payload.Kind == ContentKind.Page ? blocks.DataTypes : null);
 
             foreach (var error in validation.Errors)
             {

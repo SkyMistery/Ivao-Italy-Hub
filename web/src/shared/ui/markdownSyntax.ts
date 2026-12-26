@@ -2,7 +2,9 @@ import { directiveFromMarkdown } from 'mdast-util-directive';
 import { gfmStrikethroughFromMarkdown } from 'mdast-util-gfm-strikethrough';
 import { directive } from 'micromark-extension-directive';
 import { gfmStrikethrough } from 'micromark-extension-gfm-strikethrough';
+import { defaultUrlTransform } from 'react-markdown';
 
+import { isFollowable } from './followable';
 import { isTextColour, textColourClass } from './textColours';
 
 /**
@@ -26,6 +28,33 @@ interface MarkdownNode {
   data?: { hName: string; hProperties: { className: string } };
   position?: { start: { offset?: number }; end: { offset?: number } };
 }
+
+/**
+ * The class of each element `MarkdownContent` draws, written once: the renderer gives them, and the writer in the page
+ * draws its document with the same ones (design of phase 7, §3.2), so the page does not change when somebody starts writing
+ * in it. `headings` goes by the level of the Markdown, `#` first, drawn a level down; `####` and below have none.
+ */
+export const PROSE_CLASSES = {
+  headings: ['text-xl font-semibold', 'text-lg font-semibold', 'font-semibold'],
+  bulletList: 'list-disc pl-6',
+  orderedList: 'list-decimal pl-6',
+  code: 'bg-muted text-muted-foreground rounded px-1 py-0.5 text-sm',
+  blockquote: 'border-border text-muted-foreground border-l-2 pl-4',
+  link: 'text-primary underline underline-offset-2',
+} as const;
+
+/** A link an editor wrote leads outside: it never carries our referrer, nor gets a handle on the window it came from. */
+export const LINK_ATTRIBUTES = { target: '_blank', rel: 'noreferrer noopener' } as const;
+
+/**
+ * The address a link or a picture of prose is drawn with, by `MarkdownContent` and by the writer in the page alike. A link
+ * leads only where the content's rule lets it (#321, point 5), whatever form of Markdown named it: the server refuses the
+ * forms its pattern reads when a page is saved, and a link with brackets inside its text, or one by reference, is a form a
+ * pattern may miss. The library's own transform let `//elsewhere.example` through. A picture's address is the library's to
+ * judge, as before.
+ */
+export const proseAddress = (url: string, key: 'href' | 'src') =>
+  key === 'href' ? (isFollowable(url) ? url : '') : defaultUrlTransform(url);
 
 /** A name that can be a colour. `:30` of `10:30[1]` is a number, and only ever text. */
 const COLOUR_NAME = /^[a-z]+$/;

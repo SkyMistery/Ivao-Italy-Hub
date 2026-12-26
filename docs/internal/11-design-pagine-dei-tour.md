@@ -102,10 +102,57 @@ i gruppi delle regole, i numeri della testata), con i loro test. Le deviazioni:
 - **L'anteprima**: la pagina pubblica del §4 disegnata con la bozza, dentro il back office, prima del rilascio.
 - Restano il form generato (`SchemaForm`) e la griglia delle leg (`LegGrid`): cambia dove stanno, non come si scrivono.
 
+**Com'è andata** (terza PR della fase 6, ramo `feat/tour-editor-steps`, nota `2026-11-19-i-passi-di-un-tour`; l'anteprima è la PR dopo,
+in fila): l'editor è `TourEditor` in `screens/tourEditor.tsx`, uscito da `tours.tsx` con la barra delle azioni e il briefing; i fatti dei
+passi (quali passi ha un tour, a quale passo porta una voce di «che cosa manca», il passo prima e dopo) sono funzioni pure in
+`screens/tourSteps.ts`, con i loro test. Il tipo scelto al passo 1 viaggia nell'indirizzo (`?kind=`) finché il passo 2 non salva la
+bozza. Le scelte che il §5 non scrive:
+
+- **l'aereo di riferimento e l'award** stanno al passo 2, con il nome e le date: non sono regole né percorso;
+- **i callsign e i vincoli di un tour `Open`** stanno in «Regole», **l'obiettivo** in «Percorso»;
+- **«Segna pronto» solo nel Controllo**: la barra in alto non lo ha più;
+- **gli indirizzi di prima** (`?tab=legs`, `?tab=settings`…) portano al passo che ne contiene il contenuto;
+- **«Passo precedente» e «Passo successivo»** sotto ogni passo di un tour che esiste.
+
+⚠️ Gli spec e2e dei tour scelgono il tipo al passo 1 e premono «Passo successivo», e premono «Segna pronto» dopo aver aperto il
+Controllo: `bench.ts` (`releasedTourWithOneLeg`), `tours`, `tours-briefing`, `tours-hub`, `tours-import`, `tours-legs`, `tours-open`,
+`tours-public`, `tours-round`, `tours-rules`. In «Regole» ci sono più tabelle: i vincoli di un `Open` si trovano per il nome della loro
+sezione.
+
+**Com'è andata l'anteprima** (quarta PR della fase 6, ramo `feat/tour-editor-preview`, in fila dopo i passi; nota
+`2026-11-19-l-anteprima-di-un-tour`): **una deviazione dal §6**, decisa da Carmine il 19 novembre 2026, «Sì, l'endpoint» (https://github.com/SkyMistery/Ivao-Italy-Hub/pull/544#issuecomment-7014155806). Un endpoint del modulo,
+`GET /api/flightops/tours/{id}/preview` (`Tours.View`, la riga dal back office e l'handler unico), risponde lo stesso `PublicTourDto` della
+pagina, composto dallo stesso codice (`PublicTours.ComposeAsync`); una bozza senza indirizzo o senza date non ha pagina, e il passo manda al
+passo 2. L'anteprima sta nel Controllo, sotto «Segna pronto»: la testata e le schede di un visitatore, con i pezzi di `screens/public.tsx`
+(esportati, non cambiati); niente di un pilota.
+
+**Com'è andata con le righe del tipo di prima** (#556, la #549, nata dalla revisione del master della #543; nota
+`2026-11-22-le-righe-del-tipo-vecchio`, decisa da Carmine il 22 novembre 2026, «A, eliminare»
+(https://github.com/SkyMistery/Ivao-Italy-Hub/issues/549#issuecomment-7086892248); piano 1.58): un tour in bozza che cambia tipo tiene le
+righe del tipo di prima, e «pronto» le nomina (`kindHasNoLegs`, `kindHasNoHubs`, `kindHasNoConstraints`). Ora **si vedono nel passo
+dove porta la loro voce** di «che cosa manca», sotto le parti del tipo, **in sola lettura con «elimina»** e una riga (`Notice`) che dice
+perché sono lì: le leg rimaste in «Percorso» (`LegGrid` con `leftover`: celle bloccate, solo «Rimuovi», niente «Aggiungi», file né
+«Aggiungi dopo»), hub e rotazioni rimasti in «Percorso» (`TourHubsTab` con `leftover`: la lista generata senza «Nuovo» e con «Elimina»
+confermato), i vincoli rimasti in «Regole» (`TourConstraints` con `leftover`). Quali righe restano lo dice il server, non il browser
+(`leftoverParts`, `screens/tourSteps.ts`, dai campi e dalle chiavi di `ready-problems`). **Il passo 1 avvisa** prima del salvataggio
+quali righe resterebbero (`partsLeftBy`): è solo un avviso, non legge le righe e non blocca niente. ⚠️ Su un tipo senza leg (`Open`,
+`Container`) `TourShape` nomina le leg e si ferma lì: hub e rotazioni rimasti restano nel database senza effetto, e tornano un problema
+se il tour riprende un tipo con leg. Il salvataggio del tour non cambia, e i passi nemmeno: le righe stanno nel passo che già le
+elencava. Resta fuori: da un tour a hub verso un altro tipo con leg, le leg di una rotazione restano nella griglia normale con
+`legHubOnly`, e staccarle dalla rotazione senza perderle non si può dall'editor.
+
 ## 6. Che cosa non cambia
 
 Il modello, le API del back office, le regole del server, i blocchi del CMS (`flightops.tourCards` disegna le card del §3 e le segue).
 Nessun componente nuovo: i passi del §5 sono le `Tabs` di Atmosphere con il numero davanti, la striscia del §4 è `StatTile`.
+
+**Un'eccezione, dal 21 nov 2026** (piano 1.57): le API del back office hanno **una lettura in più, l'anteprima**
+(`GET /api/flightops/tours/{id}/preview`, #544, nota `2026-11-19-l-anteprima-di-un-tour`), decisa da Carmine il 19 novembre 2026, «Sì,
+l'endpoint» (https://github.com/SkyMistery/Ivao-Italy-Hub/pull/544#issuecomment-7014155806), perché il §5 la richiede e l'alternativa era
+copiare `PublicTours.ReadAsync` nel browser; nel conteggio degli endpoint scritti a mano (piano §16 punto 6) sta nella famiglia dei tour,
+accanto a `ready-problems`. **I passi** (#543, nota `2026-11-19-i-passi-di-un-tour`) restano senza componenti nuovi: le `Tabs` con il
+numero e, sul passo che ha una voce di «che cosa manca», un'icona di `lucide-react` (`CircleAlert`) con il suo testo per i lettori di
+schermo.
 
 ## 7. Le domande per Carmine ⚖️
 

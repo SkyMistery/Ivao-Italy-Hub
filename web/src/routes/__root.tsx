@@ -3,10 +3,18 @@ import { Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 
 import { createBuildWatch } from '../app/newBuild';
 import { bootstrapQuery } from '../features/me/queries';
+import { offersTranslation } from '../shared/forms/translation';
+import { TranslationOffer } from '../shared/forms/TranslationOffer';
 import { useDivisionLanguage } from '../shared/i18n/useDivisionLanguage';
 import { setDateFormat } from '../shared/i18n/useMoment';
 import { DivisionTitle } from '../shared/seo/PageMetadata';
 import { NotFound, RouteError } from '../shared/ui';
+
+/**
+ * The trip of a Markdown field to the translator (design of phase 7, §4.4), handed to the forms from here so that `shared/`
+ * does not reach into `features/`; loaded only when somebody presses, so ProseMirror stays out of every form's bundle.
+ */
+const loadMarkdownTrip = () => import('../features/content/prose/travel');
 
 /**
  * The root of the route tree, and the only place the bootstrap is loaded.
@@ -78,7 +86,10 @@ function Root() {
 
   return (
     <DivisionTitle division={bootstrap.division}>
-      <Outlet />
+      {/* Whether a translated field offers «Translate from …» (design of phase 7, §4.1): the installation and the member. */}
+      <TranslationOffer loadTrip={offersTranslation(bootstrap) ? loadMarkdownTrip : null}>
+        <Outlet />
+      </TranslationOffer>
     </DivisionTitle>
   );
 }

@@ -8,12 +8,15 @@ import {
   H4,
   Input,
   Label,
+  PopoverContent,
+  PopoverRoot,
+  PopoverTrigger,
   Select,
   Subtle,
   Switch,
   Textarea,
 } from '@ivao/atmosphere-react';
-import { ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
   Controller,
@@ -29,12 +32,15 @@ import {
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { z } from 'zod';
 
+import { parseMoment, writeMoment } from '../i18n/parseMoment';
 import { formatMoment } from '../i18n/useMoment';
 import { ICON_NAMES } from '../icons';
 import { iconGlyph } from '../icons/glyphs';
 import { MediaPicker, type MediaLibraryQuery } from '../ui/MediaPicker';
 import { narrowLibrary, picturesOnly } from '../ui/narrowLibrary';
 
+import { BusyCalendar } from './BusyCalendar';
+import type { FormCalendar } from './busy';
 import { LocaleFields } from './LocaleFields';
 import { LocaleTabs } from './LocaleTabs';
 import { ProblemAlert } from './ProblemAlert';
@@ -45,10 +51,11 @@ import {
   filesToChoose,
   readFields,
   whereDrawn,
+  choiceItem,
   withUnwrittenBlanks,
   type FieldNode,
 } from './schema';
-import { slugify } from './slug';
+import { readSource, slugify } from './slug';
 import { Suggest } from './Suggest';
 import { useProblemDetails } from './useProblemDetails';
 
@@ -79,6 +86,14 @@ interface FormEnvironment {
   suggestSearching?: boolean | undefined;
   /** What a `creatable` field draws under its boxes to make a new value, and tick it (`choose`). */
   createChoice?: ((field: string, choose: (value: string) => void) => React.ReactNode) | undefined;
+  /** What a `calendar: true` date field draws its free and busy days with. */
+  calendar?: FormCalendar | undefined;
+  /**
+   * A box that holds a text which is not a value yet says so here, with the words of its refusal, and takes it back with null
+   * (`BusyInstant`). While one is said, the form saves nothing: the refusal is put back on its field at every submit, since the
+   * schema only sees the value the box held before, and would let it through.
+   */
+  unreadable: (path: string, message: string | null) => void;
   /** How many times the form has taken the row again (`useNewerRow`). */
   rowsTaken: number;
 }
@@ -113,6 +128,7 @@ export function SchemaForm<TValues extends Record<string, unknown>>({
   onSuggestSearch,
   suggestSearching,
   createChoice,
+  calendar,
 }: {
   schema: z.ZodType<TValues, TValues>;
   defaults: TValues;
@@ -186,6 +202,12 @@ export function SchemaForm<TValues extends Record<string, unknown>>({
    * screen that gives nothing leaves the field as it always was.
    */
   createChoice?: (field: string, choose: (value: string) => void) => React.ReactNode;
+  /**
+   * The ninth extension of the generator (note 2026-11-18-il-calendario-libero-e-occupato): what a `calendar: true` date field
+   * draws its free and busy days with — the division's calendar vocabulary, from the bootstrap, and the row being written, so
+   * that its own entry does not occupy its own date. A form with such a field and nothing here throws, and says why.
+   */
+  calendar?: FormCalendar;
 }) {
   const { t } = useTranslation();
   // A saved value comes back without the fields its save left out: they are put back empty, or a translated one would
@@ -200,6 +222,9 @@ export function SchemaForm<TValues extends Record<string, unknown>>({
     mode: onChange === undefined ? 'onSubmit' : 'onChange',
   });
   const rowsTaken = useNewerRow(form, opened, onChange !== undefined);
+  // The boxes holding a text that is not a value yet (`FormEnvironment.unreadable`): one map for the life of the form, read and
+  // written only by handlers, never while drawing.
+  const [unreadable] = useState(() => new Map<string, string>());
   const fields = readFields(schema);
   const problem = useProblemDetails(form, (field) => whereDrawn(fields, field, form.getValues()));
   const env: FormEnvironment = {
@@ -211,6 +236,14 @@ export function SchemaForm<TValues extends Record<string, unknown>>({
     onSuggestSearch,
     suggestSearching,
     createChoice,
+    calendar,
+    unreadable: (path, message) => {
+      if (message === null) {
+        unreadable.delete(path);
+      } else {
+        unreadable.set(path, message);
+      }
+    },
     rowsTaken,
   };
 
@@ -224,6 +257,15 @@ export function SchemaForm<TValues extends Record<string, unknown>>({
 
   const submit = form.handleSubmit(async (values) => {
     if (onSubmit === undefined) {
+      return;
+    }
+
+    // A box holding a text that is not a date (the review of #538, finding 2): the schema passed the value it held before, so the
+    // refusal goes back on the field and nothing is sent — Enter, the button and a button elsewhere alike.
+    if (unreadable.size > 0) {
+      for (const [path, message] of unreadable) {
+        form.setError(path as never, { type: 'manual', message }, { shouldFocus: true });
+      }
       return;
     }
 
@@ -624,7 +666,7 @@ function useProposedSlugs<TValues extends Record<string, unknown>>(
         continue;
       }
 
-      const proposal = slugify(readSource(values[source], defaultLocale));
+      const proposal = slugify(readSource(values[source], defaultLocale), field.meta.slugMaxLength);
       // A path keeps its prefix only once there is something to prefix: an address that showed its
       // leading slash before the title had a letter in it would be a field that fills itself with
       // punctuation.
@@ -635,37 +677,6 @@ function useProposedSlugs<TValues extends Record<string, unknown>>(
       }
     }
   }, [fields, values, defaultLocale, form]);
-}
-
-/**
- * The text a proposal reads. A translated source is read in the default language of the division,
- * which is the language the address is published in; the first language that has anything written
- * in it stands in while that one is still empty, so a title written in Italian first still proposes
- * something rather than nothing.
- */
-function readSource(value: unknown, defaultLocale: string | undefined): string {
-  if (typeof value === 'string') {
-    return value;
-  }
-
-  if (typeof value !== 'object' || value === null) {
-    return '';
-  }
-
-  const translations = value as Record<string, unknown>;
-  const preferred = defaultLocale === undefined ? undefined : translations[defaultLocale];
-
-  if (typeof preferred === 'string' && preferred.trim() !== '') {
-    return preferred;
-  }
-
-  for (const written of Object.values(translations)) {
-    if (typeof written === 'string' && written.trim() !== '') {
-      return written;
-    }
-  }
-
-  return '';
 }
 
 /**
@@ -812,6 +823,8 @@ function Field({ node, name = node.path, env }: { node: FieldNode; name?: string
           error={error}
           locale={i18n.language}
           timezone={env.division?.timezone}
+          calendar={env.calendar}
+          unreadable={env.unreadable}
           rowsTaken={env.rowsTaken}
         />
       );
@@ -839,7 +852,10 @@ function Field({ node, name = node.path, env }: { node: FieldNode; name?: string
                   // The labels are the caller's, already in the language on screen. For a set only
                   // known at runtime — the permission catalogue, which depends on the modules
                   // installed — the label *is* the value, and that is what `choices` hands over.
-                  items={[...(node.optional ? [{ value: NO_CHOICE, label: none }] : []), ...choices]}
+                  items={[
+                    ...(node.optional ? [{ value: NO_CHOICE, label: none }] : []),
+                    ...choices.map(choiceItem),
+                  ]}
                 />
               )}
             />
@@ -1521,6 +1537,8 @@ function Instant({
   error,
   locale,
   timezone,
+  calendar,
+  unreadable,
   rowsTaken,
 }: {
   node: Extract<FieldNode, { kind: 'instant' }>;
@@ -1530,6 +1548,8 @@ function Instant({
   error: string | undefined;
   locale: string;
   timezone: string | undefined;
+  calendar: FormCalendar | undefined;
+  unreadable: FormEnvironment['unreadable'];
   rowsTaken: number;
 }) {
   const { t } = useTranslation();
@@ -1538,6 +1558,37 @@ function Instant({
     throw new Error(
       `SchemaForm draws the instant at "${node.path}" only when it is given division.timezone: ` +
         'a UTC time with nothing beside it is a time somebody has to convert in their head.',
+    );
+  }
+
+  if (node.calendar) {
+    if (calendar === undefined) {
+      throw new Error(
+        `SchemaForm draws the date at "${node.path}" on the free and busy calendar only when it is given calendar: ` +
+          "the division's vocabulary, from the bootstrap, is what the colours and the legend come from.",
+      );
+    }
+
+    return (
+      <Row id={name} label={label} hint={hint} error={error}>
+        <HeldField
+          name={name}
+          rowsTaken={rowsTaken}
+          render={(held, field) => (
+            <BusyInstant
+              id={name}
+              label={label}
+              iso={typeof held === 'string' ? held : ''}
+              field={field}
+              node={node}
+              locale={locale}
+              timezone={timezone}
+              calendar={calendar}
+              unreadable={unreadable}
+            />
+          )}
+        />
+      </Row>
     );
   }
 
@@ -1588,6 +1639,152 @@ function Instant({
         }}
       />
     </Row>
+  );
+}
+
+/**
+ * A date chosen on the free and busy calendar (note 2026-11-18-il-calendario-libero-e-occupato): a box where the date is
+ * written by hand in the division's order — `31/10/2026 14:05`, UTC — and read back with `parseMoment`, and beside it the
+ * button that opens the picker. What the box holds is a text until it is read: a text that is not a date says so under the box
+ * and changes nothing, and Enter does not save it. The value stays the ISO UTC instant every other instant field holds.
+ */
+function BusyInstant({
+  id,
+  label,
+  iso,
+  field,
+  node,
+  locale,
+  timezone,
+  calendar,
+  unreadable,
+}: {
+  id: string;
+  label: string;
+  iso: string;
+  field: ControllerRenderProps;
+  node: Extract<FieldNode, { kind: 'instant' }>;
+  locale: string;
+  timezone: string | undefined;
+  calendar: FormCalendar;
+  unreadable: FormEnvironment['unreadable'];
+}) {
+  const { t } = useTranslation();
+  const { setError, clearErrors } = useFormContext();
+  const shown = iso === '' ? '' : writeMoment(iso, node.withTime);
+  // What is being written, while it is being written; the value's own text otherwise, so a value set by the picker shows.
+  const [typing, setTyping] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  // Nothing unread in the box any more: the field's refusal goes, and the form may save again.
+  const settle = () => {
+    if (refused) {
+      setRefused(false);
+      unreadable(id, null);
+      clearErrors(id);
+    }
+  };
+
+  // Read what was written: a date is held, nothing written clears the field, anything else is refused on the field — with the
+  // core's words, from its language files — and stops the save until it is corrected (the review of #538, finding 2).
+  const commit = (): boolean => {
+    if (typing === null) {
+      return true;
+    }
+
+    const read = parseMoment(typing, node.withTime);
+    if (read === null) {
+      const message = t(node.withTime ? 'form.busy.unreadableMoment' : 'form.busy.unreadableDay', {
+        example: writeMoment('2026-10-31T14:05:00Z', node.withTime),
+      });
+      setRefused(true);
+      unreadable(id, message);
+      setError(id, { type: 'manual', message });
+      return false;
+    }
+
+    settle();
+    setTyping(null);
+    field.onChange(read);
+    return true;
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id={id}
+          className="max-w-xs tabular-nums"
+          value={typing ?? shown}
+          placeholder={writeMoment(new Date().toISOString().slice(0, 13) + ':00:00Z', node.withTime)}
+          aria-invalid={refused || undefined}
+          onChange={(event) => {
+            setTyping(event.target.value);
+          }}
+          onBlur={() => {
+            commit();
+            field.onBlur();
+          }}
+          onKeyDown={(event) => {
+            // Enter saves the form: what was written is read first, and a text that is not a date saves nothing.
+            if (event.key === 'Enter' && !commit()) {
+              event.preventDefault();
+            }
+          }}
+        />
+        <PopoverRoot open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={`${t('form.busy.open')} (${label})`}
+            >
+              <CalendarDays aria-hidden className="size-4" />
+            </Button>
+          </PopoverTrigger>
+          {/* A month, its legend and twenty-four hours are taller than the room left above or below a field low on the
+              screen: the picker scrolls inside the height the popover has, rather than leaving the window. */}
+          <PopoverContent
+            align="start"
+            collisionPadding={8}
+            className="max-h-(--radix-popover-content-available-height) w-auto max-w-[min(100vw-2rem,24rem)] overflow-y-auto"
+          >
+            <BusyCalendar
+              value={iso}
+              withTime={node.withTime}
+              calendar={calendar}
+              onPick={(picked) => {
+                settle();
+                setTyping(null);
+                field.onChange(picked);
+                // The picker answers once it has the whole value: the day of a date, the day and the hour of an instant.
+                setOpen(false);
+              }}
+            />
+          </PopoverContent>
+        </PopoverRoot>
+        {node.optional && iso !== '' ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`${t('form.clearDate')} (${label})`}
+            onClick={() => {
+              settle();
+              setTyping(null);
+              field.onChange(undefined);
+            }}
+          >
+            {t('form.clearDate')}
+          </Button>
+        ) : null}
+      </div>
+      {node.withTime && iso !== '' && timezone !== undefined ? (
+        <Subtle className="tabular-nums">{localTime(iso, locale, timezone)}</Subtle>
+      ) : null}
+    </div>
   );
 }
 

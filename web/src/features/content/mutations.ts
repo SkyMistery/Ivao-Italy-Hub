@@ -101,6 +101,8 @@ export function emptyContent(
   locales: readonly string[],
   kind: ContentKind = 'Page',
   isTemplate = false,
+  /** The page it starts under, for a page made from the tree of the site (design 13 §3.2). */
+  parentId?: number,
 ): ContentFormValues {
   return {
     kind,
@@ -110,7 +112,7 @@ export function emptyContent(
     // that only takes effect when somebody publishes.
     visibility: 'Staff',
     isTemplate,
-    parentId: '',
+    parentId: parentId === undefined ? '' : String(parentId),
     title: emptyLocalized(locales),
     summary: emptyLocalized(locales),
     seo: emptySeo(locales),
@@ -325,11 +327,18 @@ export function useCreateFromTemplate() {
       slug: string;
       /** The page it sits under; null at the top of the site. */
       parentId: number | null;
+      /** The title of the new row, which its slug was born from (design 13 §4.1); null keeps the template's. */
+      title: Record<string, string> | null;
     }): Promise<ContentDetailDto> =>
       unwrap(
         await api.POST('/api/content/from-template/{templateId}', {
           params: { path: { templateId: request.templateId } },
-          body: { ownerDepartment: request.ownerDepartment, slug: request.slug, parentId: request.parentId },
+          body: {
+            ownerDepartment: request.ownerDepartment,
+            slug: request.slug,
+            parentId: request.parentId,
+            ...(request.title === null ? {} : { title: request.title }),
+          },
         }),
       ),
     onSuccess: async () => {

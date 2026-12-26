@@ -54,7 +54,11 @@ export function TourCards({ tours }: { tours: readonly TourCard[] }) {
   const started = new Map((mine.data?.tours ?? []).map((row) => [row.tourId, row]));
 
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    // Container queries on the column the cards stand in, at the widths of `sm` and `lg` (40 and 64 rem): the cards are also
+    // a block, and a side band of 20 rem took three columns of them at 1700 pixels of window (phase 7, §5.4). On the
+    // module's own screen the column is the layout's, the window less its padding, so the two and three columns arrive
+    // 32 pixels of window later than they did (672 and 1056 instead of 640 and 1024).
+    <div className="grid grid-cols-1 gap-6 @view-sm:grid-cols-2 @min-[64rem]:grid-cols-3">
       {tours.map((tour) => {
         const progress = started.get(tour.id);
 

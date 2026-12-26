@@ -71,6 +71,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Translate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/notifications": {
         parameters: {
             query?: never;
@@ -1338,6 +1354,22 @@ export interface paths {
         put: operations["CalendarUpdate"];
         post?: never;
         delete: operations["CalendarDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/calendar/busy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["CalendarBusy"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2711,6 +2743,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["FlightOpsTourReadyProblems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/flightops/tours/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FlightOpsTourPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4798,6 +4846,7 @@ export interface components {
                 [key: string]: string;
             };
             colour: string;
+            blocks: boolean;
         };
         /**
          * @description SiteDepartment is the department the site itself belongs to: its menu, its
@@ -4883,6 +4932,7 @@ export interface components {
         BootstrapRegistries: {
             blocks: components["schemas"]["BootstrapBlock"][];
             permissions: components["schemas"]["BootstrapPermissionName"][];
+            screens: components["schemas"]["BootstrapScreen"][];
         };
         /**
          * @description The bootstrap payload. Menu entries are translation keys, never text: the server does not know
@@ -4896,8 +4946,19 @@ export interface components {
             navigation: components["schemas"]["BootstrapNavigation"];
             registries: components["schemas"]["BootstrapRegistries"];
             calendarKinds: components["schemas"]["BootstrapCalendarKind"][];
+            translation: boolean;
             version: string;
             commit: null | string;
+        };
+        /**
+         * @description One page of the site written in code (SiteScreen): where it is, the key of its name and who it is for. The
+         *     browser shows these in the tree of the site and offers them wherever an address of the site is chosen (design 13 §3.1).
+         *     Not sensitive: the list is in the source of every fork, minus the modules this division switched off.
+         */
+        BootstrapScreen: {
+            path: string;
+            titleKey: string;
+            visibility: components["schemas"]["Visibility"];
         };
         BootstrapUser: {
             /** Format: int32 */
@@ -4912,6 +4973,33 @@ export interface components {
             departments: string[];
             firs: string[];
             tokenAudiences: string[];
+        };
+        /**
+         * @description One stretch of time the calendar says is taken, as the date picker draws it: already widened by the rules of
+         *     (DateTime StartsAtUtc, DateTime EndsAtUtc) CalendarBusy.Occupies(DateTime startsAtUtc, DateTime? endsAtUtc, bool allDay), so the browser draws what the server refuses and nothing else.
+         */
+        CalendarBusyDto: {
+            /**
+             * Format: date-time
+             * @description The first moment taken.
+             */
+            startsAtUtc: string;
+            /**
+             * Format: date-time
+             * @description The first moment free again.
+             */
+            endsAtUtc: string;
+            /** @description An entry of the whole day. */
+            allDay: boolean;
+            /** @description The kind of the entry, the key the legend and its colour come from. */
+            kind: string;
+            /** @description Whether the kind takes these hours from the picker (bool CalendarKind.Blocks). */
+            blocks: boolean;
+            /** @description What the entry is called, in the languages of the division. */
+            title: components["schemas"]["LocalizedOfstring"];
+            kindLabel: null | components["schemas"]["LocalizedOfstring"];
+            /** @description See KindLabel. */
+            kindColour: null | string;
         };
         /**
          * @description The same entry as the form loads it, with the audit trail.
@@ -4954,6 +5042,7 @@ export interface components {
             /** Format: int32 */
             sort: number;
             isActive: boolean;
+            blocks: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: int32 */
@@ -4975,6 +5064,7 @@ export interface components {
             /** Format: int32 */
             sort: number;
             isActive: boolean;
+            blocks: boolean;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -4992,6 +5082,8 @@ export interface components {
             isActive: boolean;
             /** Format: date-time */
             rowVersion: string;
+            /** @default false */
+            blocks: boolean;
         };
         /**
          * @description One calendar entry as a list shows it.
@@ -5404,7 +5496,10 @@ export interface components {
         ContentFromTemplateRequest: {
             /** @description The department the page belongs to. */
             ownerDepartment: components["schemas"]["Department"];
-            /** @description The last segment of its address. */
+            /**
+             * @description The last segment of its address: born from Title in the browser, and written by
+             *                 hand only by whoever holds `Content.Approve` (design 13 §4.1, the maintainer's answer on #554).
+             */
             slug: string;
             /**
              * Format: int64
@@ -5412,6 +5507,10 @@ export interface components {
              *                 2026-09-13-contenuti-centralizzati, 3.7).
              */
             parentId?: null | number;
+            /** @description The title of the new row, which its slug is born from; null keeps the template's. */
+            title?: {
+                [key: string]: string;
+            };
         };
         /**
          * @description What an editorial row is. One table for all three (plan section 9.3).
@@ -5455,16 +5554,32 @@ export interface components {
             updatedAt: string;
         };
         /**
-         * @description One page of the site as the tree a new page is put into sees it: where it is, and what it is
-         *     called. No body, no status, no department's business: an address is a public fact.
+         * @description One page of the site as its tree shows it (design `13-design-struttura-del-sito.md` §3.2): where it is, what it is
+         *     called, whose it is and who reads it — what a page online already says to whoever reads it — and, for a page this reader
+         *     may edit, its state. No body.
          */
         ContentPageNodeDto: {
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description The row.
+             */
             id: number;
+            /** @description Its whole address, without the leading slash: `about/team`. */
             path: string;
+            /** @description The title the site shows: the published version's for a page online, the draft's otherwise. */
             title: components["schemas"]["LocalizedOfstring"];
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description How many levels down it sits, from 1 at the top of the site to 3.
+             */
             depth: number;
+            /** @description The department that writes it. */
+            ownerDepartment: components["schemas"]["Department"];
+            /** @description Who reads it. */
+            visibility: components["schemas"]["Visibility"];
+            status: null | components["schemas"]["PublishStatus"];
+            /** @description Whether the one handler lets the reader edit it: the tree offers to open it only then. */
+            mayEdit: boolean;
         };
         /**
          * @description What stands between a row and the public, asked before anybody presses publish.
@@ -5550,11 +5665,11 @@ export interface components {
              */
             rowVersion?: null | string;
         };
-        /** @description What the settings of the content say: the page of the staff that describes how the division writes. */
+        /** @description What the settings of the content say: the two pages of the staff the editor names. */
         ContentSettingsDto: {
             /**
              * Format: int64
-             * @description The page chosen, or null when none is.
+             * @description The page of the style chosen, or null when none is.
              */
             stylePageId: null | number;
             /**
@@ -5562,11 +5677,26 @@ export interface components {
              *     that the instructions for Claude leave the style out rather than promise a page their reader will never open.
              */
             stylePagePath: null | string;
+            /**
+             * Format: int64
+             * @description The page of the guide «How to make a page» chosen, or null when none is.
+             */
+            guidePageId: null | number;
+            /**
+             * @description Its address, read the same way: null when whoever asks cannot open it, so that the editor draws no link to a page
+             *     they would not reach.
+             */
+            guidePagePath: null | string;
         };
-        /** @description What the settings panel saves. Null takes the choice away. */
+        /**
+         * @description What the settings panel saves, the whole of it: a setting the body leaves null is taken away, like a field of a form
+         *     that is emptied.
+         */
         ContentSettingsWriteDto: {
             /** Format: int64 */
             stylePageId: null | number;
+            /** Format: int64 */
+            guidePageId: null | number;
         };
         /**
          * @description One address of the site that whoever asks can read online: a page, a news item or a document, with where it is, what it is
@@ -10076,7 +10206,10 @@ export interface components {
          * @enum {unknown}
          */
         ReportState: "Submitted" | "Accepted" | "Rejected";
-        /** @description A report the validator sent back «to modify», with the address of the form that corrects it. */
+        /**
+         * @description A report the validator sent back «to modify», with the address of the form that corrects it and what to correct: the note
+         *     to the pilot, which «to modify» always has (issue #387). Only ever the reader's own report, like the rest of this answer.
+         */
         ReportToFixDto: {
             /** Format: int64 */
             pirepId: number;
@@ -10088,6 +10221,7 @@ export interface components {
             arrivalIcao: string;
             /** Format: date-time */
             takeoffAt: string;
+            noteToPilot: null | string;
         };
         /**
          * @description What the check found of a report's items (§5.3): every item found, some, none, or a source that did not answer for some item — never a
@@ -11707,6 +11841,21 @@ export interface components {
          * @enum {unknown}
          */
         TransferStatus: "Pending" | "Approved" | "Refused" | "Withdrawn";
+        /** @description The translations, one per text asked, in the same order. */
+        TranslationDto: {
+            texts: string[];
+        };
+        /** @description What the browser asks to translate: a list of texts, from one language of the division to another. */
+        TranslationRequestDto: {
+            /** @description The language the texts are written in. */
+            from: string;
+            /** @description The language they are wanted in. */
+            to: string;
+            /** @description `plain` for a field of words, `html` for a Markdown field, which travels as HTML (§4.4). */
+            format: string;
+            /** @description The texts, in the order the answer keeps. */
+            texts: string[];
+        };
         /** @description What the staff send to take a booking not flown out of its pilot's record (§3.7): why. */
         UnflownExcuse: {
             note: null | string;
@@ -11912,6 +12061,64 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Translate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranslationRequestDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -14985,6 +15192,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CalendarBusy: {
+        parameters: {
+            query?: {
+                fromUtc?: string;
+                toUtc?: string;
+                exceptModule?: string;
+                exceptId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarBusyDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };
@@ -19626,6 +19867,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TourReadyProblemsDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FlightOpsTourPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicTourDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Not Found */

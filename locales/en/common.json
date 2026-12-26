@@ -18,6 +18,7 @@
   },
   "nav": {
     "home": "Home",
+    "menu": "Menu",
     "staff": "Staff",
     "modules": "Modules",
     "sidebar": {
@@ -123,6 +124,17 @@
   "form": {
     "empty": "Empty",
     "copyFrom": "Copy from {{language}}",
+    "translate": {
+      "from": "Translate from {{language}}",
+      "pending": "Translating…",
+      "privacy": "The text is sent to Microsoft Translator to be translated.",
+      "leftOut": "The field changed while the translation was coming, so it was left out: translate again if you want it.",
+      "replace": {
+        "title": "Replace what is written in {{language}}?",
+        "description": "The translation from {{source}} takes the place of the text in {{language}}. Nothing is saved until you save the form.",
+        "confirm": "Translate and replace"
+      }
+    },
     "markdown": {
       "bar": "Text formatting",
       "bold": "Bold (Ctrl+B)",
@@ -148,6 +160,23 @@
     "removeEntry": "Remove",
     "entry": "Item {{number}}",
     "clearDate": "Remove the date",
+    "busy": {
+      "open": "Choose on the calendar",
+      "free": "Free",
+      "busyDay": "busy: {{kinds}}",
+      "blockedDay": "blocked all day",
+      "busyHour": "busy: {{kinds}}",
+      "blockedHour": "blocked",
+      "blocks": "blocks",
+      "legend": "Legend",
+      "hours": "Hours (UTC)",
+      "allDay": "All day",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "unknown": "What is busy could not be read: the calendar shows every day as free.",
+      "unreadableMoment": "This is not a date and time. Write it like {{example}}, in UTC.",
+      "unreadableDay": "This is not a date. Write it like {{example}}."
+    },
     "submitHint": "Press Enter to save.",
     "submitHintOneLine": "Press Enter in a one-line field to save.",
     "moveUp": "Move up",
@@ -396,6 +425,7 @@
           "picture": "Picture",
           "icon": "Icon",
           "happensAt": "Happens at",
+          "meetsAt": "Meets at (free and busy)",
           "expiresOn": "Expires on",
           "seo": "Sharing",
           "seo.title": "Title",
@@ -489,7 +519,9 @@
       "supersededById": "Replaced by",
       "showFooter": "Show the footer (version, date, publisher, print)",
       "parentId": "Under the page",
-      "collections": "Collections"
+      "collections": "Collections",
+      "path": "Address",
+      "source": "Kind of page"
     },
     "options": {
       "kind": {
@@ -517,6 +549,10 @@
       },
       "parentId": {
         "none": "At the top of the site"
+      },
+      "source": {
+        "Page": "Page",
+        "Screen": "Page of the application"
       }
     },
     "section": {
@@ -569,7 +605,11 @@
         "allowedBlocks": "Nothing ticked means any block."
       },
       "keyIs": "Key: {{key}} — written once, so that the pages made from this template keep matching this section.",
-      "howToDivide": "To put things side by side, use the columns; for a part inside this section, a row; to group things, the Tabs or the Questions."
+      "howToDivide": "To put things side by side, use the columns; for a part inside this section, a row; to group things, the Tabs or the Questions.",
+      "inBand": {
+        "start": "This section stands in the band on the left: one column, as wide as the band, with data blocks only. It is seen from 1600 pixels up.",
+        "end": "This section stands in the band on the right: one column, as wide as the band, with data blocks only. It is seen from 1600 pixels up."
+      }
     },
     "editor": {
       "structure": "What this page is made of",
@@ -620,7 +660,6 @@
         "stopped": "Somebody else saved this page while you were editing it. Reload to see their version; what you changed since is not saved.",
         "leave": "Leave this page? The changes since the last save will be lost."
       },
-      "publishRefused": "This page cannot be published yet",
       "publishDialog": {
         "title": "Publish this version?",
         "description": "What is on screen is saved first, then shown to its readers. A line about what changed stays with the version, for the staff.",
@@ -693,6 +732,16 @@
       "publishMissing": "What is missing before this can be published",
       "undo": "Undo",
       "redo": "Redo",
+      "translateMissing": {
+        "button": "Translate what is missing",
+        "title": "Translate what is missing in {{language}}?",
+        "description_one": "One field, {{characters}} characters, from {{sources}}. The translation goes onto the page as one step you can undo: read it before publishing. Nothing is saved until the draft is.",
+        "description_other": "{{count}} fields, {{characters}} characters, from {{sources}}. The translation goes onto the page as one step you can undo: read it before publishing. Nothing is saved until the draft is.",
+        "nothing": "Every text of the page is written in {{language}}: there is nothing to translate.",
+        "confirm": "Translate",
+        "leftOut_one": "One field was written while the translation was coming, so it was left out.",
+        "leftOut_other": "{{count}} fields were written while the translation was coming, so they were left out."
+      },
       "page": "Page",
       "pickHint": "Pick a section or a block, on the page or in the outline, to change it here.",
       "panelWidth": {
@@ -707,6 +756,11 @@
       "rowBelow": "+ row below",
       "untitledRow": "Untitled row",
       "addHere": "+ Add here",
+      "write": {
+        "label": "The text of the block",
+        "empty": "Write here",
+        "missing": "Nothing in {{language}} yet — in {{other}}: “{{text}}”"
+      },
       "blankBlock": "{{block}} — nothing written yet. Fill it in on the right.",
       "dropHere": "Drop here",
       "tileWidth": {
@@ -724,7 +778,17 @@
       "resize": {
         "value": "{{value}}%",
         "hint": "On the page, the handle on its edge does the same. In a narrow column, on a phone for one, it takes the whole column."
-      }
+      },
+      "addBand": {
+        "start": "+ band on the left",
+        "end": "+ band on the right"
+      },
+      "bandsHint": "A side band stands beside the page on screens 1600 pixels wide and more, and is not there on a narrower one, on a phone or on paper. It holds data blocks only.",
+      "band": {
+        "start": "Band on the left",
+        "end": "Band on the right"
+      },
+      "notInABand": "A side band holds data blocks only."
     },
     "slugPlaceholder": "my-new-page",
     "hints": {
@@ -745,7 +809,10 @@
         "TooDeep": "This would be a fourth level. A page goes three levels deep at most, counting the pages under it.",
         "InvalidParent": "A page cannot go under this one.",
         "TopLevelNotAllowed": "Only the director and the web team put a page at the top of the site. Choose a page to put it under."
-      }
+      },
+      "takenNew": "Another page already has the address this title makes. Change the title, or take the free one.",
+      "takenFixed": "Another page already has this address here. The address is changed by whoever approves: choose another parent page, or ask them.",
+      "useSuggestion": "Use {{suggestion}}"
     },
     "review": {
       "title": "Approval",
@@ -881,13 +948,29 @@
       "title": "Settings of the content",
       "description": "They hold for the whole division.",
       "fields": {
-        "stylePageId": "Page of the division’s style"
+        "stylePageId": "Page of the division’s style",
+        "guidePageId": "Page of the guide «How to make a page»"
       },
       "hints": {
-        "stylePageId": "A published page that describes how the division writes: it goes at the end of the instructions «Download for Claude». The whole staff must be able to read it."
+        "stylePageId": "A published page that describes how the division writes: it goes at the end of the instructions «Download for Claude». The whole staff must be able to read it.",
+        "guidePageId": "A published page that explains how a page is made: the form of every page, news item and document links to it. The whole staff must be able to read it."
       },
       "none": "None",
       "saved": "Settings saved"
+    },
+    "guide": {
+      "link": "How to make a page",
+      "hint": "The guide for whoever writes, in a tab of its own"
+    },
+    "view": {
+      "label": "View",
+      "tree": "Tree of the site",
+      "list": "List"
+    },
+    "tree": {
+      "newHere": "New page here",
+      "noPagesUnder": "a page of the application has no pages under it",
+      "screensAreInTheTree": "The pages written into the application, such as the calendar or the tours, are shown in the tree of the site."
     }
   },
   "templates": {
@@ -1653,6 +1736,18 @@
         }
       }
     },
+    "siteMap": {
+      "label": "Site map",
+      "about": "The pages of the site and the screens of the application, each under the page it sits under. Everyone sees the ones they may open: a visitor the public pages, a member the members’ pages too, the staff theirs as well.",
+      "empty": "There is no page to show yet.",
+      "fields": {
+        "title": "Title",
+        "href": "Start from the page"
+      },
+      "hints": {
+        "href": "Empty: the whole site. A page: that page and the pages under it."
+      }
+    },
     "welcome": {
       "label": "Greeting",
       "about": "A greeting by name for whoever looks at the dashboard, with a message under it.",
@@ -1695,6 +1790,14 @@
         "contacts": "No new message in your departments.",
         "reviews": "No document is due for a review.",
         "drafts": "You have no drafts pending."
+      }
+    },
+    "bands": {
+      "start": "Column on the left",
+      "end": "Column on the right",
+      "composing": {
+        "start": "Band on the left — shown from 1600 px",
+        "end": "Band on the right — shown from 1600 px"
       }
     }
   },
@@ -2166,7 +2269,11 @@
       "colour": "Colour",
       "sort": "Order",
       "isActive": "In use",
+      "blocks": "Blocks the hours",
       "updatedAt": "Last change"
+    },
+    "hints": {
+      "blocks": "An entry of this kind takes its hours from whoever chooses a date on the calendar: they cannot be chosen, and the server refuses them."
     },
     "options": {
       "colour": {

@@ -19,6 +19,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MySqlConnector;
+using Quartz;
 using Xunit;
 
 namespace IvaoHub.IntegrationTests;
@@ -84,6 +85,11 @@ public sealed class EventsAfterTests(MariaDbFixture mariaDb) : IAsyncLifetime
         }));
         var token = TestContext.Current.CancellationToken;
         _since = DateTime.UtcNow.AddSeconds(-1);
+
+        // The host runs the job on its own schedule, with the real clock, at minute 7 of every hour: paused, the only runs are the
+        // test's (EventsAwardRulesTests, issue #576).
+        var scheduler = await _factory.Services.GetRequiredService<ISchedulerFactory>().GetScheduler(token);
+        await scheduler.PauseJob(new JobKey(EventsAfterJob.JobName), token);
 
         await EventsTestRows.ForgetAsync(_factory.Services, SlugStem, token);
 

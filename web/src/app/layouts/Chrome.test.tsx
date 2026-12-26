@@ -1,9 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
 import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
-import { beforeAll, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import englishCommon from '../../../../locales/en/common.json';
 import type { Bootstrap } from '../../shared/api/bootstrap';
@@ -71,8 +72,9 @@ const bootstrap: Bootstrap = {
     footer: [{ key: null, path: '/legal', label: { en: 'Legal' }, icon: null, children: [] }],
     staff: [],
   },
-  registries: { blocks: [], permissions: [] },
+  registries: { blocks: [], permissions: [], screens: [] },
   calendarKinds: [],
+  translation: false,
   version: '0.0.0-test',
   commit: null,
 };
@@ -388,4 +390,181 @@ test('the tagline is written in italics under the name, and each builder links t
     `${englishCommon.footer.builtBy} Ada (100001)${englishCommon.footer.listLastSeparator}Bo (100002)`,
     { normalizeWhitespace: false },
   );
+});
+
+/**
+ * The bar's two forms (note 2026-10-24-il-menu-del-sito-sul-telefono, issue #381): the row where it fits, the mark and
+ * «Menu» where it does not — measured on the bar, never at a width written in the code.
+ *
+ * jsdom lays nothing out, so the test says how wide things are: the bar has `room`, and the row asks for `ROW` while it
+ * is drawn (its search link is on the bar). The `ResizeObserver` of `setup.ts` never calls back; this one calls back
+ * when `resize` says the window changed, which is all the bar listens to.
+ */
+describe('the bar folds into «Menu» where its one row does not fit', () => {
+  const ROW = 1347;
+  let room = 1600;
+  const watching = new Set<() => void>();
+
+  const isTheBar = (element: Element) => element.matches('header > nav');
+  const unfolded = (bar: Element) => bar.querySelector('a[href^="/search"]') !== null;
+
+  function stubTheLayout() {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly call: () => void;
+        constructor(callback: ResizeObserverCallback) {
+          this.call = () => callback([], this);
+        }
+        observe() {
+          watching.add(this.call);
+        }
+        unobserve() {}
+        disconnect() {
+          watching.delete(this.call);
+        }
+      },
+    );
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+      return isTheBar(this) ? room : 0;
+    });
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+      if (!isTheBar(this)) return 0;
+      return unfolded(this) ? Math.max(ROW, room) : room;
+    });
+  }
+
+  function resize(width: number) {
+    room = width;
+    act(() => {
+      for (const call of [...watching]) call();
+    });
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    watching.clear();
+    room = 1600;
+  });
+
+  const menuButton = () => screen.queryByRole('button', { name: englishCommon.nav.menu });
+
+  test('the row where it fits, «Menu» where it does not, and the row again when the window widens', async () => {
+    stubTheLayout();
+    renderShell();
+    await screen.findByRole('heading', { name: 'A screen' });
+
+    resize(1600);
+    expect(screen.getByRole('link', { name: englishCommon.search.open })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: englishCommon.auth.login })).toBeInTheDocument();
+    expect(menuButton()).not.toBeInTheDocument();
+
+    // A phone, a tablet, a laptop of 1280 px: all narrower than the row.
+    for (const width of [375, 1024, 1280]) {
+      resize(width);
+      expect(menuButton()).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: englishCommon.search.open })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: englishCommon.auth.login })).not.toBeInTheDocument();
+    }
+
+    // Just short of what the row asked for stays folded; as wide as that, the row comes back.
+    resize(ROW - 1);
+    expect(menuButton()).toBeInTheDocument();
+    resize(ROW);
+    expect(menuButton()).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: englishCommon.auth.login })).toBeInTheDocument();
+  });
+
+  test("«Menu» holds the bar's entries, a parent as a submenu, then the tools and the sign-in", async () => {
+    stubTheLayout();
+    renderShell(
+      {
+        ...bootstrap,
+        division: { ...bootstrap.division, locales: ['en', 'it'] },
+        navigation: {
+          ...bootstrap.navigation,
+          public: [
+            ...bootstrap.navigation.public,
+            {
+              key: null,
+              path: '/training',
+              label: { en: 'Training' },
+              icon: null,
+              children: [
+                { key: null, path: '/training/exams', label: { en: 'Exams' }, icon: null, children: [] },
+              ],
+            },
+          ],
+        },
+      },
+      '/tours/xx-test/report?leg=2',
+    );
+    await screen.findByRole('heading', { name: 'A screen' });
+    resize(375);
+
+    const user = userEvent.setup();
+    await user.click(menuButton()!);
+    const menu = await screen.findByRole('menu');
+
+    expect(within(menu).getByRole('menuitem', { name: 'Home' })).toHaveAttribute('href', '/');
+    expect(within(menu).getByRole('menuitem', { name: 'About us' })).toHaveAttribute('href', '/about');
+    expect(within(menu).getByRole('menuitem', { name: englishCommon.search.open })).toHaveAttribute(
+      'href',
+      '/search?q=&page=1',
+    );
+    expect(within(menu).getByRole('menuitemradio', { name: 'English' })).toBeChecked();
+    expect(within(menu).getByRole('menuitem', { name: englishCommon.theme.toggle })).toBeInTheDocument();
+    // The sign-in comes back to where the visitor stands, as the row's does.
+    expect(within(menu).getByRole('menuitem', { name: englishCommon.auth.login })).toHaveAttribute(
+      'href',
+      '/auth/login?returnUrl=%2Ftours%2Fxx-test%2Freport%3Fleg%3D2',
+    );
+    expect(within(menu).queryByRole('menuitem', { name: englishCommon.nav.staff })).not.toBeInTheDocument();
+
+    // The theme item switches the theme and stores a theme: the select event must not reach `toggleTheme`, which would
+    // store it as the theme (found on the real hub).
+    const before = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    await user.click(within(menu).getByRole('menuitem', { name: englishCommon.theme.toggle }));
+    const after = before === 'dark' ? 'light' : 'dark';
+    expect(document.documentElement).toHaveClass(after);
+    expect(localStorage.getItem('theme')).toBe(after);
+    await user.click(menuButton()!);
+    const reopened = await screen.findByRole('menu');
+
+    // A parent is a submenu that opens on its own entry first, then its children: the bar's drop down.
+    const parent = within(reopened).getByRole('menuitem', { name: 'Training' });
+    expect(parent).toHaveAttribute('aria-haspopup', 'menu');
+    parent.focus();
+    await user.keyboard('{ArrowRight}');
+    const submenu = (await screen.findAllByRole('menu')).find((element) => element !== reopened)!;
+    expect(
+      within(submenu)
+        .getAllByRole('menuitem')
+        .map((item) => [item.textContent, item.getAttribute('href')]),
+    ).toEqual([
+      ['Training', '/training'],
+      ['Exams', '/training/exams'],
+    ]);
+  });
+
+  test('signed in, «Menu» offers the back office when the guard would let them in, the profile and the sign-out', async () => {
+    stubTheLayout();
+    renderShell(signedIn({ isStaff: true }));
+    await screen.findByRole('heading', { name: 'A screen' });
+    resize(375);
+
+    await userEvent.setup().click(menuButton()!);
+    const menu = await screen.findByRole('menu');
+
+    expect(within(menu).getByRole('menuitem', { name: englishCommon.nav.staff })).toHaveAttribute(
+      'href',
+      '/staff',
+    );
+    expect(within(menu).getByRole('menuitem', { name: 'Test Member' })).toHaveAttribute('href', '/me');
+    expect(within(menu).getByRole('menuitem', { name: englishCommon.auth.logout })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: englishCommon.auth.login })).not.toBeInTheDocument();
+    // One language: nothing to choose, so no choice is drawn.
+    expect(within(menu).queryByRole('menuitemradio')).not.toBeInTheDocument();
+  });
 });

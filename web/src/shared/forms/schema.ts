@@ -88,6 +88,13 @@ export interface FieldMeta {
   date?: boolean;
   /** An instant, held as ISO UTC and shown in UTC and in the time zone of the division. */
   datetime?: boolean;
+  /**
+   * On a `date` or `datetime` field: the date is chosen on the free and busy calendar of the division (note
+   * 2026-11-18-il-calendario-libero-e-occupato) — free days in green, busy ones with the colour of their kind, the hours an
+   * entry of a blocking kind takes not to be chosen — and written by hand in the division's order. Only where a date can be
+   * busy: the start of an event or of a session, never the opening of the bookings. The form is then given `calendar`.
+   */
+  calendar?: boolean;
   /** One small object per language. Set by `localizedObject()`, never written by hand. */
   localizedObject?: boolean;
   /**
@@ -145,6 +152,13 @@ export interface FieldMeta {
    */
   address?: boolean;
   /**
+   * An address a block frames, on a host of the allow list (`blocks/embedHosts.json`): the `url` of `video` and `embed`.
+   * The form draws it as any text; what it says is for the server, whose `FramedAddress` names the same field and refuses
+   * to publish an address the block would not frame (#524, note 2026-11-18-l-indirizzo-che-l-hub-non-incorpora).
+   * `app/blockFramedAddress.test.ts` holds the two halves together.
+   */
+  framed?: boolean;
+  /**
    * The callsign of an ATC position of the division (design of the editor, phase 3, §5.8): the station of a frequency table.
    * The positions are IVAO's rows, so whoever draws the form turns it into `suggestions` with `suggestAtcPositions`, each
    * carrying what choosing it copies into the fields beside it (`Suggestion.fills`). Still free text: a station IVAO does not
@@ -165,6 +179,12 @@ export interface FieldMeta {
    * shape of `slugFrom`, so that reading a schema stays reading one word per idea.
    */
   slugPrefix?: string;
+  /**
+   * Where the proposal is cut, for a field whose column has a limit and that may be **hidden**: a writer who cannot see
+   * the slug could never shorten a title that proposes one too long (design 13 §4.1, the review of #554, finding 2).
+   * The number is the server's, named where it is written.
+   */
+  slugMaxLength?: number;
   /**
    * An array of values out of `choices`, drawn as one checkbox each rather than as a repeatable
    * list. It is the difference between "pick several of a closed set" and "write as many of these
@@ -215,6 +235,35 @@ interface FieldCommon {
 export interface ChoiceOption {
   value: string;
   label: string;
+  /**
+   * Shown and not choosable: a choice the person should see is there, and why it cannot be taken is in its label — a
+   * page of the application among the pages a page may sit under (design `13-design-struttura-del-sito.md` §3.2).
+   */
+  disabled?: boolean;
+  /**
+   * How many steps right it is drawn, under the choice before it: a page under a page in the tree of the site (design 13
+   * §3.2). Drawn as padding of the item, never as spaces in its label — those would be read aloud, would stand in front of
+   * what the typeahead matches and would show in the closed select (the review of #550, item 6).
+   */
+  level?: number;
+}
+
+/**
+ * The padding of a choice a `level` to the right (`ChoiceOption.level`): the item's own `pl-8` plus a step of 1rem a level,
+ * written out because Tailwind sees only whole class names. A level past the last is drawn at the last.
+ */
+const CHOICE_LEVELS = ['', 'pl-12', 'pl-16'] as const;
+
+/**
+ * A choice as an item of a select: what it says and whether it may be taken, and its level as padding. Every select that
+ * draws `ChoiceOption`s draws them through this, so that `level` never reaches the page as an attribute.
+ */
+export function choiceItem({
+  level,
+  ...choice
+}: ChoiceOption): Omit<ChoiceOption, 'level'> & { className?: string } {
+  const padding = level === undefined ? '' : CHOICE_LEVELS[Math.min(level, CHOICE_LEVELS.length - 1)]!;
+  return padding === '' ? choice : { ...choice, className: padding };
 }
 
 /**
@@ -242,7 +291,7 @@ export type FieldNode =
   | ({ kind: 'localized' } & FieldCommon)
   | ({ kind: 'media'; category: string | null; pictures: boolean } & FieldCommon)
   | ({ kind: 'icon' } & FieldCommon)
-  | ({ kind: 'instant'; withTime: boolean } & FieldCommon)
+  | ({ kind: 'instant'; withTime: boolean; calendar: boolean } & FieldCommon)
   | ({ kind: 'localizedObject'; children: FieldNode[] } & FieldCommon)
   | ({ kind: 'object'; children: FieldNode[] } & FieldCommon)
   | ({ kind: 'list'; children: FieldNode[] } & FieldCommon);
@@ -1022,7 +1071,7 @@ function readField(schema: unknown, path: string): FieldNode {
   }
 
   if (meta.date === true || meta.datetime === true) {
-    return { kind: 'instant', ...common, withTime: meta.datetime === true };
+    return { kind: 'instant', ...common, withTime: meta.datetime === true, calendar: meta.calendar === true };
   }
 
   switch (def.type) {

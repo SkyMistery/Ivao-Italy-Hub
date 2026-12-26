@@ -5,6 +5,8 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
+  useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
@@ -24,10 +26,12 @@ import {
   SPANS,
   alignOf,
   columnsOf,
+  regionOf,
   spanOf,
   type Align,
   type BlockEnvelope,
   type Body,
+  type Region,
   type SectionEnvelope,
   type Span,
 } from './envelope';
@@ -39,7 +43,9 @@ import {
   type Picking,
   type SortableBinding,
 } from './picking';
+import { usePrinting } from './print';
 import { sizeOf, snapped } from './size';
+import { BlockWritingContext, type WritingState } from './writing';
 
 /**
  * Drawing a page. The same component renders the published version for a visitor and the draft in
@@ -178,23 +184,49 @@ export function ContentRenderer({
   media?: Readonly<Record<string, string>> | undefined;
   dashboard?: boolean;
 }) {
-  const page = (
-    // The container the sections measure themselves against: as wide as the page is given, which
-    // on the public site is the window and in the editor's preview is the width that was chosen.
-    <DashboardContext.Provider value={dashboard}>
-      <div className="@container flex flex-col">
-        <Siblings sections={body.sections} staff={staff} parent={null} />
-      </div>
+  const picking = usePicking();
+  const printing = usePrinting();
 
-      {/* ⚠️ After the container and not inside it (6 October 2026). Inside, the editor's preview
-          could stay empty for good: when the typefaces finished loading a moment after the first
-          draw, Chromium left every section of the container without a box — in the document, and
-          0 pixels tall — until something else redrew them. Measured on Chromium 151 and on Edge
-          154 with the processor slowed four times: 8 loads out of 8 empty with the invitation
-          inside, none out of 38 with it here; a visitor's page, which has no invitation, was never
-          empty. The invitation measures nothing, so it loses nothing by standing outside
-          (`decisions/2026-10-06-l-anteprima-vuota-dell-editor.md`; `e2e/full/preview.spec.ts`). */}
-      <AddSectionInvitation />
+  // The sections of the first level by where they stand (design of phase 7, §5.4): the page's, and each side band's. A
+  // dashboard has no bands (the server refuses one on anything but a page), and paper has none either.
+  const regions = dashboard ? { page: placedIn(body.sections), start: [], end: [] } : byRegion(body.sections);
+  const bands = !printing && (regions.start.length > 0 || regions.end.length > 0);
+
+  // The container the sections measure themselves against: as wide as the page is given, which on the public site is
+  // the window and in the editor's preview is the width that was chosen. With side bands, the middle column.
+  const middle = (
+    <div className="@container flex flex-col">
+      <Siblings placed={regions.page} staff={staff} parent={null} />
+    </div>
+  );
+
+  // ⚠️ After the container and not inside it (6 October 2026). Inside, the editor's preview could stay empty for good:
+  // when the typefaces finished loading a moment after the first draw, Chromium left every section of the container
+  // without a box — in the document, and 0 pixels tall — until something else redrew them. Measured on Chromium 151 and
+  // on Edge 154 with the processor slowed four times: 8 loads out of 8 empty with the invitation inside, none out of 38
+  // with it here; a visitor's page, which has no invitation, was never empty. The invitation measures nothing, so it
+  // loses nothing by standing outside (`decisions/2026-10-06-l-anteprima-vuota-dell-editor.md`; `e2e/full/preview.spec.ts`).
+  const invitation = <AddSectionInvitation />;
+
+  const page = (
+    <DashboardContext.Provider value={dashboard}>
+      {!bands ? (
+        <>
+          {middle}
+          {invitation}
+        </>
+      ) : picking !== null ? (
+        // While composing, the page in the middle is narrower than 1600 pixels, so the bands are drawn after it, each
+        // under its own label and at its own width (design of phase 7, §5.4).
+        <>
+          {middle}
+          {invitation}
+          <BandWhileComposing region="start" placed={regions.start} staff={staff} />
+          <BandWhileComposing region="end" placed={regions.end} staff={staff} />
+        </>
+      ) : (
+        <WithBands middle={middle} start={regions.start} end={regions.end} staff={staff} />
+      )}
     </DashboardContext.Provider>
   );
 
@@ -205,22 +237,137 @@ export function ContentRenderer({
   );
 }
 
+/** A section with its place among the sections of its parent, which is where an insertion before it goes. */
+interface Placed {
+  readonly section: SectionEnvelope;
+  readonly index: number;
+}
+
+const placedIn = (sections: readonly SectionEnvelope[]): Placed[] =>
+  sections.map((section, index) => ({ section, index }));
+
+/** The sections of the first level by where they stand, each with its place in the body: the page's, and each band's. */
+function byRegion(sections: readonly SectionEnvelope[]): Record<'page' | Region, Placed[]> {
+  const placed = placedIn(sections);
+
+  return {
+    page: placed.filter(({ section }) => regionOf(section) === null),
+    start: placed.filter(({ section }) => regionOf(section) === 'start'),
+    end: placed.filter(({ section }) => regionOf(section) === 'end'),
+  };
+}
+
 /**
- * The sections of one parent — the page's, or the rows of a section — drawn in order, and while
+ * The columns of a page with side bands: always three, the empty one standing where a band is missing, so that a page
+ * with one band is as wide as with two and stays centred under the header (master's review of #572; design of phase 7,
+ * §5.4, "three columns"). A literal class, Tailwind reads the source. ⚠️ `@view-bands:`, a container query on the renderer
+ * and not the window: under 1600 pixels of page there are no columns and no bands, and the page is the one it was.
+ */
+const BAND_COLUMNS = '@view-bands:grid-cols-[20rem_minmax(0,1fr)_20rem]';
+
+/**
+ * A page with its side bands (design of phase 7, §5.4), for a visitor: from 1600 pixels of page three columns, each band
+ * 20 rem wide, the page in the middle with its widths measured there — a `full` section from edge to edge of the middle
+ * column (answer 10) —, and each band kept in view while the page scrolls, scrolling by itself when it is longer than the
+ * window. Under 1600 pixels the bands are not drawn at all (answer 3), and on paper neither.
+ *
+ * ⚠️ The page comes first in the document and the bands after it, placed in their columns by the grid: a screen reader
+ * reads the page, and then what stands beside it, each band an `<aside>` with its name.
+ */
+function WithBands({
+  middle,
+  start,
+  end,
+  staff,
+}: {
+  middle: ReactNode;
+  start: readonly Placed[];
+  end: readonly Placed[];
+  staff: boolean;
+}) {
+  const { t } = useTranslation();
+
+  const band = (region: Region, placed: readonly Placed[], column: string) => (
+    <aside
+      aria-label={t(`blocks.bands.${region}`)}
+      data-band={region}
+      // ⚠️ `@max-view-bands:hidden`, not `hidden @view-bands:block`: Atmosphere's own utilities come after ours in the
+      // stylesheet, and its `.hidden` would win over any variant of ours that shows the band again (measured at 1700 px).
+      className={`scroll-thin sticky top-0 row-start-1 max-h-svh self-start overflow-y-auto @max-view-bands:hidden print:hidden ${column}`}
+    >
+      <Siblings placed={placed} staff={staff} parent={null} />
+    </aside>
+  );
+
+  return (
+    // The container the threshold is read on: the page as wide as it is given. `data-bands` is what lets the layout's column
+    // grow past the reading width to make room for the bands (`Shell`, `app/layouts/Chrome.tsx`); under the threshold the
+    // middle keeps the reading width it had (70 rem, the column of `max-w-6xl` less its padding), so the page is the one
+    // it was.
+    <div data-bands className="@container">
+      <div className={`@view-bands:grid @view-bands:items-start ${BAND_COLUMNS}`}>
+        <div className="mx-auto w-full max-w-[70rem] min-w-0 @view-bands:col-start-2 @view-bands:row-start-1 @view-bands:max-w-none">
+          {middle}
+        </div>
+        {start.length > 0 ? band('start', start, 'col-start-1') : null}
+        {end.length > 0 ? band('end', end, 'col-start-3') : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A band while a page is composed (design of phase 7, §5.4): after the page, under a label that says which band it is and
+ * from what width a visitor sees it, and as wide as a visitor will see it, so that what does not fit 20 rem shows here.
+ */
+function BandWhileComposing({
+  region,
+  placed,
+  staff,
+}: {
+  region: Region;
+  placed: readonly Placed[];
+  staff: boolean;
+}) {
+  const { t } = useTranslation();
+
+  if (placed.length === 0) {
+    return null;
+  }
+
+  return (
+    <div data-band={region} className="border-border border-t border-dashed px-4 pt-3 pb-4">
+      <p className="text-muted-foreground mb-2 text-xs font-medium">
+        {t(`blocks.bands.composing.${region}`)}
+      </p>
+      <div className="@container mx-auto flex w-full max-w-80 flex-col">
+        <Siblings placed={placed} staff={staff} parent={null} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The sections of one parent — the page's, a band's, or the rows of a section — drawn in order, and while
  * composing wrapped in what lets them be dragged among themselves (`Picking.SortableGroup`).
  */
 function Siblings({
   sections,
+  placed: given,
   staff,
   parent,
 }: {
-  sections: SectionEnvelope[];
+  /** The rows of a section. */
+  sections?: readonly SectionEnvelope[];
+  /** The sections of the first level that stand in one place — the page, or a band — with their places in the body. */
+  placed?: readonly Placed[];
   staff: boolean;
-  /** The section these are the rows of, and the number it goes by; `null` for the page's own. */
+  /** The section these are the rows of, and the number it goes by; `null` for the first level. */
   parent: { id: string; number: string } | null;
 }) {
   const picking = usePicking();
-  const views = sections.map((section, index) => (
+  const placed = given ?? placedIn(sections ?? []);
+  const views = placed.map(({ section, index }, position) => (
     <SectionView
       key={section.id}
       section={section}
@@ -228,20 +375,27 @@ function Siblings({
       place={{
         parent: parent?.id ?? null,
         index,
-        number: parent === null ? `${index + 1}` : `${parent.number}.${index + 1}`,
+        position,
+        number: parent === null ? `${position + 1}` : `${parent.number}.${position + 1}`,
+        region: parent === null ? regionOf(section) : null,
       }}
     />
   ));
   const Group = picking?.SortableGroup;
 
-  return Group === undefined ? views : <Group ids={sections.map((section) => section.id)}>{views}</Group>;
+  return Group === undefined ? views : <Group ids={placed.map(({ section }) => section.id)}>{views}</Group>;
 }
 
 /** Where a section stands among its siblings: what its label says, and what an insertion there asks for. */
 interface SectionPlace {
   readonly parent: string | null;
+  /** Its place among the sections of its parent: where a section inserted before it goes. */
   readonly index: number;
+  /** Its place among the ones drawn with it: on the first level, the page's or its band's. */
+  readonly position: number;
   readonly number: string;
+  /** The band a section of the first level stands in, and so the one a section inserted next to it is born in. */
+  readonly region: Region | null;
 }
 
 /**
@@ -421,8 +575,13 @@ function InsertBefore({ place }: { place: SectionPlace }) {
       })}
       // The first section of the page keeps inside its own edge, which the frame would cut. A row's stands
       // in the middle of the gap above it, clear of the row: a row is born with no air of its own.
-      placement={isRow ? '-top-5' : place.index === 0 ? 'top-0' : '-top-2'}
-      onInsert={(byKeyboard) => insert(place.parent ?? undefined, place.index, byKeyboard)}
+      placement={isRow ? '-top-5' : place.position === 0 ? 'top-0' : '-top-2'}
+      // In the band of the section it stands before, the way the bar's "section above" is; in the page, as it always was.
+      onInsert={(byKeyboard) =>
+        place.region === null
+          ? insert(place.parent ?? undefined, place.index, byKeyboard)
+          : insert(undefined, place.index, byKeyboard, place.region)
+      }
     />
   );
 }
@@ -537,8 +696,10 @@ function SectionView({
 
       {/* Above the places to insert while composing, so that what is in the section takes the pointer first
           (`InsertGap`). For a visitor there is nothing to be above. */}
+      {/* A section of a band is as wide as its band: the design decides it, and its own `width` means nothing there
+          (design of phase 7, §5.3). */}
       <div
-        className={`${dashboard ? WIDTH.full : WIDTH[section.width]} flex flex-col gap-6 ${
+        className={`${dashboard || place.region !== null ? WIDTH.full : WIDTH[section.width]} flex flex-col gap-6 ${
           picking === null ? '' : 'relative z-[1]'
         }`}
       >
@@ -958,6 +1119,26 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
   const { t } = useTranslation();
   const registration = registry.blocks.find((candidate) => candidate.type === block.type);
 
+  // Which of its texts is being written where the page draws it (design of phase 7, §3.3), and where the writer's bar goes.
+  // Only while the block is picked, and only where the editor hands a writer: let go of it, or a locked body, and nothing is.
+  const picked = picking?.selected === block.id;
+  const writes = picking?.Writer !== undefined && picking.onWrite !== undefined;
+  const [writing, setWriting] = useState<WritingState | null>(null);
+  const [writersBar, setWritersBar] = useState<HTMLElement | null>(null);
+  if (writing !== null && (!picked || !writes)) {
+    setWriting(null);
+  }
+
+  // The door of a block with nothing written in it (§3.5): its first text drawn takes the cursor. A block whose component
+  // has no text written in the page (a button, a picture) has none to take it, and goes back to its placeholder before the
+  // page is painted — its children's effects run before this one.
+  const claimed = useRef(false);
+  useLayoutEffect(() => {
+    if (writing !== null && writing.field === null && !claimed.current) {
+      setWriting(null);
+    }
+  }, [writing]);
+
   const content =
     registration === undefined ? (
       staff ? (
@@ -1011,17 +1192,36 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
     picking.selected === block.id ? (picking.actions?.({ kind: 'block', id: block.id }) ?? []) : [];
 
   // Nothing written in it yet: a placeholder in its place, so a block just added is seen to be
-  // there. Gone the moment something is written (`Picking.blank`).
+  // there. Gone the moment something is written (`Picking.blank`), and while somebody writes in it.
   const blank = picking.blank?.(block) ?? null;
   const shown =
-    blank === null ? (
+    blank === null || writing !== null ? (
       drawn
     ) : (
-      <div className="border-border text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm">
+      <div
+        data-blank=""
+        className="border-border text-muted-foreground flex items-center gap-2 rounded-md border border-dashed px-4 py-3 text-sm"
+      >
         {registration === undefined ? null : <registration.icon aria-hidden className="size-4 shrink-0" />}
         <span>{t('content.editor.blankBlock', { block: blank })}</span>
       </div>
     );
+
+  // What the `Written` texts of this block are told: which one is written, where its bar goes, and how to stop.
+  const blockWriting = {
+    block,
+    writing,
+    bar: writersBar,
+    claim: (field: string) => {
+      claimed.current = true;
+      setWriting((now) => (now !== null && now.field === null ? { field, at: null } : now));
+    },
+    stop: () => setWriting(null),
+  };
+
+  // The text a click landed on, when it is one the page writes (`Written`), of this block picked.
+  const textOf = (target: EventTarget): Element | null =>
+    writes && picked && target instanceof Element ? target.closest('[data-written]') : null;
 
   const draw = (draggable: SortableBinding | null) => (
     <div
@@ -1029,9 +1229,13 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
       {...(picking.selected === block.id ? { 'data-picked': '' } : {})}
       {...(draggable === null ? {} : { ref: draggable.setNodeRef, style: draggable.style })}
       className={`relative rounded-sm ${ring(picking, block.id)}`}
-      // A double click opens the block: picked, and the cursor in its first field.
+      // A double click opens the block: picked, and the cursor in its first field. On a text the page writes, the two
+      // clicks of it have already picked the block and put the cursor in the text (§3.3): it stays there.
       onDoubleClick={(event) => {
         event.stopPropagation();
+        if (textOf(event.target) !== null) {
+          return;
+        }
         picking.onOpen?.('block', block.id);
       }}
       // ⚠️ The **capture** phase, and both `preventDefault` and `stopPropagation`. A block is not
@@ -1040,24 +1244,63 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
       // of carrying whoever is composing out of the editor with unsaved changes — and stopping it
       // there is what leaves the section pickable by its own space. The bar of commands drawn on a
       // picked block is the one thing inside it that is meant to be clicked, and is let through.
+      //
+      // And a second road through (design of phase 7, §3.3): on a block already picked, a click on one of its texts the
+      // page writes starts writing there, at the point clicked, and a click on the placeholder of a block with nothing
+      // written in it starts in its first text; a click inside the writer is the writer's own, and goes on to it. The
+      // first click on a block still only picks it.
       onClickCapture={(event) => {
         if (event.target instanceof Element && event.target.closest('[data-chrome]') !== null) {
           return;
         }
 
+        const text = textOf(event.target);
+        if (text?.hasAttribute('data-writing') === true) {
+          event.stopPropagation();
+          return;
+        }
+
         stopClick(event);
+
+        const field = text?.getAttribute('data-written') ?? null;
+        if (field !== null) {
+          setWriting({ field, at: { x: event.clientX, y: event.clientY } });
+          return;
+        }
+
+        if (
+          writes &&
+          picked &&
+          blank !== null &&
+          event.target instanceof Element &&
+          event.target.closest('[data-blank]') !== null
+        ) {
+          claimed.current = false;
+          setWriting({ field: null, at: null });
+          return;
+        }
+
         picking.onPick('block', block.id);
       }}
     >
+      {/* ⚠️ The drawing first, the commands after it: both bars are out of the flow, so the order changes nothing on screen,
+          but a heading of Atmosphere drops its top margin only as the first child (`first:mt-0`), and a bar before it made
+          the heading jump down when the block was picked — and the second click of a double click land on nothing (§3.3). */}
+      <BlockWritingContext.Provider value={blockWriting}>{shown}</BlockWritingContext.Provider>
       {picking.selected === block.id ? (
-        <PickedBar
-          name={registration === undefined ? block.type : t(registration.editorLabelKey)}
-          actions={actions}
-          // A block nothing may be done to — one of a locked section — is not dragged either.
-          handle={actions.length === 0 ? undefined : draggable?.handle}
-        />
+        writing === null ? (
+          <PickedBar
+            name={registration === undefined ? block.type : t(registration.editorLabelKey)}
+            actions={actions}
+            // A block nothing may be done to — one of a locked section — is not dragged either.
+            handle={actions.length === 0 ? undefined : draggable?.handle}
+          />
+        ) : (
+          // While somebody writes, the writer's bar takes the place of the block's commands (§3.6): a block being written
+          // is not dragged.
+          <WritersBarSlot onSlot={setWritersBar} />
+        )
       ) : null}
-      {shown}
     </div>
   );
 
@@ -1069,6 +1312,63 @@ export function BlockView({ block, staff }: { block: BlockEnvelope; staff: boole
       {draw}
     </Draggable>
   );
+}
+
+/**
+ * Where the writer's bar goes (design of phase 7, §3.6): above the corner of the block and out of the flow, so nothing on the
+ * page moves when it appears, and the text being written is not under it.
+ *
+ * ⚠️ Unless there is no room above: the first block of the first section sits against the preview's frame, which clips, and
+ * the air above it is lower than the bar. Then the bar goes under the block. Measured on the block and on the nearest
+ * ancestor that clips, never on the bar's own place, which would move it back and forth.
+ */
+function WritersBarSlot({ onSlot }: { onSlot: (element: HTMLElement | null) => void }) {
+  const own = useRef<HTMLDivElement | null>(null);
+  const [below, setBelow] = useState(false);
+
+  useEffect(() => {
+    const slot = own.current;
+    const block = slot?.parentElement;
+    if (slot === null || block === null || block === undefined) {
+      return;
+    }
+
+    const observer = new ResizeObserver(() => {
+      const frame = clippingAncestor(block);
+      const room = block.getBoundingClientRect().top - Math.max(frame?.getBoundingClientRect().top ?? 0, 0);
+      setBelow(room < slot.offsetHeight + BAR_GAP);
+    });
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={(element) => {
+        own.current = element;
+        onSlot(element);
+      }}
+      data-chrome=""
+      className={`absolute right-2 z-40 max-w-[calc(100%-1rem)] ${
+        below ? 'top-[calc(100%+0.25rem)]' : 'bottom-[calc(100%+0.25rem)]'
+      }`}
+      onClick={(event) => event.stopPropagation()}
+    />
+  );
+}
+
+/** The gap between a block and the writer's bar, in pixels: the `0.25rem` of its classes. */
+const BAR_GAP = 4;
+
+/** The nearest ancestor that cuts what goes past its edge, if any. */
+function clippingAncestor(element: HTMLElement): HTMLElement | null {
+  for (let current = element.parentElement; current !== null; current = current.parentElement) {
+    const style = getComputedStyle(current);
+    if (/hidden|clip|auto|scroll/.test(`${style.overflowX} ${style.overflowY}`)) {
+      return current;
+    }
+  }
+  return null;
 }
 
 /** What says "this one". Two pixels away from the thing, so nothing on the page moves. */

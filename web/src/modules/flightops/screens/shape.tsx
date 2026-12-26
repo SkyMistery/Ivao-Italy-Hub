@@ -1,11 +1,11 @@
 import { Button } from '@ivao/atmosphere-react';
 import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
-import { SchemaForm, type ChoiceOption } from '../../../shared/forms';
+import { SchemaForm, describeProblem, type ChoiceOption } from '../../../shared/forms';
 import { useLocalized } from '../../../shared/i18n/useLocalized';
 import {
   DataList,
@@ -64,7 +64,7 @@ import {
   tourConstraintSchema,
   type OpenGoalKind,
   type TourConstraintKind,
-  type TourEditorTab,
+  type TourStep,
 } from '../schemas';
 
 import { NewButton } from './NewButton';
@@ -153,8 +153,65 @@ export function TabList<TRow extends { id: number }, TKey extends readonly unkno
   );
 }
 
-/** Hubs and rotations of a hub tour (design M2 §1.3). */
-export function TourHubsTab({ tour, editable }: { tour: TourDetailDto; editable: boolean }) {
+/**
+ * The rows a tour keeps from a kind it no longer has (#549, note 2026-11-22-le-righe-del-tipo-vecchio): the same list,
+ * with no "new" and, on each row, "delete" in place of "edit" — the server refuses to write them on this kind, and lets
+ * them go. Its refusal (a hub with rotations, a rotation with legs) is said above the list.
+ */
+function LeftoverList<TRow extends { id: number }, TKey extends readonly unknown[]>({
+  resource,
+  tourId,
+  columns,
+  query,
+  labels,
+}: {
+  resource: 'hubs' | 'rotations' | 'tour-constraints';
+  tourId: number;
+  columns: readonly ColumnSpec<TRow>[];
+  query: (search: ListSearch) => UseQueryOptions<Page<TRow>, Error, Page<TRow>, TKey>;
+  labels: string;
+}) {
+  const { t, i18n } = useTranslation();
+  const remove = useDeleteShapeRow(resource, tourId);
+  const refusal = describeProblem(remove.error, t, i18n.language);
+
+  return (
+    <>
+      {refusal === null ? null : <Notice tone="error" title={refusal} />}
+      <TabList
+        columns={columns}
+        query={query}
+        labels={labels}
+        edit={null}
+        create={null}
+        actions={(row) => (
+          <ConfirmDialog
+            triggerText={t('common.delete')}
+            title={t(`${labels}.delete.title`)}
+            description={t(`${labels}.delete.description`)}
+            confirmText={t('common.delete')}
+            disabled={remove.isPending}
+            onConfirm={() => remove.mutate(row.id)}
+          />
+        )}
+      />
+    </>
+  );
+}
+
+/**
+ * Hubs and rotations of a hub tour (design M2 §1.3); with `leftover`, those a tour keeps after its kind stopped being
+ * a hub one, to be deleted (#549).
+ */
+export function TourHubsTab({
+  tour,
+  editable,
+  leftover = false,
+}: {
+  tour: TourDetailDto;
+  editable: boolean;
+  leftover?: boolean;
+}) {
   const { t } = useTranslation();
   const base = `${TOURS}/${tour.id}`;
 
@@ -162,29 +219,51 @@ export function TourHubsTab({ tour, editable }: { tour: TourDetailDto; editable:
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h3 className="text-lg font-semibold">{t('flightops:hubs.title')}</h3>
-        <TabList
-          columns={hubColumns}
-          query={(search) => hubsQuery(tour.id, search)}
-          labels="flightops:hubs"
-          edit={editable ? (row) => `${base}/hubs/${row.id}` : null}
-          create={
-            editable ? <NewButton href={`${base}/hubs/new`} label={t('flightops:hubs.create')} /> : null
-          }
-        />
+        {leftover && editable ? (
+          <LeftoverList
+            resource="hubs"
+            tourId={tour.id}
+            columns={hubColumns}
+            query={(search) => hubsQuery(tour.id, search)}
+            labels="flightops:hubs"
+          />
+        ) : (
+          <TabList
+            columns={hubColumns}
+            query={(search) => hubsQuery(tour.id, search)}
+            labels="flightops:hubs"
+            edit={editable && !leftover ? (row) => `${base}/hubs/${row.id}` : null}
+            create={
+              editable && !leftover ? (
+                <NewButton href={`${base}/hubs/new`} label={t('flightops:hubs.create')} />
+              ) : null
+            }
+          />
+        )}
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="text-lg font-semibold">{t('flightops:rotations.title')}</h3>
-        <TabList
-          columns={rotationColumns}
-          query={(search) => rotationsQuery(tour.id, search)}
-          labels="flightops:rotations"
-          edit={editable ? (row) => `${base}/rotations/${row.id}` : null}
-          create={
-            editable ? (
-              <NewButton href={`${base}/rotations/new`} label={t('flightops:rotations.create')} />
-            ) : null
-          }
-        />
+        {leftover && editable ? (
+          <LeftoverList
+            resource="rotations"
+            tourId={tour.id}
+            columns={rotationColumns}
+            query={(search) => rotationsQuery(tour.id, search)}
+            labels="flightops:rotations"
+          />
+        ) : (
+          <TabList
+            columns={rotationColumns}
+            query={(search) => rotationsQuery(tour.id, search)}
+            labels="flightops:rotations"
+            edit={editable && !leftover ? (row) => `${base}/rotations/${row.id}` : null}
+            create={
+              editable && !leftover ? (
+                <NewButton href={`${base}/rotations/new`} label={t('flightops:rotations.create')} />
+              ) : null
+            }
+          />
+        )}
       </section>
     </div>
   );
@@ -228,35 +307,67 @@ export function TourCallsignsTab({ tour, editable }: { tour: TourDetailDto; edit
 }
 
 /**
- * The goal of an Open tour, and its filters and sequence rules (design M2 §2.6.1, note 2026-09-22-il-tour-open): the goal
- * is saved with the tour, the constraints are rows of their own.
+ * The goal of an Open tour (design M2 §2.6.1, note 2026-09-22-il-tour-open), saved with the tour: its route, in the
+ * editor's steps (design 11 §5).
  */
-export function TourOpenTab({ tour, editable }: { tour: TourDetailDto; editable: boolean }) {
+export function TourOpenGoal({ tour, editable }: { tour: TourDetailDto; editable: boolean }) {
   const { t } = useTranslation();
-  const base = `${TOURS}/${tour.id}`;
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold">{t('flightops:open.goal')}</h3>
-        <OpenGoalEditor tour={tour} editable={editable} />
-      </section>
-      <section className="flex flex-col gap-2">
-        <h3 className="text-lg font-semibold">{t('flightops:constraints.title')}</h3>
-        <p className="text-sm">{t('flightops:constraints.description')}</p>
+    <section className="flex flex-col gap-2">
+      <h3 className="text-lg font-semibold">{t('flightops:open.goal')}</h3>
+      <OpenGoalEditor tour={tour} editable={editable} />
+    </section>
+  );
+}
+
+/**
+ * The filters and sequence rules of an Open tour (design M2 §2.6.1), rows of their own: rules of how it is flown, so in
+ * the editor's step of the rules (design 11 §5). With `leftover`, those a tour keeps after it stopped being Open, to be
+ * deleted (#549).
+ */
+export function TourConstraints({
+  tour,
+  editable,
+  leftover = false,
+}: {
+  tour: TourDetailDto;
+  editable: boolean;
+  leftover?: boolean;
+}) {
+  const { t } = useTranslation();
+  const base = `${TOURS}/${tour.id}`;
+  const heading = useId();
+
+  return (
+    // Named by its heading: the step of the rules has other lists, and this one is found by its name.
+    <section aria-labelledby={heading} className="flex flex-col gap-2">
+      <h3 id={heading} className="text-lg font-semibold">
+        {t('flightops:constraints.title')}
+      </h3>
+      <p className="text-sm">{t('flightops:constraints.description')}</p>
+      {leftover && editable ? (
+        <LeftoverList
+          resource="tour-constraints"
+          tourId={tour.id}
+          columns={constraintColumns}
+          query={(search) => constraintsQuery(tour.id, search)}
+          labels="flightops:constraints"
+        />
+      ) : (
         <TabList
           columns={constraintColumns}
           query={(search) => constraintsQuery(tour.id, search)}
           labels="flightops:constraints"
-          edit={editable ? (row) => `${base}/constraints/${row.id}` : null}
+          edit={editable && !leftover ? (row) => `${base}/constraints/${row.id}` : null}
           create={
-            editable ? (
+            editable && !leftover ? (
               <NewButton href={`${base}/constraints/new`} label={t('flightops:constraints.create')} />
             ) : null
           }
         />
-      </section>
-    </div>
+      )}
+    </section>
   );
 }
 
@@ -374,7 +485,7 @@ export function ShapeFormPage({
   deleting,
 }: {
   labels: string;
-  tab: TourEditorTab;
+  tab: TourStep;
   isNew: boolean;
   children: (tour: TourDetailDto, back: () => void) => ReactNode;
   onDelete: (back: () => void) => void;
@@ -447,7 +558,7 @@ export function HubForm() {
   return (
     <ShapeFormPage
       labels="flightops:hubs"
-      tab="hubs"
+      tab="route"
       isNew={id === null}
       deleting={remove.isPending}
       onDelete={(back) => remove.mutate(id ?? 0, { onSuccess: back })}
@@ -463,7 +574,7 @@ export function HubForm() {
             back();
           }}
           submitLabel={t('common.save')}
-          secondaryAction={<Cancel href={`${TOURS}/${tour.id}?tab=hubs`} />}
+          secondaryAction={<Cancel href={`${TOURS}/${tour.id}?tab=route`} />}
         />
       )}
     </ShapeFormPage>
@@ -490,7 +601,7 @@ export function RotationForm() {
   return (
     <ShapeFormPage
       labels="flightops:rotations"
-      tab="hubs"
+      tab="route"
       isNew={id === null}
       deleting={remove.isPending}
       onDelete={(back) => remove.mutate(id ?? 0, { onSuccess: back })}
@@ -509,7 +620,7 @@ export function RotationForm() {
             back();
           }}
           submitLabel={t('common.save')}
-          secondaryAction={<Cancel href={`${TOURS}/${tour.id}?tab=hubs`} />}
+          secondaryAction={<Cancel href={`${TOURS}/${tour.id}?tab=route`} />}
         />
       )}
     </ShapeFormPage>
@@ -542,7 +653,7 @@ export function CallsignRuleForm() {
   return (
     <ShapeFormPage
       labels="flightops:callsigns"
-      tab="callsigns"
+      tab="rules"
       isNew={id === null}
       deleting={remove.isPending}
       onDelete={(back) => remove.mutate(id ?? 0, { onSuccess: back })}
@@ -558,7 +669,7 @@ export function CallsignRuleForm() {
             back();
           }}
           submitLabel={t('common.save')}
-          secondaryAction={<Cancel href={`${TOURS}/${current.id}?tab=callsigns`} />}
+          secondaryAction={<Cancel href={`${TOURS}/${current.id}?tab=rules`} />}
         />
       )}
     </ShapeFormPage>
@@ -592,7 +703,7 @@ export function TourConstraintForm() {
   return (
     <ShapeFormPage
       labels="flightops:constraints"
-      tab="open"
+      tab="rules"
       isNew={id === null}
       deleting={remove.isPending}
       onDelete={(back) => remove.mutate(id ?? 0, { onSuccess: back })}
@@ -620,7 +731,7 @@ export function TourConstraintForm() {
               back();
             }}
             submitLabel={t('common.save')}
-            secondaryAction={<Cancel href={`${TOURS}/${tour.id}?tab=open`} />}
+            secondaryAction={<Cancel href={`${TOURS}/${tour.id}?tab=rules`} />}
           />
         </div>
       )}

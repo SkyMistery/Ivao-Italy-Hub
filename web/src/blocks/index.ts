@@ -1,5 +1,5 @@
 export { BlockView, ContentRenderer } from './ContentRenderer';
-export type { PickAction, SortableBinding } from './picking';
+export type { PickAction, SortableBinding, WriterProps, WrittenMode } from './picking';
 export { PickingContext, newGesture, useLinksDisabled, usePicking, type Picking } from './picking';
 export { PrintContext, usePrinting } from './print';
 export {
@@ -31,6 +31,8 @@ export {
   newId,
   placedAt,
   readBody,
+  regionOf,
+  REGIONS,
   sectionSchema,
   spanOf,
   type Align,
@@ -38,11 +40,13 @@ export {
   type BlockEnvelope,
   type Body,
   type Layout,
+  type Region,
   type RenderMode,
   type SectionEnvelope,
   type Span,
 } from './envelope';
 export { carriesOldSize, sizeOf, sizedAt, snapped } from './size';
 export { CORE_BLOCK_TYPES } from './core';
+export { HOME_SLUG } from './siteMap';
 export { startsWithPageTitle } from './envelope';
 export { coreBlocks } from './registry';
