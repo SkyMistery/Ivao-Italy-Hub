@@ -8,6 +8,7 @@ using IvaoHub.Core.Localization;
 using IvaoHub.Core.Modules;
 using IvaoHub.Core.Services;
 using IvaoHub.Modules.Events.Atc;
+using IvaoHub.Modules.Events.Bookings;
 using IvaoHub.Modules.Events.Data;
 using IvaoHub.Modules.Events.Settings;
 using Microsoft.AspNetCore.Authorization;
@@ -64,6 +65,10 @@ public sealed record PublicPrivateSlotDto(long Id, string AirportIcao, bool IsAr
 /// An event as a card of <c>/events</c> and of the block <c>events.eventList</c> shows it (design M4 §7.1, §7.3): what fits on a
 /// tile, the same for whoever is looking. <c>Airports</c> are its own, in their order and with their names; an event of the whole
 /// division has none.
+/// <para><c>BookingOpensAtUtc</c> is when its pilots book from, none for an event that takes no booking. <c>FreeSlots</c> is how many
+/// slots a pilot may still take (phase 8.1): zero when every slot still to come is taken, and null while the number says nothing — the
+/// bookings are not open, or no slot is still to come. <c>SeeksControllers</c> is whether it takes availabilities now
+/// (<see cref="AtcRules.IsOpen"/>), whoever reads: the page of the event says who may give one.</para>
 /// </summary>
 public sealed record PublicEventCardDto(
     long Id,
@@ -76,7 +81,10 @@ public sealed record PublicEventCardDto(
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
     bool WholeDivision,
-    IReadOnlyList<PublicEventAirportDto> Airports);
+    IReadOnlyList<PublicEventAirportDto> Airports,
+    DateTime? BookingOpensAtUtc,
+    int? FreeSlots,
+    bool SeeksControllers);
 
 /// <summary>
 /// An event as its page shows it (design M4 §7.1, E4): the banner, the title, when — in UTC, as every moment the hub keeps —, the
@@ -222,6 +230,10 @@ public sealed class PublicEvents(
             .ToLookup(airport => airport.EventId, airport => airport.Icao);
         var named = await NamesAsync(byEvent.SelectMany(own => own), cancellationToken);
 
+        // And what a pilot and a controller look for (8.1), each in one query for all the cards.
+        var freeSlots = await FreeSlotsAsync(rows, now, cancellationToken);
+        var seeking = await SeekingControllersAsync(rows, now, cancellationToken);
+
         return
         [
             .. rows.Select(row => new PublicEventCardDto(
@@ -235,8 +247,60 @@ public sealed class PublicEvents(
                 row.StartsAtUtc,
                 row.EndsAtUtc,
                 row.WholeDivision,
-                [.. byEvent[row.Id].Select(named)])),
+                [.. byEvent[row.Id].Select(named)],
+                row.BookingOpensAtUtc,
+                freeSlots.TryGetValue(row.Id, out var free) ? free : null,
+                seeking.Contains(row.Id))),
         ];
+    }
+
+    /// <summary>
+    /// How many slots of each event a pilot may still take (8.1): of the events whose bookings are open, the slots whose time is still to
+    /// come and no booking names. An event with no slot to come is not in the answer; one with all of them taken is, with zero.
+    /// </summary>
+    private async Task<Dictionary<long, int>> FreeSlotsAsync(IReadOnlyList<Event> rows, DateTime now, CancellationToken cancellationToken)
+    {
+        var open = rows.Where(row => BookingRules.EventClosed(row, now) is null).Select(row => row.Id).ToList();
+        if (open.Count == 0)
+        {
+            return [];
+        }
+
+        // A booking is a row of a member, which the global filter hides from a visitor: read past it, and only the counts leave this
+        // query. The events are the ones the reader sees already.
+        var bookings = CrudSource.BackOffice<EventBooking>(database);
+
+        return await database.Slots.AsNoTracking()
+            .Where(slot => open.Contains(slot.EventId))
+            .Where(BookingRules.StillToCome(now))
+            .Select(slot => new { slot.EventId, Free = bookings.Any(booking => booking.SlotId == slot.Id) ? 0 : 1 })
+            .GroupBy(slot => slot.EventId)
+            .Select(slots => new { EventId = slots.Key, Free = slots.Sum(slot => slot.Free) })
+            .ToDictionaryAsync(slots => slots.EventId, slots => slots.Free, cancellationToken);
+    }
+
+    /// <summary>
+    /// The events that take availabilities now (8.1), by the rules the member's verbs ask (<see cref="AtcRules.IsOpen"/>): the ones they
+    /// would take if they had a position, then which of those have one.
+    /// </summary>
+    private async Task<HashSet<long>> SeekingControllersAsync(IReadOnlyList<Event> rows, DateTime now, CancellationToken cancellationToken)
+    {
+        if (!rows.Any(row => row.HasRoster))
+        {
+            return [];
+        }
+
+        var settings = await settingsStore.GetAsync<EventsSettings>(EventsModule.ModuleKey, cancellationToken);
+        var open = rows.Where(row => AtcRules.IsOpen(row, settings, hasPositions: true, now)).Select(row => row.Id).ToList();
+
+        return open.Count == 0
+            ? []
+            : (await database.AtcPositions.AsNoTracking()
+                .Where(position => open.Contains(position.EventId))
+                .Select(position => position.EventId)
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
     }
 
     /// <summary>

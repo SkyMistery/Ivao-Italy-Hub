@@ -80,6 +80,28 @@ export function dayIn(instant: Date, timeZone: string): string {
 }
 
 /**
+ * How far the start of an event is, as the head of `/events` says it (design 15 §7, phase 8.1): running once it has started, then by
+ * the days where the division lives — today, tomorrow, in so many days —, never by twenty-four hours: an event of tomorrow evening is
+ * tomorrow this morning too.
+ */
+export function untilStart(
+  startsAtUtc: string,
+  now: Date,
+  timeZone: string,
+): { when: 'running' | 'today' | 'tomorrow' | 'days'; days: number } {
+  if (now.getTime() >= Date.parse(startsAtUtc)) {
+    return { when: 'running', days: 0 };
+  }
+
+  // Two days of a calendar, each read as a midnight of UTC: the difference is whole whatever the clocks of the division do.
+  const days = Math.round(
+    (Date.parse(dayIn(new Date(startsAtUtc), timeZone)) - Date.parse(dayIn(now, timeZone))) / 86_400_000,
+  );
+
+  return { when: days <= 0 ? 'today' : days === 1 ? 'tomorrow' : 'days', days };
+}
+
+/**
  * Whether `now` falls on the day of an event (design M4 §7.1, E6b): its days where the division lives, from the day it starts to the
  * day it ends — an evening is one day, a night across midnight two; an event that ends at midnight ends on the day before.
  */

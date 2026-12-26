@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+
 namespace IvaoHub.Modules.Events.Bookings;
 
 /// <summary>
@@ -90,6 +92,15 @@ public static class BookingRules
 
     /// <summary>Whether a booking — or one about to be made — is still open at <paramref name="now"/>: the off block of its flight is to come.</summary>
     public static bool IsOpen(EventSlot slot, EventBooking? booking, DateTime now) => ClosesAt(slot, booking) is { } closes && now < closes;
+
+    /// <summary>
+    /// The slots whose time is still to come, written in what SQL can ask, for the count of the free ones on the cards of the events
+    /// (8.1): a public slot by its off block, as <see cref="IsOpen(EventSlot, DateTime)"/> says — a test holds the two to the same
+    /// answer —; a private one by its time at the airport of the event, as the page of the event offers it: when the flight of an
+    /// arrival leaves the other airport only the pilot who books it says.
+    /// </summary>
+    public static Expression<Func<EventSlot, bool>> StillToCome(DateTime now) => slot =>
+        slot.Kind == SlotKind.Private && slot.IsArrival ? slot.OnBlockUtc > now : slot.OffBlockUtc > now;
 
     /// <summary>
     /// Why the bookings of an event are closed at <paramref name="now"/>, as the i18n key a pilot reads, or null when they are open:

@@ -520,19 +520,35 @@ export function emptySlot(eventId: number): SlotFormValues {
 
 // ---- the public side (E4) ----------------------------------------------------------------------------
 
+/** The two tabs of `/events` (design 15 §7, phase 8.1). */
+export const EVENTS_PUBLIC_TABS = ['list', 'calendar'] as const;
+
+export type EventsPublicTab = (typeof EVENTS_PUBLIC_TABS)[number];
+
 /**
- * The address of `/events` (design M4 §7.1): the kind and the airport the cards are narrowed to, and how the calendar under
- * them is drawn — the view and the day it is drawn around, as the public calendar keeps them. Left out, every event of every
- * kind, the month of today. `catch` on each, as `/calendar` does: an address edited by hand shows the events, not an error.
+ * The address of `/events` (design M4 §7.1; design 15 §7): the tab, the kind and the airport the events are narrowed to, the reader's
+ * own alone, and how the calendar is drawn — the view and the day it is drawn around, as the public calendar keeps them. Left out, the
+ * list (`eventsPublicTab`), every event of every kind, the month of today. `catch` on each, as `/calendar` does: an address edited by hand
+ * shows the events, not an error.
  */
 export const eventsPublicSearchSchema = z.object({
+  tab: z.enum(EVENTS_PUBLIC_TABS).optional().catch(undefined),
   kind: z.string().optional().catch(undefined),
   airport: z.string().optional().catch(undefined),
+  mine: z.boolean().optional().catch(undefined),
   view: z.enum(CALENDAR_SCREEN_VIEWS).optional().catch(undefined),
   on: z.string().optional().catch(undefined),
 });
 
 export type EventsPublicSearch = z.output<typeof eventsPublicSearchSchema>;
+
+/**
+ * The tab an address opens: the one it names, and without one the calendar when it says how to draw it — a link from before the tabs,
+ * when the calendar was under the cards —, or else the list.
+ */
+export function eventsPublicTab(search: EventsPublicSearch): EventsPublicTab {
+  return search.tab ?? (search.view !== undefined || search.on !== undefined ? 'calendar' : 'list');
+}
 
 /** The two directions of a slot from the airport of the event (design M4 §3.3): the address writes one, or neither. */
 export const SLOT_DIRECTIONS = ['departures', 'arrivals'] as const;

@@ -298,12 +298,31 @@
     "title": "Eventi",
     "description": "Gli eventi della divisione ancora da venire e quelli in corso, in UTC e nell'ora della divisione.",
     "none": "Per ora nessun evento in arrivo.",
-    "noneHere": "Nessun evento di questo tipo su questo scalo.",
+    "noneHere": "Nessun evento con questi filtri.",
+    "noneMine": "Fra questi eventi non hai prenotazioni, turni o iscrizioni.",
+    "tabs": {
+      "list": "Elenco",
+      "calendar": "Calendario"
+    },
+    "next": {
+      "running": "In corso",
+      "today": "Oggi alle {{at}} LT",
+      "tomorrow": "Domani",
+      "inDays_one": "Fra {{count}} giorno",
+      "inDays_other": "Fra {{count}} giorni"
+    },
+    "others": "Gli altri eventi",
+    "freeSlots_one": "{{count}} slot libero",
+    "freeSlots_other": "{{count}} slot liberi",
+    "soldOut": "Slot esauriti",
+    "seeksControllers": "Cercansi controllori",
+    "mine": "Partecipi",
     "filters": {
       "kind": "Tipo",
       "anyKind": "Tutti i tipi",
       "airport": "Scalo",
       "anyAirport": "Tutti gli scali",
+      "onlyMine": "Solo i miei",
       "title": "Filtra gli slot",
       "direction": "Partenze o arrivi",
       "bothDirections": "Entrambi",
@@ -317,7 +336,6 @@
       "anyRotation": "Tutti gli slot",
       "noSlots": "Nessuno slot con questi filtri."
     },
-    "calendar": "Nel calendario",
     "calendarEmpty": "Nessun evento in questo tratto del calendario.",
     "back": "Tutti gli eventi",
     "backOffice": "Aprilo nel back office",

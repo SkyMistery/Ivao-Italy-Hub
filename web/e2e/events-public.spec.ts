@@ -14,8 +14,8 @@ import {
 import { englishCommon } from './locales';
 
 /**
- * The public side of the events in a browser, with the API stubbed (M4, E4): `/events` draws the events to come as cards from the
- * block's answer, narrowed by the address to a kind and an airport, with the calendar under them; the page of an event shows when —
+ * The public side of the events in a browser, with the API stubbed (M4, E4): `/events` draws the next event large and the others as
+ * cards from the block's answer (8.1), narrowed by the address to a kind and an airport, with the calendar in a tab of its own; the page of an event shows when —
  * in UTC and where the division lives —, who organises it, its airports and routes and its description, a cancelled one its note,
  * and its public slots (E5) by airport, departures and arrivals apart, free or taken, a leg of a rotation marked, a slot opened read
  * only — and a tap on a phone shows what a hover shows (note 2026-10-07-gli-slot-sulla-pagina-dell-evento); an event the reader
@@ -45,7 +45,10 @@ const words = JSON.parse(
     title: string;
     none: string;
     noneHere: string;
-    calendar: string;
+    tabs: { list: string; calendar: string };
+    freeSlots_other: string;
+    seeksControllers: string;
+    others: string;
     back: string;
     backOffice: string;
     staffOnly: { Draft: string; NotSeenYet: string; Over: string };
@@ -132,11 +135,20 @@ function card(id: number, overrides: Record<string, unknown> = {}) {
     endsAtUtc: `2099-11-${String(10 + id).padStart(2, '0')}T22:00:00.000Z`,
     wholeDivision: false,
     airports: [airportA],
+    bookingOpensAtUtc: null,
+    freeSlots: null,
+    seeksControllers: false,
     ...overrides,
   };
 }
 
-const evening = card(1, { airports: [airportA, airportB], state: 'BookingOpen' });
+const evening = card(1, {
+  airports: [airportA, airportB],
+  state: 'BookingOpen',
+  bookingOpensAtUtc: '2026-01-01T00:00:00.000Z',
+  freeSlots: 124,
+  seeksControllers: true,
+});
 const another = card(2, { kind: 'meeting', airports: [airportC] });
 const everywhere = card(3, { wholeDivision: true, airports: [] });
 
@@ -253,21 +265,28 @@ test.beforeEach(({ page }) => {
   });
 });
 
-test('a visitor reads the events to come as cards, each leading to its page, and the calendar under them', async ({
+test('a visitor reads the next event large and the others as cards, each leading to its page, and the calendar beside them', async ({
   page,
 }) => {
   await stubTheEvents(page, [evening, another, everywhere]);
 
-  await page.goto('/events?view=monthList&on=2099-11-01');
+  await page.goto('/events');
 
   await expect(page.getByRole('heading', { level: 1, name: words.public.title })).toBeVisible();
   // The tab says the heading too, and the division's name after it, which the root says (#224, E4c).
   await expect(page).toHaveTitle(`${words.public.title} — ${visitorBootstrap.division.name.en}`);
 
-  // Every card, with its state, the division's word for its kind, where it is — the whole division for an online day.
+  // The next one large, with its state, the division's word for its kind, what is still free, and controllers sought; and the others,
+  // each a card — the whole division for an online day.
   const cards = page.locator('article');
-  const first = cards.getByRole('link', { name: /Smoke event 1/ });
-  await expect(first).toHaveAttribute('href', '/events/evt-test-smoke-1');
+  const first = cards.filter({ has: page.getByRole('heading', { level: 2, name: 'Smoke event 1' }) });
+  await expect(first.getByRole('link', { name: 'Smoke event 1' })).toHaveAttribute(
+    'href',
+    '/events/evt-test-smoke-1',
+  );
+  await expect(first).toContainText(words.public.freeSlots_other.replace('{{count}}', '124'));
+  await expect(first).toContainText(words.public.seeksControllers);
+  await expect(page.getByRole('heading', { level: 2, name: words.public.others })).toBeVisible();
   await expect(first).toContainText(words.events.options.state.BookingOpen);
   await expect(first).toContainText('Real Flight Ops');
   // Its airports by code and, when the hub knows it, by name — as the page of the event names them.
@@ -279,13 +298,50 @@ test('a visitor reads the events to come as cards, each leading to its page, and
   await expect(first.getByText(/18:00 – 22:00Z$/)).toBeVisible();
   await expect(first.getByText(/19:00 – 23:00 LT\)$/)).toBeVisible();
 
-  // The same events in the calendar, leading to the same pages.
-  const calendar = page.getByRole('region', { name: words.public.calendar });
-  await expect(calendar.getByRole('heading', { level: 2, name: words.public.calendar })).toBeVisible();
+  // The whole head leads there, not only its title: a tap on its summary lands on the link stretched over it, hence `force`.
+  await first.getByText('What happens at event 1').click({ force: true });
+  await expect(page).toHaveURL(/\/events\/evt-test-smoke-1$/);
+});
+
+test('the calendar is a tab of the address, and a link from before the tabs opens it', async ({ page }) => {
+  await stubTheEvents(page, [evening, another, everywhere]);
+
+  // From before the tabs: the view and the day, and no tab.
+  await page.goto('/events?view=monthList&on=2099-11-01');
+  const calendar = page.getByRole('tabpanel', { name: words.public.tabs.calendar });
   await expect(calendar.getByRole('link', { name: 'Smoke event 2' })).toHaveAttribute(
     'href',
     '/events/evt-test-smoke-2',
   );
+
+  // The filters are the two tabs' own, and the address keeps both.
+  await page.goto('/events?tab=calendar&view=monthList&on=2099-11-01&kind=meeting');
+  await expect(calendar.getByRole('link', { name: 'Smoke event 2' })).toBeVisible();
+  await expect(calendar.getByRole('link', { name: 'Smoke event 1' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: words.public.tabs.list }).click();
+  await expect(page).toHaveURL(/tab=list/);
+  await expect(page).toHaveURL(/kind=meeting/);
+  await expect(page.locator('article')).toHaveCount(1);
+});
+
+test('on a phone the next event takes the whole width, the others one a row, and nothing runs off the page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await stubTheEvents(page, [evening, another, everywhere]);
+
+  await page.goto('/events');
+
+  const cards = page.locator('article');
+  await expect(cards).toHaveCount(3);
+  const boxes = await Promise.all((await cards.all()).map(async (one) => (await one.boundingBox())!));
+  // One under the other, each as wide as the first.
+  for (const [index, box] of boxes.entries()) {
+    expect(Math.round(box.width)).toBe(Math.round(boxes[0]!.width));
+    expect(box.y).toBeGreaterThanOrEqual(index === 0 ? 0 : boxes[index - 1]!.y + boxes[index - 1]!.height);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
 test('the address narrows the cards to an airport and a kind, and says when nothing is left', async ({

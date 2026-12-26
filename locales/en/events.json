@@ -298,12 +298,31 @@
     "title": "Events",
     "description": "The events of the division still to come and the ones in progress, in UTC and in the division's own time.",
     "none": "No event to come for now.",
-    "noneHere": "No event of this kind at this airport.",
+    "noneHere": "No event with these filters.",
+    "noneMine": "You have no booking, shift or registration among these events.",
+    "tabs": {
+      "list": "List",
+      "calendar": "Calendar"
+    },
+    "next": {
+      "running": "In progress",
+      "today": "Today at {{at}} LT",
+      "tomorrow": "Tomorrow",
+      "inDays_one": "In {{count}} day",
+      "inDays_other": "In {{count}} days"
+    },
+    "others": "The other events",
+    "freeSlots_one": "{{count}} free slot",
+    "freeSlots_other": "{{count}} free slots",
+    "soldOut": "No slot left",
+    "seeksControllers": "Controllers wanted",
+    "mine": "You take part",
     "filters": {
       "kind": "Kind",
       "anyKind": "Every kind",
       "airport": "Airport",
       "anyAirport": "Every airport",
+      "onlyMine": "Only mine",
       "title": "Narrow the slots",
       "direction": "Departures or arrivals",
       "bothDirections": "Both",
@@ -317,7 +336,6 @@
       "anyRotation": "Every slot",
       "noSlots": "No slot with these filters."
     },
-    "calendar": "In the calendar",
     "calendarEmpty": "No event in this stretch of the calendar.",
     "back": "All the events",
     "backOffice": "Open it in the back office",

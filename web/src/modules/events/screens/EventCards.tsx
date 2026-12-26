@@ -1,5 +1,6 @@
 import { Badge, CardRoot, H4, Subtle } from '@ivao/atmosphere-react';
 import { useQuery } from '@tanstack/react-query';
+import { Headset, Ticket } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
@@ -12,17 +13,24 @@ import { calendarKindColour } from '../../../shared/ui';
 import { STATE_COLOURS, eventHref, type EventAirport, type EventCard } from './cards';
 
 /**
- * The cards of the events (design M4 §7.1, §7.3, E4): the banner, the state and the kind, the title, the summary, when, and the
- * airports by code and name. Written once and drawn twice — by `/events` and by the block `events.eventList` — because they are the
+ * The cards of the events (design M4 §7.1, §7.3, E4): the banner, the state and the kind, the title, the summary, when, the airports
+ * by code and name, and what a pilot and a controller look for — the slots still free, controllers sought (design 15 §7, 8.1). Written once and drawn twice — by `/events` and by the block `events.eventList` — because they are the
  * same cards, and a second copy is a second thing to keep in step. A card is the same for whoever is looking. The page of an event
- * names the airports of its routes with the same `AirportName`; its head says when in two short lines of its own (`EventHead`).
+ * names the airports of its routes with the same `AirportName`; its head says when in two short lines of its own (`EventHead`). The next
+ * event of `/events` is drawn large with the same pieces (`NextEvent`).
+ *
+ * `mine` are the events the reader has a part in, which `/events` marks; the block passes none.
  */
 
-export function EventCards({ cards }: { cards: readonly EventCard[] }) {
-  const { t } = useTranslation();
+export function EventCards({
+  cards,
+  mine,
+}: {
+  cards: readonly EventCard[];
+  mine?: ReadonlySet<number> | undefined;
+}) {
   const read = useLocalized();
   const { data: bootstrap } = useQuery(bootstrapQuery);
-  const kinds = bootstrap?.calendarKinds ?? [];
 
   return (
     // Container queries on the column the cards stand in, at the widths of `sm` and `lg` (40 and 64 rem): the cards are also
@@ -45,18 +53,9 @@ export function EventCards({ cards }: { cards: readonly EventCard[] }) {
                     loading="lazy"
                   />
                 )}
-                <div className="flex flex-col gap-2 p-5">
+                <div className="flex flex-1 flex-col gap-2 p-5">
                   <span className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant="flat"
-                      color={STATE_COLOURS[card.state] ?? 'gray'}
-                      text={t(`events:events.options.state.${card.state}`)}
-                    />
-                    <Badge
-                      variant="flat"
-                      color={calendarKindColour(card.kind, kinds)}
-                      text={read(kinds.find((word) => word.key === card.kind)?.label) || card.kind}
-                    />
+                    <CardBadges card={card} mine={mine?.has(card.id) ?? false} />
                   </span>
                   <H4>{read(card.title)}</H4>
                   {summary === '' ? null : <p className="text-muted-foreground">{summary}</p>}
@@ -65,23 +64,97 @@ export function EventCards({ cards }: { cards: readonly EventCard[] }) {
                     endsAtUtc={card.endsAtUtc}
                     timezone={bootstrap?.division.timezone}
                   />
-                  {card.wholeDivision ? (
-                    <Subtle className="text-sm">{t('events:public.wholeDivision')}</Subtle>
-                  ) : card.airports.length === 0 ? null : (
-                    <ul className="flex flex-col text-sm">
-                      {card.airports.map((airport) => (
-                        <li key={airport.icao}>
-                          <AirportName airport={airport} />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <CardAirports card={card} />
+                  <CardFacts card={card} className="mt-auto pt-1" />
                 </div>
               </CardRoot>
             </RouterAnchor>
           </article>
         );
       })}
+    </div>
+  );
+}
+
+/** The state of an event — unless something beside it says it already —, its kind, and that the reader has a part in it. */
+export function CardBadges({
+  card,
+  mine,
+  state = true,
+}: {
+  card: EventCard;
+  mine: boolean;
+  state?: boolean;
+}) {
+  const { t } = useTranslation();
+  const read = useLocalized();
+  const { data: bootstrap } = useQuery(bootstrapQuery);
+  const kinds = bootstrap?.calendarKinds ?? [];
+
+  return (
+    <>
+      {state ? (
+        <Badge
+          variant="flat"
+          color={STATE_COLOURS[card.state] ?? 'gray'}
+          text={t(`events:events.options.state.${card.state}`)}
+        />
+      ) : null}
+      <Badge
+        variant="flat"
+        color={calendarKindColour(card.kind, kinds)}
+        text={read(kinds.find((word) => word.key === card.kind)?.label) || card.kind}
+      />
+      {mine ? <Badge variant="flat" color="indigo" text={t('events:public.mine')} /> : null}
+    </>
+  );
+}
+
+/** Where an event is: its airports, one a line, or the whole division. */
+export function CardAirports({ card }: { card: EventCard }) {
+  const { t } = useTranslation();
+
+  if (card.wholeDivision) {
+    return <Subtle className="text-sm">{t('events:public.wholeDivision')}</Subtle>;
+  }
+
+  return card.airports.length === 0 ? null : (
+    <ul className="flex flex-col text-sm">
+      {card.airports.map((airport) => (
+        <li key={airport.icao}>
+          <AirportName airport={airport} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The slots a pilot may still take, or that they are all taken, and whether controllers are sought (8.1): the server's facts. */
+export function CardFacts({ card, className = '' }: { card: EventCard; className?: string }) {
+  const { t } = useTranslation();
+
+  if (card.freeSlots === null && !card.seeksControllers) {
+    return null;
+  }
+
+  return (
+    <div className={`flex flex-wrap items-center gap-x-4 gap-y-1 text-sm ${className}`}>
+      {card.freeSlots === null ? null : (
+        <span
+          className={`inline-flex items-center gap-1.5 tabular-nums ${card.freeSlots === 0 ? 'text-muted-foreground' : 'font-semibold'}`}
+        >
+          <Ticket aria-hidden className="size-4" />
+          {card.freeSlots === 0
+            ? t('events:public.soldOut')
+            : t('events:public.freeSlots', { count: card.freeSlots })}
+        </span>
+      )}
+      {card.seeksControllers ? (
+        <span className="inline-flex items-center gap-1.5 font-semibold">
+          <Headset aria-hidden className="size-4" />
+          {t('events:public.seeksControllers')}
+        </span>
+      ) : null}
     </div>
   );
 }

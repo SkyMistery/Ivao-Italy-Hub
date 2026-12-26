@@ -1,4 +1,4 @@
-import { H1, H2, Label, Lead, Select } from '@ivao/atmosphere-react';
+import { H1, H2, Label, Lead, Select, Switch, Tabs } from '@ivao/atmosphere-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
 import { ContentRenderer, blockDataQuery, readBody } from '../../../blocks';
 import { bootstrapQuery } from '../../../features/me/queries';
-import { holdsPermissionAnywhere } from '../../../shared/api/bootstrap';
+import { holdsPermissionAnywhere, type Bootstrap } from '../../../shared/api/bootstrap';
 import { mediaFileUrl } from '../../../shared/api/mediaUrl';
 import { describeProblem } from '../../../shared/forms';
 import { useLocalized } from '../../../shared/i18n/useLocalized';
@@ -21,13 +21,22 @@ import {
   Notice,
   type CalendarViewMode,
 } from '../../../shared/ui';
-import { myBookingsQuery, publicEventQuery, type PublicEventDto } from '../api';
+import {
+  myBookingsQuery,
+  myRegistrationsQuery,
+  myShiftsQuery,
+  publicEventQuery,
+  type PublicEventDto,
+} from '../api';
 import { EVENTS_VIEW } from '../permissions';
 import {
+  EVENTS_PUBLIC_TABS,
   eventPageSearchSchema,
   eventsPublicSearchSchema,
+  eventsPublicTab,
   type EventPageSearch,
   type EventsPublicSearch,
+  type EventsPublicTab,
 } from '../schemas';
 
 import {
@@ -36,7 +45,10 @@ import {
   calendarItems,
   cardAirports,
   cardKinds,
+  myEventIds,
   narrowCards,
+  nextEvent,
+  type EventCard,
   type EventListData,
 } from './cards';
 import { AvailabilitySection } from './Availability';
@@ -45,13 +57,15 @@ import { AirportName, EventCards } from './EventCards';
 import { EventHead } from './EventHead';
 import { EventSlots } from './EventSlots';
 import { MY_EVENTS_PAGE, type SlotViewer } from './myBookings';
+import { NextEvent } from './NextEvent';
 import { PrivateSlots } from './PrivateSlots';
 import { RegistrationSection } from './Registration';
 
 /**
- * The public side of the events (design M4 §7.1, E4): `/events`, the events to come and those in progress as cards, narrowed to a
- * kind and an airport, with the core's calendar on the same events under them; and `/events/{slug}`, the page of one, where its
- * calendar entry and its line in the search lead.
+ * The public side of the events (design M4 §7.1, E4; design 15 §7, phase 8.1): `/events`, the events to come and those in progress in
+ * two tabs of the address — the list, the next event large and the others as cards, and the core's calendar on the same events —,
+ * narrowed to a kind, an airport and, for a member, their own; and `/events/{slug}`, the page of one, where its calendar entry and its
+ * line in the search lead.
  *
  * What arrives is what the reader may see, decided by the server: an event the public does not see — a draft, one not seen yet,
  * one that ended, one of the members read by a visitor — is not on the list, and its page is not found. **No archive** (§2.4). The
@@ -63,29 +77,30 @@ const EVENTS_PAGE = '/events';
 /**
  * As many cards as the server gives one list: zero asks for its bound, `PublicEvents.MaxItems` (50), the soonest first. The site
  * has no archive, so these are the events to come, unless a division ever announces more than fifty at once: then the page shows
- * the fifty soonest, and the filters and the calendar below work on those (the review of #223, point 5).
+ * the fifty soonest, and the filters and the calendar work on those (the review of #223, point 5).
  */
 const EVERY_CARD = { limit: 0 };
 
 export function EventsPublicPage() {
   const { t, i18n } = useTranslation();
-  const read = useLocalized();
   const navigate = useNavigate();
   const search = eventsPublicSearchSchema.parse(useSearch({ strict: false }));
+  const tab = eventsPublicTab(search);
   const { data: bootstrap } = useQuery(bootstrapQuery);
   // The block's own answer, live, as `/calendar` reads the calendar's: one place decides which events the public sees.
   const answer = useQuery(blockDataQuery(EVENT_LIST_BLOCK, EVERY_CARD));
   const cards = (answer.data as EventListData | null | undefined)?.items;
 
-  const onFilter = (patch: Partial<EventsPublicSearch>) =>
+  const onSearch = (patch: Partial<EventsPublicSearch>) =>
     void navigate({
       search: ((previous: EventsPublicSearch) => ({ ...previous, ...patch })) as never,
       to: '.',
     });
 
-  const kinds = bootstrap?.calendarKinds ?? [];
-  const shown = cards === undefined ? [] : narrowCards(cards, search);
-  const view: CalendarViewMode = search.view ?? 'month';
+  const triggers: Record<EventsPublicTab, string> = {
+    list: t('events:public.tabs.list'),
+    calendar: t('events:public.tabs.calendar'),
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-10">
@@ -110,70 +125,191 @@ export function EventsPublicPage() {
       ) : cards.length === 0 ? (
         <EmptyState title={t('events:public.none')} />
       ) : (
-        <>
-          <div className="flex flex-wrap items-end gap-4">
-            {/* The choices are what the cards hold: a kind or an airport no event has would narrow to nothing. */}
-            <ListFilter
-              className="min-w-40"
-              id="events-kind"
-              label={t('events:public.filters.kind')}
-              none={t('events:public.filters.anyKind')}
-              value={search.kind}
-              onChange={(kind) => onFilter({ kind })}
-              items={cardKinds(cards).map((kind) => ({
-                value: kind,
-                label: read(kinds.find((word) => word.key === kind)?.label) || kind,
-              }))}
-            />
-            <ListFilter
-              className="min-w-40"
-              id="events-airport"
-              label={t('events:public.filters.airport')}
-              none={t('events:public.filters.anyAirport')}
-              value={search.airport}
-              onChange={(airport) => onFilter({ airport })}
-              items={cardAirports(cards).map((airport) => ({
-                value: airport.icao,
-                label: airportLabel(airport),
-              }))}
-            />
-          </div>
-
-          {shown.length === 0 ? (
-            <EmptyState title={t('events:public.noneHere')} />
-          ) : (
-            <EventCards cards={shown} />
+        <Tabs
+          // ⚠️ `w-full` is not decoration: Atmosphere pins `Tabs` to `w-[400px]` (HANDOFF §13).
+          className="w-full"
+          value={tab}
+          // The tab is always written: an address that keeps the month of the calendar would open the calendar without it.
+          onValueChange={(next) => onSearch({ tab: next as EventsPublicTab })}
+          tabs={Object.fromEntries(
+            EVENTS_PUBLIC_TABS.map((key) => [
+              key,
+              {
+                trigger: triggers[key],
+                content:
+                  key !== tab ? null : (
+                    <EventsTab
+                      tab={tab}
+                      cards={cards}
+                      bootstrap={bootstrap}
+                      search={search}
+                      onSearch={onSearch}
+                    />
+                  ),
+              },
+            ]),
           )}
+        />
+      )}
+    </div>
+  );
+}
 
-          <section className="flex flex-col gap-4" aria-label={t('events:public.calendar')}>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <H2>{t('events:public.calendar')}</H2>
-              <div className="flex min-w-40 flex-col gap-1">
-                <Label htmlFor="events-view">{t('calendar.public.filters.view')}</Label>
-                <Select
-                  id="events-view"
-                  value={view}
-                  onValueChange={(chosen) =>
-                    onFilter({ view: chosen as (typeof CALENDAR_SCREEN_VIEWS)[number] })
-                  }
-                  items={CALENDAR_SCREEN_VIEWS.map((mode) => ({
-                    value: mode,
-                    label: t(`calendar.public.views.${mode}`),
-                  }))}
-                />
-              </div>
-            </div>
-            <CalendarView
-              items={calendarItems(shown)}
-              view={view}
-              anchor={readAnchor(search.on)}
-              onAnchorChange={(next) => onFilter({ on: next.toISOString().slice(0, 10) })}
-              timezone={bootstrap.division.timezone}
-              kinds={kinds}
-              empty={t('events:public.calendarEmpty')}
-            />
-          </section>
-        </>
+/** One tab of `/events`: the filters, which both share, and under them the events they leave — as the list or as the calendar. */
+function EventsTab({
+  tab,
+  cards,
+  bootstrap,
+  search,
+  onSearch,
+}: {
+  tab: EventsPublicTab;
+  cards: readonly EventCard[];
+  bootstrap: Bootstrap;
+  search: EventsPublicSearch;
+  onSearch: (patch: Partial<EventsPublicSearch>) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const read = useLocalized();
+  const queryClient = useQueryClient();
+  const kinds = bootstrap.calendarKinds;
+  const view: CalendarViewMode = search.view ?? 'month';
+
+  // The reader's own events, from the three lists that are theirs already: the cards are the same for everybody. A visitor has none,
+  // and an address that asks for them shows a visitor every event.
+  const signedIn = bootstrap.user !== null;
+  const bookings = useQuery({ ...myBookingsQuery(), enabled: signedIn });
+  const shifts = useQuery({ ...myShiftsQuery(), enabled: signedIn });
+  const registrations = useQuery({ ...myRegistrationsQuery(), enabled: signedIn });
+  const mine = useMemo(
+    () => myEventIds(bookings.data ?? [], shifts.data ?? [], registrations.data ?? []),
+    [bookings.data, shifts.data, registrations.data],
+  );
+  const onlyMine = signedIn && search.mine === true;
+  // Narrowed to a list that has not come, or failed, «none of yours» would be a guess.
+  const reads = onlyMine ? [bookings, shifts, registrations] : [];
+  const failed = reads.find((answer) => answer.isError);
+
+  const shown = narrowCards(cards, {
+    kind: search.kind,
+    airport: search.airport,
+    only: onlyMine ? mine : undefined,
+  });
+
+  const filters = (
+    <div className="flex flex-wrap items-end gap-4">
+      {/* The choices are what the cards hold: a kind or an airport no event has would narrow to nothing. */}
+      <ListFilter
+        // `@max-…:flex-1`, not `flex-1` undone on a wide column: Atmosphere's stylesheet comes after ours and says `.flex-1` again.
+        className="min-w-32 @max-view-sm:flex-1 @view-sm:min-w-40"
+        id="events-kind"
+        label={t('events:public.filters.kind')}
+        none={t('events:public.filters.anyKind')}
+        value={search.kind}
+        onChange={(kind) => onSearch({ kind })}
+        items={cardKinds(cards).map((kind) => ({
+          value: kind,
+          label: read(kinds.find((word) => word.key === kind)?.label) || kind,
+        }))}
+      />
+      <ListFilter
+        className="min-w-32 @max-view-sm:flex-1 @view-sm:min-w-40"
+        id="events-airport"
+        label={t('events:public.filters.airport')}
+        none={t('events:public.filters.anyAirport')}
+        value={search.airport}
+        onChange={(airport) => onSearch({ airport })}
+        items={cardAirports(cards).map((airport) => ({
+          value: airport.icao,
+          label: airportLabel(airport),
+        }))}
+      />
+      {signedIn ? (
+        <div className="flex h-10 items-center gap-2">
+          <Switch
+            id="events-mine"
+            checked={onlyMine}
+            onCheckedChange={(checked) => onSearch({ mine: checked ? true : undefined })}
+          />
+          <Label htmlFor="events-mine">{t('events:public.filters.onlyMine')}</Label>
+        </div>
+      ) : null}
+      {tab === 'calendar' ? (
+        <div className="flex min-w-40 flex-col gap-1 @view-sm:ml-auto">
+          <Label htmlFor="events-view">{t('calendar.public.filters.view')}</Label>
+          <Select
+            id="events-view"
+            value={view}
+            onValueChange={(chosen) => onSearch({ view: chosen as (typeof CALENDAR_SCREEN_VIEWS)[number] })}
+            items={CALENDAR_SCREEN_VIEWS.map((mode) => ({
+              value: mode,
+              label: t(`calendar.public.views.${mode}`),
+            }))}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-6 pt-6">
+      {filters}
+      {failed !== undefined ? (
+        <Notice tone="error" title={describeProblem(failed.error, t, i18n.language) ?? t('errors.unknown')} />
+      ) : reads.some((answer) => answer.isPending) ? (
+        <p className="text-muted-foreground text-sm">{t('common.loading')}</p>
+      ) : tab === 'calendar' ? (
+        <CalendarView
+          items={calendarItems(shown)}
+          view={view}
+          anchor={readAnchor(search.on)}
+          onAnchorChange={(next) => onSearch({ on: next.toISOString().slice(0, 10) })}
+          timezone={bootstrap.division.timezone}
+          kinds={kinds}
+          empty={t('events:public.calendarEmpty')}
+        />
+      ) : shown.length === 0 ? (
+        <EmptyState title={t(onlyMine ? 'events:public.noneMine' : 'events:public.noneHere')} />
+      ) : (
+        <EventsList
+          cards={shown}
+          mine={mine}
+          onOpen={() =>
+            void queryClient.invalidateQueries({
+              queryKey: blockDataQuery(EVENT_LIST_BLOCK, EVERY_CARD).queryKey,
+            })
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+/** The list (design 15 §7): the next event large, and the others as cards under it, the soonest first. */
+function EventsList({
+  cards,
+  mine,
+  onOpen,
+}: {
+  cards: readonly EventCard[];
+  mine: ReadonlySet<number>;
+  /** The bookings of the next event have just opened: the cards are read again. */
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const { next, others } = nextEvent(cards);
+
+  return (
+    <div className="flex flex-col gap-10">
+      {next === undefined ? null : (
+        // Its own by the event: the head of another event starts its count down anew.
+        <NextEvent key={next.id} card={next} mine={mine.has(next.id)} onOpen={onOpen} />
+      )}
+      {others.length === 0 ? null : (
+        <section className="flex flex-col gap-4">
+          {next === undefined ? null : <H2>{t('events:public.others')}</H2>}
+          <EventCards cards={others} mine={mine} />
+        </section>
       )}
     </div>
   );

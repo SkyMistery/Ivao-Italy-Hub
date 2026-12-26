@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
-import { bookingStage, bookingsOpen, countdown, dayIn, onTheEventsDay, slotOpen } from './bookingTimes';
+import {
+  bookingStage,
+  bookingsOpen,
+  countdown,
+  dayIn,
+  onTheEventsDay,
+  slotOpen,
+  untilStart,
+} from './bookingTimes';
 
 /**
  * The moments of the bookings of an event (E6b): how long until they open, to the second; when they are open and a slot can still
@@ -67,6 +75,32 @@ describe('what the head of the page says of the bookings (E8b)', () => {
       'closed',
     );
     expect(bookingStage({ ...event, bookingOpensAtUtc: null }, at('2099-11-21T10:00:00Z'))).toBe('none');
+  });
+});
+
+describe('how far the start of an event is, as the head of the list says it (8.1)', () => {
+  const starts = '2099-11-21T18:00:00Z';
+  const until = (now: string, zone = 'Europe/Rome') => untilStart(starts, new Date(now), zone);
+
+  test('in so many days, tomorrow, today, and running from its first instant', () => {
+    expect(until('2099-11-15T09:00:00Z')).toEqual({ when: 'days', days: 6 });
+    expect(until('2099-11-19T23:30:00Z', 'UTC')).toEqual({ when: 'days', days: 2 });
+    expect(until('2099-11-20T09:00:00Z')).toEqual({ when: 'tomorrow', days: 1 });
+    expect(until('2099-11-21T17:59:59Z')).toEqual({ when: 'today', days: 0 });
+    expect(until(starts)).toEqual({ when: 'running', days: 0 });
+  });
+
+  test("the days are the division's: past its midnight tomorrow is today", () => {
+    expect(until('2099-11-20T23:30:00Z')).toEqual({ when: 'today', days: 0 });
+    expect(until('2099-11-20T23:30:00Z', 'UTC')).toEqual({ when: 'tomorrow', days: 1 });
+  });
+
+  test('a day of twenty-three hours counts as one', () => {
+    // The clocks of the zone go forward on 29 March 2099.
+    expect(untilStart('2099-03-30T18:00:00Z', new Date('2099-03-28T20:00:00Z'), 'Europe/Rome')).toEqual({
+      when: 'days',
+      days: 2,
+    });
   });
 });
 

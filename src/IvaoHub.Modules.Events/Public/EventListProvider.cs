@@ -55,6 +55,9 @@ public sealed class EventListProvider(PublicEvents events) : IDataBlockProvider
                 [
                     .. card.Airports.Select(airport => (JsonNode?)new JsonObject { ["icao"] = airport.Icao, ["name"] = airport.Name }),
                 ]),
+                ["bookingOpensAtUtc"] = card.BookingOpensAtUtc is { } opens ? BlockProps.Instant(opens) : null,
+                ["freeSlots"] = card.FreeSlots,
+                ["seeksControllers"] = card.SeeksControllers,
             });
         }
 
