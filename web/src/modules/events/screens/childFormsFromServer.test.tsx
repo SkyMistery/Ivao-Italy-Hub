@@ -37,7 +37,8 @@ import { SlotForm, SlotLoadPage } from './slots';
  * The child forms of an event — its routes, airports, slots, questions, activities and rules of award — draw «Save» and «Delete» from
  * the server's answer on the event (issue #444, after #427), never from the bootstrap: a row of an event is judged on the event's care and
  * scope as it is now, so the event's `actions` are the row's. Each test gives the page a bootstrap that says the opposite of the server,
- * so the page is seen to read the server.
+ * so the page is seen to read the server. And each is given one of the event's three writes alone, so the page is seen to read the flag its
+ * rows are judged on, and not another of the event's: a grant may give the bookings, or the routes, without the event.
  */
 
 const api = vi.hoisted(() => ({ get: vi.fn() }));
@@ -115,6 +116,11 @@ const everything: EventActionsDto = {
   canWriteRoutes: true,
   canWriteBookings: true,
 };
+
+/** The three writes of an event a child form may ask for: whoever holds one does not hold the others. */
+const WRITES = ['canEdit', 'canWriteRoutes', 'canWriteBookings'] as const;
+
+type EventWrite = (typeof WRITES)[number];
 
 const STAMPS = { updatedAt: '2099-01-01T00:00:00Z', rowVersion: '2099-01-01T00:00:00Z' };
 
@@ -245,9 +251,10 @@ const choices: AwardRuleChoicesDto = { awards: [{ id: 1, name: { en: 'A test awa
 
 const EMPTY = { items: [], page: 1, pageSize: 100, total: 0 };
 
-/** Each child form: its address, its component, the title its page shows, and what the server answers besides the event. */
+/** Each child form: the write of the event it needs, its address, its component, its page's title, and what the server answers besides the event. */
 const FORMS: readonly {
   name: string;
+  writes: EventWrite;
   path: string;
   route: string;
   component: RouteComponent;
@@ -256,6 +263,7 @@ const FORMS: readonly {
 }[] = [
   {
     name: 'a route',
+    writes: 'canWriteRoutes',
     path: '/staff/events/7/routes/70',
     route: '/staff/events/$id/routes/$routeId',
     component: RouteForm,
@@ -264,6 +272,7 @@ const FORMS: readonly {
   },
   {
     name: 'an airport',
+    writes: 'canEdit',
     path: '/staff/events/7/airports/70',
     route: '/staff/events/$id/airports/$airportId',
     component: AirportForm,
@@ -275,6 +284,7 @@ const FORMS: readonly {
   },
   {
     name: 'a slot',
+    writes: 'canWriteBookings',
     path: '/staff/events/7/slots/70',
     route: '/staff/events/$id/slots/$slotId',
     component: SlotForm,
@@ -283,6 +293,7 @@ const FORMS: readonly {
   },
   {
     name: 'a question',
+    writes: 'canEdit',
     path: '/staff/events/7/questions/70',
     route: '/staff/events/$id/questions/$questionId',
     component: QuestionForm,
@@ -291,6 +302,7 @@ const FORMS: readonly {
   },
   {
     name: 'an activity',
+    writes: 'canWriteBookings',
     path: '/staff/events/7/activities/70',
     route: '/staff/events/$id/activities/$activityId',
     component: ActivityForm,
@@ -299,6 +311,7 @@ const FORMS: readonly {
   },
   {
     name: 'a rule of award',
+    writes: 'canEdit',
     path: '/staff/events/7/award-rules/70',
     route: '/staff/events/$id/award-rules/$ruleId',
     component: AwardRuleForm,
@@ -368,6 +381,21 @@ describe.each(FORMS)('the form of $name', (form) => {
     expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   });
+
+  test.each(WRITES)(
+    `given %s alone, has «Save» and «Delete» only if that is ${form.writes}`,
+    async (write) => {
+      await open(form.path, form.route, form.component, theDepartment, {
+        ...form.answers,
+        '/api/events/events/{id}': eventWith({ ...nothing, [write]: true }),
+      });
+
+      expect(await screen.findByRole('heading', { name: form.title })).toBeInTheDocument();
+      const drawn = write === form.writes ? 1 : 0;
+      expect(screen.queryAllByRole('button', { name: 'Save' })).toHaveLength(drawn);
+      expect(screen.queryAllByRole('button', { name: 'Delete' })).toHaveLength(drawn);
+    },
+  );
 });
 
 describe('«Paste or load» the slots', () => {
@@ -387,5 +415,18 @@ describe('«Paste or load» the slots', () => {
 
     expect(await screen.findByRole('button', { name: englishEvents.slots.load.submit })).toBeInTheDocument();
     expect(screen.getByLabelText(englishEvents.slots.load.file)).toBeEnabled();
+  });
+
+  test.each(WRITES)('given %s alone, loads only if that is canWriteBookings', async (write) => {
+    await open(path, pattern, SlotLoadPage, theDepartment, {
+      '/api/events/events/{id}': eventWith({ ...nothing, [write]: true }),
+    });
+
+    expect(await screen.findByRole('heading', { name: englishEvents.slots.load.title })).toBeInTheDocument();
+    const loads = write === 'canWriteBookings';
+    expect(screen.queryAllByRole('button', { name: englishEvents.slots.load.submit })).toHaveLength(
+      loads ? 1 : 0,
+    );
+    expect((screen.getByLabelText(englishEvents.slots.load.file) as HTMLInputElement).disabled).toBe(!loads);
   });
 });
