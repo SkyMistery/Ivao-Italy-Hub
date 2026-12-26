@@ -73,6 +73,17 @@ public interface IBlockDescriptor
     /// that forgets this field included.</para>
     /// </summary>
     IReadOnlyList<string> RequiredMedia { get; }
+
+    /// <summary>
+    /// The one field of <c>props</c> that holds an address the block frames, for <c>video</c> and <c>embed</c>: <c>url</c>.
+    /// An address the browser would not frame (<see cref="FramedAddresses"/>), or none, stops publication (Carmine,
+    /// 18 November 2026, "one JSON", issue #524, note 2026-11-18-l-indirizzo-che-l-hub-non-incorpora): on the public
+    /// page the visitor would read the editor's warning in place of the block.
+    /// <para>⚠️ <b>The second declared exception</b> to "the back end never replicates the schemas in C#" (CLAUDE.md
+    /// section 2), next to <see cref="RequiredMedia"/>: this one field and this one purpose. The other half is the schema's
+    /// <c>.meta({ framed: true })</c>, and <c>web/src/app/blockFramedAddress.test.ts</c> fails when the two disagree.</para>
+    /// </summary>
+    string? FramedAddress { get; }
 }
 
 /// <inheritdoc cref="IBlockDescriptor"/>
@@ -84,7 +95,8 @@ public sealed record BlockDescriptor(
     string? ProviderKey = null,
     TimeSpan? SharedFor = null,
     Visibility Audience = Visibility.Public,
-    IReadOnlyList<string>? RequiredMedia = null) : IBlockDescriptor
+    IReadOnlyList<string>? RequiredMedia = null,
+    string? FramedAddress = null) : IBlockDescriptor
 {
     IReadOnlyList<string> IBlockDescriptor.RequiredMedia => RequiredMedia ?? [];
 }
@@ -119,6 +131,7 @@ public sealed class BlockRegistry
 
         All = [.. _byType.Values.OrderBy(descriptor => descriptor.Type, StringComparer.Ordinal)];
         Types = [.. All.Select(descriptor => descriptor.Type)];
+        DataTypes = [.. All.Where(descriptor => descriptor.Kind == BlockKind.Data).Select(descriptor => descriptor.Type)];
     }
 
     /// <summary>Every descriptor, in a stable order so the bootstrap payload does not churn.</summary>
@@ -126,6 +139,12 @@ public sealed class BlockRegistry
 
     /// <summary>The type names, as the envelope validator wants them.</summary>
     public IReadOnlyCollection<string> Types { get; }
+
+    /// <summary>
+    /// The types of the data blocks, the only ones a side band holds (design 14 §5.3): read off each block's
+    /// <see cref="IBlockDescriptor.Kind"/>, so the envelope validator never looks inside <c>props</c> to tell.
+    /// </summary>
+    public IReadOnlyCollection<string> DataTypes { get; }
 
     public IBlockDescriptor? Find(string? type) =>
         type is not null && _byType.TryGetValue(type, out var descriptor) ? descriptor : null;
@@ -185,6 +204,12 @@ public static class CoreBlocks
     public const string DocumentList = "documentList";
     public const string StaffList = "staffList";
 
+    /// <summary>
+    /// The map of the site (design <c>13-design-struttura-del-sito.md</c> §5.1): the pages and the screens whoever is
+    /// reading may open, each under the page it sits under.
+    /// </summary>
+    public const string SiteMap = "siteMap";
+
     // The blocks of the personal dashboards (note 2026-09-13-le-dashboard-a-tutto-schermo §3.5).
     public const string Welcome = "welcome";
     public const string MyDepartments = "myDepartments";
@@ -200,8 +225,8 @@ public static class CoreBlocks
 
         new BlockDescriptor(Hero, Version: 1, BlockKind.Content),
         new BlockDescriptor(Image, Version: 1, BlockKind.Content, RequiredMedia: ["mediaId"]),
-        new BlockDescriptor(Video, Version: 1, BlockKind.Content),
-        new BlockDescriptor(Embed, Version: 1, BlockKind.Content),
+        new BlockDescriptor(Video, Version: 1, BlockKind.Content, FramedAddress: "url"),
+        new BlockDescriptor(Embed, Version: 1, BlockKind.Content, FramedAddress: "url"),
         new BlockDescriptor(Interactive, Version: 1, BlockKind.Content),
         new BlockDescriptor(Timeline, Version: 1, BlockKind.Content),
         new BlockDescriptor(Table, Version: 1, BlockKind.Content),
@@ -231,6 +256,12 @@ public static class CoreBlocks
         new BlockDescriptor(NewsList, Version: 1, BlockKind.Data),
         new BlockDescriptor(DocumentList, Version: 1, BlockKind.Data),
         new BlockDescriptor(StaffList, Version: 1, BlockKind.Data),
+
+        // The map of the site is about whoever reads it, and always live (design 13 §5.1): captured, it would keep the pages
+        // whoever pressed publish could read — the staff's among them — on a page for everybody, and would go stale with the
+        // first page that came out after it. And never `SharedFor`: every reader asks the same address, and a shared cache
+        // keyed without the cookies would answer a member with a visitor's map (the maintainer on #555, finding 3).
+        new BlockDescriptor(SiteMap, Version: 1, BlockKind.Data, AlwaysLive: true),
 
         // The personal dashboards. The greeting and the departments are drawn from what the browser
         // already knows of whoever is looking, so they are content; what waits for them is answered

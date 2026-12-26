@@ -10,8 +10,16 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { Button, useSidebar } from '@ivao/atmosphere-react';
-import { ChevronLeft, Eye, List, Redo2, Undo2 } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronLeft, Eye, List, PanelLeft, PanelRight, Redo2, Undo2 } from 'lucide-react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { registry } from '../../app/registry';
@@ -20,11 +28,16 @@ import {
   columnsOf,
   EmbeddingContext,
   PickingContext,
+  REGIONS,
+  regionOf,
   sizedAt,
   type BlockEnvelope,
   type Body,
   type PickAction,
+  type Region,
+  type SectionEnvelope,
   type Span,
+  type WriterProps,
 } from '../../blocks';
 import type { Department, LocalizedString } from '../../shared/api/bootstrap';
 import { isBlank, writtenValues } from '../../shared/forms';
@@ -34,6 +47,7 @@ import type { MediaLibraryQuery } from '../../shared/ui';
 import { SectionHeader } from '../../shared/ui';
 
 import { BlockPalette } from './BlockPalette';
+import { loadOnce } from './loadOnce';
 import { BlockProperties, SectionProperties } from './BlockProperties';
 import { BlockDraggable } from './BlockDraggable';
 import { DropZone, type BlockDrag, type PaletteDrag, type SlotDrop } from './DropZone';
@@ -61,11 +75,14 @@ import {
   reorderSections,
   updateBlock,
   updateSection,
+  writtenAt,
 } from './body';
+import { textAt, type RowText } from './missingTexts';
 import type { PageVisibility } from './palette';
 import { PanelColumns } from './PanelSplitter';
 import { PreviewFrame, type PublishedView } from './PreviewFrame';
 import { MAX_ROW_DEPTH, SectionTree, type Selection } from './SectionTree';
+import { TranslateMissing, type Translated } from './TranslateMissing';
 import { useBodyHistory, useHistoryShortcuts, useSelectionShortcuts } from './useBodyHistory';
 import { applyDifference, templateDiff } from './templateDiff';
 import { LockedByTemplate, TemplateDifferences } from './TemplatePanel';
@@ -84,6 +101,43 @@ import { NO_RULES, ruleOfSection, templateRules } from './templateRules';
 
 /** The panel on the right, by id: where a double click on the page sends the cursor. */
 const PROPERTIES_PANEL = 'content-properties';
+
+/**
+ * The block types a side band takes: the data blocks (design of phase 7, §5.3), as the server reads them from `kind`. Asked
+ * when needed and not when this file loads: the registry is filled by the modules, which import this editor.
+ */
+const dataTypes = (): string[] =>
+  registry.blocks.filter((block) => block.kind === 'Data').map((block) => block.type);
+
+/** Whether a block of this type may stand in this section: anywhere, but in a side band only a data block. */
+const standsIn = (type: string, section: SectionEnvelope | undefined) =>
+  section === undefined || regionOf(section) === null || dataTypes().includes(type);
+
+/**
+ * The writer in the page (design of phase 7, §3.2), in a piece of the bundle of its own. ⚠️ Measured, not assumed: this
+ * editor is in the entry piece, because the modules' screens that write a body (an event's description, a tour's briefing)
+ * reach it from their manifests, and ProseMirror imported here went into the piece **every visitor downloads**. Loaded
+ * apart when an editor opens, and handed to the page only once it is there (`Picking.Writer`): until then a click on a text
+ * picks, as on a locked body. ⚠️ Not `lazy`: a lazy component suspends at its first drawing even when its piece is already
+ * loaded, so the text vanished for a moment under the second click and the first keys typed went nowhere.
+ *
+ * Asked once, and asked again only if it did not arrive (`loadOnce`).
+ */
+const loadPageWriter = loadOnce(() => import('./prose/PageWriter').then((module) => module.PageWriter));
+
+/**
+ * The translated fields of the row a body belongs to (a page's title and summary), which «Translate what is missing» fills
+ * along with the body (design of phase 7, §4.6). The editor's history holds the body and nothing else, so the owner writes
+ * what came back and takes it away again when the undo goes back over `step.before` — the way an import does.
+ */
+export interface TranslatableRow {
+  readonly fields: readonly RowText[];
+  readonly write: (
+    written: readonly { readonly field: string; readonly text: string }[],
+    locale: string,
+    step: { readonly before: Body; readonly after: Body },
+  ) => void;
+}
 
 /** What the template a row was made from still says about it: its body, and whose it is. */
 export interface BodyTemplate {
@@ -164,6 +218,8 @@ export function BodyEditor({
   onCompare,
   locked = false,
   captures = true,
+  bands = false,
+  row,
 }: {
   /** The body the editor opens on. Read once: from then on the editor owns it and says so through `onChange`. */
   initial: Body;
@@ -213,6 +269,13 @@ export function BodyEditor({
    * "frozen" — it would promise a capture that never comes.
    */
   captures?: boolean;
+  /**
+   * Whether this body may have side bands (design of phase 7, §5.4, answer 9): only a page's, its template's included. The
+   * server holds the same answer (`errors.body.bandNotHere`); here it says whether the page's panel offers to add one.
+   */
+  bands?: boolean;
+  /** The row's own translated fields, for «Translate what is missing»; absent where the row has none to offer. */
+  row?: TranslatableRow | undefined;
 }) {
   const { t, i18n } = useTranslation();
   const read = useLocalized();
@@ -274,6 +337,8 @@ export function BodyEditor({
     }
 
     onChange(restored);
+    // The panel holds what it was drawn with: an undo, like a write from the page, comes from outside it (`outsideWrites`).
+    setOutsideWrites((count) => count + 1);
 
     if (
       selection !== null &&
@@ -300,6 +365,98 @@ export function BodyEditor({
     change(updateBlock(body, id, { props: sizedAt(resizable, found.block.props, width) }), {
       coalesce: `resize:${id}:${gesture}`,
     });
+  };
+
+  // A text of a block written where the page draws it (design of phase 7, §3.5–§3.7): one language of one field, the one on
+  // screen, and all that one stay in the field wrote is one step of the history. What the schema says an optional field
+  // left empty is goes as the panel's writes go (`writtenValues`). ⚠️ The panel holds the values it was drawn with and
+  // writes all it holds: it is drawn again after a write from the page, and after an undo or a redo (`outsideWrites`), or
+  // its next keystroke would take back what was written here, or what the undo took away — the trap of #530.
+  const [outsideWrites, setOutsideWrites] = useState(0);
+  const [Writer, setWriter] = useState<ComponentType<WriterProps> | null>(null);
+  useEffect(() => {
+    if (locked) {
+      return;
+    }
+
+    let drawn = true;
+    loadPageWriter().then(
+      (loaded) => {
+        if (drawn) {
+          setWriter(() => loaded);
+        }
+      },
+      // ⚠️ A piece that did not arrive is not an error of the page: without the writer a click on a text picks, as on a
+      // locked body, and the next editor to open asks again. Left unhandled, it was a rejection nobody took — in the test
+      // runner, a test that ended before the piece came failed the whole run.
+      () => undefined,
+    );
+    return () => {
+      drawn = false;
+    };
+  }, [locked]);
+  const writeOnPage = (id: string, field: string, locale: string, text: string, gesture: number) => {
+    const found = findBlock(body, id);
+    const registration = registry.blocks.find((known) => known.type === found?.block.type);
+    if (found === undefined || registration === undefined) {
+      return;
+    }
+
+    const props = writtenAt(found.block.props, field, locale, text);
+    change(updateBlock(body, id, { props: writtenValues(registration.schema, props) }), {
+      coalesce: `write:${id}:${field}:${gesture}`,
+    });
+    setOutsideWrites((count) => count + 1);
+  };
+
+  // «Translate what is missing» (design of phase 7, §4.6): what came back, written as one step of the history over the body
+  // as it is when it comes — and only where the text is still empty: what was written meanwhile wins, and is counted as left
+  // out. The row's fields go to the owner with the same step, so that the undo takes them back too.
+  const translateInto = (translated: readonly Translated[], locale: string): number => {
+    if (locked) {
+      return translated.length;
+    }
+
+    let next = body;
+    let leftOut = 0;
+    const rowWritten: { field: string; text: string }[] = [];
+
+    for (const { missing, text } of translated) {
+      if (missing.block === null) {
+        const value = row?.fields.find((field) => field.field === missing.field)?.value;
+        if (row === undefined || (value?.[locale] ?? '').trim() !== '') {
+          leftOut++;
+        } else {
+          rowWritten.push({ field: missing.field, text });
+        }
+        continue;
+      }
+
+      const found = findBlock(next, missing.block);
+      const registration = registry.blocks.find((known) => known.type === found?.block.type);
+      if (
+        found === undefined ||
+        registration === undefined ||
+        textAt(found.block.props, missing.field, locale).trim() !== ''
+      ) {
+        leftOut++;
+        continue;
+      }
+
+      const props = writtenAt(found.block.props, missing.field, locale, text);
+      next = updateBlock(next, missing.block, { props: writtenValues(registration.schema, props) });
+    }
+
+    if (next === body && rowWritten.length === 0) {
+      return leftOut;
+    }
+
+    // A step of its own even when only the row's fields were missing: it is the step the undo takes them back with.
+    const after = next === body ? { ...body } : next;
+    row?.write(rowWritten, locale, { before: body, after });
+    change(after);
+    setOutsideWrites((count) => count + 1);
+    return leftOut;
   };
 
   const undo = () => !locked && restore(history.undo());
@@ -409,6 +566,15 @@ export function BodyEditor({
     const dragged = active.data.current as PaletteDrag | BlockDrag | SectionDrag | undefined;
     const target = over?.data.current as SlotDrop | SectionDrag | undefined;
 
+    // Not a block that is not a data block into a side band: the save would refuse it (`errors.body.bandOnlyData`).
+    if (
+      (dragged?.kind === 'palette' || dragged?.kind === 'block') &&
+      target?.kind === 'slot' &&
+      !standsIn(dragged.type, findSection(body, target.section))
+    ) {
+      return;
+    }
+
     if (dragged?.kind === 'palette' && target?.kind === 'slot') {
       addBlockTo(target.section, dragged.type, target.column, target.index);
       return;
@@ -460,11 +626,24 @@ export function BodyEditor({
 
   const targetRule = ruleOfSection(rules, body, targetSection?.id);
 
+  // A side band takes data blocks only (design of phase 7, §5.3; `errors.body.bandOnlyData`): of what the template allows
+  // there, the data blocks.
+  const targetBand = targetSection === undefined ? null : regionOf(targetSection);
+
   const paletteRule =
     // A locked section is one whose blocks a page may edit and whose shape it may not, so nothing
     // can be added to it. Said with the same words as a block the template forbids, because to
     // whoever is writing it is the same sentence: not here.
-    targetRule.locked ? { ...targetRule, allowedBlocks: [] } : targetRule;
+    targetRule.locked
+      ? { ...targetRule, allowedBlocks: [] }
+      : targetBand !== null
+        ? {
+            ...targetRule,
+            allowedBlocks: dataTypes().filter(
+              (type) => targetRule.allowedBlocks === null || targetRule.allowedBlocks.includes(type),
+            ),
+          }
+        : targetRule;
 
   const paletteTarget =
     targetSection === undefined
@@ -472,6 +651,8 @@ export function BodyEditor({
       : {
           id: targetSection.id,
           name: [
+            // Which band, said first: "Band on the right · Events".
+            ...(targetBand === null ? [] : [t(`content.editor.band.${targetBand}`)]),
             read(targetSection.title) || targetSection.key || t('content.editor.untitledSection'),
             // Which column, said only where there is a choice: "column 1" of a stacked section
             // tells nobody anything.
@@ -514,7 +695,33 @@ export function BodyEditor({
       {/* ⚠️ Always mounted and merely hidden, never unmounted: the owner's fields may be **one** form that owns
           its values, its validation and the mapping of what the server refuses back onto the fields, and whose
           submit button lives in the toolbar — a button cannot submit a form that is not in the document. */}
-      <div {...(selection === null ? {} : { hidden: true })}>
+      <div {...(selection === null ? {} : { hidden: true })} className="flex flex-col gap-4">
+        {/* The side bands of a page, added from the page's own panel (design of phase 7, §5.4): a section in that band,
+            at the end of it. Only on a page, and not on a body nothing may be added to. */}
+        {bands && !locked ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              {REGIONS.map((region) => (
+                <Button
+                  key={region}
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => addSectionAt(undefined, undefined, false, region)}
+                >
+                  {region === 'start' ? (
+                    <PanelLeft aria-hidden className="mr-2 size-4" />
+                  ) : (
+                    <PanelRight aria-hidden className="mr-2 size-4" />
+                  )}
+                  {t(`content.editor.addBand.${region}`)}
+                </Button>
+              ))}
+            </div>
+            <p className="text-muted-foreground text-xs">{t('content.editor.bandsHint')}</p>
+          </div>
+        ) : null}
+
         {pageProperties ?? <p className="text-muted-foreground text-sm">{t('content.editor.pickHint')}</p>}
       </div>
 
@@ -594,7 +801,11 @@ export function BodyEditor({
             ruleOfSection(rules, body, block.section.id).locked
               ? []
               : allSections(body)
-                  .filter((candidate) => !ruleOfSection(rules, body, candidate.id).locked)
+                  .filter(
+                    (candidate) =>
+                      !ruleOfSection(rules, body, candidate.id).locked &&
+                      standsIn(block.block.type, candidate),
+                  )
                   .map((candidate) => ({
                     value: candidate.id,
                     label: read(candidate.title) || candidate.key || t('content.editor.untitledSection'),
@@ -618,6 +829,7 @@ export function BodyEditor({
           }
           onEnvelope={(patch) => change(updateBlock(body, block.block.id, patch))}
           onResize={(width, gesture) => resize(block.block.id, width, gesture)}
+          outsideWrites={outsideWrites}
         />
       ) : null}
     </div>
@@ -626,8 +838,8 @@ export function BodyEditor({
   // What may be done to a section or a block, written once and reached from two places: the rows
   // of the outline, and the bar on the picked thing itself on the page (Carmine, 11 September
   // 2026). The rules of the template are read here, so the page and the outline offer the same.
-  const addSectionAt = (parentId?: string, at?: number, byKeyboard = false) => {
-    const added = addSection(body, locales, parentId, at);
+  const addSectionAt = (parentId?: string, at?: number, byKeyboard = false, region?: Region | null) => {
+    const added = addSection(body, locales, parentId, at, region);
     // Reached with the keyboard, the cursor goes on to the new section's name, the way a double click does.
     focusWanted.current = byKeyboard;
     change(added.body);
@@ -660,6 +872,11 @@ export function BodyEditor({
   // The bar on the picked thing: what the outline's row offers, with the template's rules. A row
   // is offered down to the level the server still accepts, as in the outline. Written once, and
   // read by the page, by the keys below, and by nothing else.
+  const bandOf = (sectionId: string): Region | null => {
+    const found = findSection(body, sectionId);
+    return found === undefined ? null : regionOf(found);
+  };
+
   const actionsFor = ({ kind, id }: { kind: 'section' | 'block'; id: string }) => {
     // Nothing on a locked body: neither the bar on the picked thing nor the keys that run its commands.
     if (locked) {
@@ -684,9 +901,13 @@ export function BodyEditor({
     // (Carmine, 11 September 2026: "the sections already placed, I want to move them by hand on
     // the page"). The same arrows the outline has, on the thing itself.
     const rule = ruleOfSection(rules, body, id);
+    // A section of a side band takes no row: a band is one column (`errors.body.bandShape`).
     const takesRow = (sectionId: string) =>
       !ruleOfSection(rules, body, sectionId).locked &&
-      (depthOf(body, sectionId) ?? MAX_ROW_DEPTH) < MAX_ROW_DEPTH;
+      (depthOf(body, sectionId) ?? MAX_ROW_DEPTH) < MAX_ROW_DEPTH &&
+      bandOf(sectionId) === null;
+    // A section next to one of a band is born in that band.
+    const region = bandOf(id);
 
     // One above and one below, on every section and every row (Carmine, 5 November 2026, "dalla barra
     // della sezione"): the way to insert, which needs no air and no pointer. A section may stand next to
@@ -698,11 +919,12 @@ export function BodyEditor({
         : [
             {
               key: place.parent === null ? 'sectionAbove' : 'rowAbove',
-              run: (byKeyboard) => addSectionAt(place.parent ?? undefined, place.index, byKeyboard),
+              run: (byKeyboard) => addSectionAt(place.parent ?? undefined, place.index, byKeyboard, region),
             },
             {
               key: place.parent === null ? 'sectionBelow' : 'rowBelow',
-              run: (byKeyboard) => addSectionAt(place.parent ?? undefined, place.index + 1, byKeyboard),
+              run: (byKeyboard) =>
+                addSectionAt(place.parent ?? undefined, place.index + 1, byKeyboard, region),
             },
           ];
 
@@ -787,8 +1009,11 @@ export function BodyEditor({
       setSelection({ kind: 'section', id: sectionId });
       setChosenColumn({ section: sectionId, column });
     },
-    // A section a template locks takes no new block, so its empty columns must not offer one.
-    accepts: (sectionId: string) => !ruleOfSection(rules, body, sectionId).locked,
+    // A section a template locks takes no new block, so its empty columns must not offer one; nor does a section of a
+    // side band light up for a block that is not a data block while it is dragged, which the drop would refuse.
+    accepts: (sectionId: string) =>
+      !ruleOfSection(rules, body, sectionId).locked &&
+      (dragging === null || standsIn(dragging.type, findSection(body, sectionId))),
     // Where a dragged component may land, drawn by the renderer, known to dnd-kit only here.
     DropZone,
     // The width of a tile of a dashboard, from its handle; one step of the history per gesture.
@@ -798,6 +1023,10 @@ export function BodyEditor({
     // The width of a block in its column, from the handle on its edge. Nowhere on a locked body; a locked section
     // still takes it, because it is one of its blocks' properties, and those stay open.
     ...(locked ? {} : { onResize: resize }),
+    // Writing a block's text where the page draws it (design of phase 7, §3.3): the writer handed over, as the drop slot
+    // is, so the renderer never imports ProseMirror. Nowhere on a locked body; a locked section is written in, for the
+    // same reason it takes a width.
+    ...(locked || Writer === null ? {} : { Writer, onWrite: writeOnPage }),
   };
 
   // The editor's own buttons, handed to the owner to place among its own.
@@ -819,6 +1048,16 @@ export function BodyEditor({
         <Redo2 aria-hidden className="mr-2 size-4" />
         {t('content.editor.redo')}
       </Button>
+
+      {/* Only where the installation translates and the member may ask (`useTranslationOffer`). */}
+      <TranslateMissing
+        body={body}
+        locale={previewLocale}
+        locales={locales}
+        rowTexts={row?.fields}
+        disabled={locked}
+        apply={translateInto}
+      />
     </>
   );
 
@@ -874,6 +1113,7 @@ export function BodyEditor({
                   <BlockPalette
                     target={paletteTarget}
                     rule={paletteRule}
+                    band={targetBand !== null}
                     draggable={preview}
                     holds={holds}
                     visibility={visibility}

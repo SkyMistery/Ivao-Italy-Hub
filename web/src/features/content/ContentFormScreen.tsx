@@ -1,4 +1,6 @@
+import { Button } from '@ivao/atmosphere-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { holdsPermission, type Bootstrap, type Department } from '../../shared/api/bootstrap';
@@ -11,6 +13,8 @@ import { MEDIA_EDIT, useUploadMedia } from '../media/mutations';
 import { mediaPickerQuery } from '../media/queries';
 
 import { ContentEditor } from './ContentEditor';
+import { contentSettingsQuery } from './contentSettings';
+import { parentChoices } from './pageTree';
 import { ReviewPanel } from './ReviewPanel';
 import type { ContentKindConfig } from './kinds';
 import { useCreateContent, useDeleteContent, usePublishContent, useUpdateContent } from './mutations';
@@ -50,6 +54,7 @@ export function ContentFormScreen({
   breadcrumbTo,
   note,
   startsAsTemplate = false,
+  newParentId,
   onCreated,
   onFinished,
 }: {
@@ -69,6 +74,8 @@ export function ContentFormScreen({
   note?: string;
   /** Passed through: a row created here is a template. See `ContentEditor.startsAsTemplate`. */
   startsAsTemplate?: boolean;
+  /** The page a new page starts under, chosen on the tree of the site with «New page here» (design 13 §3.2). */
+  newParentId?: number;
   onCreated: (id: number) => Promise<void>;
   onFinished: () => void;
 }) {
@@ -118,18 +125,19 @@ export function ContentFormScreen({
   // asked for on a page.
   const isDocument = config.kind === 'Document';
 
-  // Where a page may be put (note 2026-09-13-contenuti-centralizzati, 3.7): every page of the site,
-  // whoever wrote it, except itself and the pages under it, and none that is already at the third
-  // level. Labelled by address, because that is what is being chosen.
+  // Where a page may be put (note 2026-09-13-contenuti-centralizzati, 3.7): the tree of the site, except the page itself
+  // and the pages under it, and none already at the third level; the pages written in code shown and switched off
+  // (design 13 §3.2). Labelled by address, because that is what is being chosen.
   const isPage = config.kind === 'Page' && !startsAsTemplate && content?.isTemplate !== true;
   const tree = useQuery({ ...pageTreeQuery(), enabled: isPage });
-  const ownPath = content?.path;
-  const parents: ChoiceOption[] = (tree.data ?? [])
-    .filter((node) => node.depth < 3)
-    .filter(
-      (node) => ownPath === undefined || (node.path !== ownPath && !node.path.startsWith(`${ownPath}/`)),
-    )
-    .map((node) => ({ value: String(node.id), label: `/${node.path} — ${read(node.title) || node.path}` }));
+  const parents: ChoiceOption[] = parentChoices(
+    tree.data ?? [],
+    bootstrap.registries.screens,
+    read,
+    (key) => t(key),
+    t('content.tree.noPagesUnder'),
+    content?.path,
+  );
   // A page already at the top stays there without anybody's leave: only putting one there asks.
   const pageChoices = {
     parents,
@@ -158,6 +166,13 @@ export function ContentFormScreen({
   // kind the division lists, never a template. Whoever may approve publishes it directly; anybody else
   // marks it ready, and a row already waiting is published by being approved, not past its review.
   const mayApprove = holdsPermission(bootstrap, CONTENT_APPROVE, department);
+
+  // Who writes the slug (design 13 §4.1, answers 1 and 2 of Carmine): of a page, a news item or a document, only whoever
+  // may approve; anybody else has it born from the title. The server refuses a changed one anyway
+  // (`errors.content.position.needsApproval`). A template and a dashboard keep theirs: neither is an address of the site.
+  const addressed = config.kind !== 'Dashboard' && !startsAsTemplate && content?.isTemplate !== true;
+  const maySetSlug = !addressed || mayApprove;
+
   const reviewed =
     !isNew &&
     content !== null &&
@@ -184,10 +199,20 @@ export function ContentFormScreen({
 
   const title = isNew ? t(`${config.titles}.create`) : t(`${config.titles}.edit`);
 
+  // The guide «How to make a page» (design 13 §5.2): the page the settings of the content name, when whoever writes can
+  // open it — the server gives its address only then. Drawn on every form of a row, the new one and the one already there.
+  const settings = useQuery(contentSettingsQuery);
+  const guide = settings.data?.guidePagePath ?? null;
+
   return (
     <PageShell
       title={title}
       {...(shownNote === undefined ? {} : { note: shownNote })}
+      // ⚠️ The wrapper is there from the first render, even before the settings answer: the editor sends its toolbar into
+      // the same slot of the header (`PageActions`), and a link arriving later would land after it or before it depending
+      // on which came first (review of #558, finding 4). With the wrapper first, the link is always first. `contents`
+      // draws no box, so an empty wrapper leaves no gap.
+      actions={<span className="contents">{guide === null ? null : <GuideLink path={guide} />}</span>}
       breadcrumb={[
         { label: department },
         // The department goes in for the one kind whose title is the department's name — the
@@ -223,9 +248,11 @@ export function ContentFormScreen({
           : {})}
         kind={config.kind}
         startsAsTemplate={startsAsTemplate}
+        {...(isPage && newParentId !== undefined ? { newParentId } : {})}
         categories={categories}
         successors={successorChoices}
         {...(isPage ? { pageChoices } : {})}
+        maySetSlug={maySetSlug}
         department={department}
         locales={locales}
         division={{
@@ -308,12 +335,11 @@ export function ContentFormScreen({
                   // The row as published: the editor's draft moves on with it.
                   return published;
                 } catch (error) {
-                  // The reason stays in `PublishProblems`, which names the block and the language.
-                  // This only says that the click was answered, and answered no: the list of
-                  // reasons is above the form and may well be off the screen.
-                  notice({ tone: 'error', title: t('content.editor.publishRefused') });
-                  // The reason is the list above the form, and it is the same list: ask for it
-                  // again rather than reading the refusal, so there is one answer and not two.
+                  // The dialog has closed, and the list above the form may well be off the screen: the
+                  // refusal is said where the writer is looking, in the server's own words, as every
+                  // write without a form of its own says it (#539). The list stays the place that names
+                  // the block and the language, and it is asked again so that it shows what was refused.
+                  refused(error);
                   askAgain();
                   throw error;
                 }
@@ -334,5 +360,19 @@ export function ContentFormScreen({
         }
       />
     </PageShell>
+  );
+}
+
+/** The link to the guide, in a tab of its own: leaving the editor for the guide would leave the draft too. */
+function GuideLink({ path }: { path: string }) {
+  const { t } = useTranslation();
+
+  return (
+    <Button asChild variant="ghost">
+      <a href={path} target="_blank" rel="noopener" title={t('content.guide.hint')}>
+        <BookOpen aria-hidden className="mr-2 size-4" />
+        {t('content.guide.link')}
+      </a>
+    </Button>
   );
 }

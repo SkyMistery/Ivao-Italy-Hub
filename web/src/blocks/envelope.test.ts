@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { allBlocks, allSections, columnsOf, emptyBody, readBody, LAYOUTS } from './envelope';
+import { allBlocks, allSections, columnsOf, emptyBody, readBody, LAYOUTS, REGIONS } from './envelope';
 
 /**
  * The envelope as the browser reads it. The server checks the same shape with
@@ -58,4 +58,20 @@ test('every layout says how many columns it has', () => {
   // A section that never chose one is a stacked section.
   expect(columnsOf(null)).toBe(1);
   expect(columnsOf(undefined)).toBe(1);
+});
+
+test('a section keeps the side band it stands in, so a body read and saved again keeps its bands', () => {
+  // Design 14 §5.2: `region` on a section of the first level, absent for the page. zod drops a key it does not know, so
+  // without it in the schema the editor would quietly move every band back into the page on the next save.
+  const body = readBody({
+    schemaVersion: 1,
+    sections: [
+      { id: 'page', blocks: [] },
+      { id: 'left', region: 'start', blocks: [] },
+      { id: 'right', region: 'end', blocks: [] },
+    ],
+  });
+
+  expect(body.sections.map((section) => section.region)).toEqual([undefined, 'start', 'end']);
+  expect(REGIONS).toEqual(['start', 'end']);
 });

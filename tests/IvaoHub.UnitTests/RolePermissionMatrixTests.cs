@@ -18,6 +18,8 @@ public sealed class RolePermissionMatrixTests
         [
             CorePermissions.ContentView,
             CorePermissions.ContentEdit,
+            // Whoever writes asks for a translation too (design 14-design-fase-7 §4.3, answer 6 (c)).
+            CorePermissions.ContentTranslate,
             CorePermissions.ContentPublish,
             CorePermissions.ContentManageTemplates,
             CorePermissions.LinksView,
@@ -56,6 +58,7 @@ public sealed class RolePermissionMatrixTests
         var permissions = RolePermissionMatrix.OnOwnDepartment(StaffLevel.Advisor);
 
         Assert.Contains(CorePermissions.ContentEdit, permissions);
+        Assert.Contains(CorePermissions.ContentTranslate, permissions);
         Assert.Contains(CorePermissions.LinksEdit, permissions);
         Assert.Contains(CorePermissions.MediaEdit, permissions);
         Assert.Contains(CorePermissions.CalendarEdit, permissions);

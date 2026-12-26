@@ -22,6 +22,8 @@
 @theme {
   --container-view-sm: 40rem;
   --container-view-md: 48rem;
+  /* From here a page draws its side bands beside it (design of phase 7, §5.4: answer 3, "only on a wide screen"). */
+  --container-view-bands: 100rem;
 }
 
 /*

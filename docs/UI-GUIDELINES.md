@@ -418,6 +418,16 @@ What the schema may say about how a field is drawn:
   local time underneath, which is the rule every list follows; a day does not, because "the same day
   elsewhere" is not a fact a day has, and echoing one is only ever a chance to read the wrong day.
   An optional one has a button beside it that takes it off. Both need `division` on `SchemaForm`;
+- `.meta({ datetime: true, calendar: true })` (or `date: true, calendar: true`) is a date chosen on the **free and busy
+  calendar** of the division: a box where it is written by hand in the division's order (`31/10/2026 14:05`, UTC) and,
+  beside it, a picker — Atmosphere's `Calendar` in a popover — with the free days in green, a dot of each kind's colour on a
+  busy day, the legend of the month, and the twenty-four UTC hours of the day chosen; an hour taken by an entry of a kind
+  that **blocks** cannot be chosen, and the server refuses it too. Each person sees busy only what they may read in the
+  calendar. Only where a date can be busy — the start of an event or of a session, not the opening of the bookings. The
+  screen hands `SchemaForm` `calendar`: the kinds of the bootstrap and, when a row is being edited, its own source, so that
+  its entry does not occupy its own date. The module's validator asks `CalendarBusy.BlockingAsync` on the same field —
+  with `allDay` for a date without a time, which takes its whole day, so its picker switches off a day any blocking entry
+  touches;
 - `localizedObject({ ... })` is a small object per language: language tabs, and inside each of them
   the generator again. `seo` is the first, and it is how a translated JSON column becomes fields a
   coordinator can fill in rather than JSON they have to write;
@@ -682,7 +692,9 @@ name, and a heading or a bullet loses its marker. Underscores stay: `snake_case`
 **Markdown is CommonMark, plus two tildes and the colours.** `MarkdownContent` reads `~~struck~~` and
 `:ocean[a word]` and nothing else of GFM or of the directives: a table stays the words it was (a table is
 the `table` block), and `10:30` is a time. A field it draws is annotated `.meta({ markdown: true })`, and
-that puts the formatting bar above its box, so the annotation and the renderer are written together.
+that puts the formatting bar above its box, so the annotation and the renderer are written together; the
+same annotation makes the text prose where the page writes it (below, "A text is written where the page
+draws it").
 `hero`, `timeline`, `cardGrid` and `iconGrid` draw their text plain, because they are short lines inside a
 drawing; a `callout` is prose, and has the bar.
 
@@ -695,8 +707,16 @@ markdown does not cover is a section with a column layout.
 **A frame is only ever pointed at a host on the allow list.** `video` and `embed` read
 `web/src/blocks/allowlist.ts`, which turns the address of a *page* — the one in the browser bar — into
 the address of a player, built from the identifier it recognised. Nothing typed is ever echoed into
-the `src`. Growing the list is adding an entry; pointing an `<iframe>` at whatever an editor typed is
-not something this hub does.
+the `src`. The list itself is data, `web/src/blocks/embedHosts.json`: each site's hosts, the shapes of
+address it recognises and the player each one becomes. Growing the list is adding an entry there, and
+the origin of its player to `frame-src` in `config/security.json` (a test fails until both are done);
+pointing an `<iframe>` at whatever an editor typed is not something this hub does.
+
+The server reads the same file: a `video` or an `embed` whose address would not be framed — a host
+outside the list, an address of one of its sites that names no video, or no address at all — stops
+publication (`errors.content.addressNotFramed`), so a visitor never reads the block's warning in its
+place. The block's C# half names the field in `FramedAddress`, and its schema marks it
+`.meta({ framed: true })`.
 
 ### How a block names a file
 
@@ -762,6 +782,29 @@ whose provider reads the current user, is declared `AlwaysLive` (a capture of so
 be somebody else's by the time it is read), and draws an empty state that says what to do next. There
 is no registry of dashboard widgets: a module's tile is a block of its manifest, filed in the palette
 under Data, "For whoever is looking".
+
+### How a block sits in a side band
+
+A **page** (and only a page) may have two side bands, one on the left (`region: "start"`) and one on the right
+(`region: "end"`): sections of the first level, in the order they stand in the body, drawn beside the page (design of
+phase 7, §5). What a band is, for whoever builds a block:
+
+- **Data blocks only.** A band holds what the hub computes — the next events, the tours, the figures — never prose,
+  pictures or buttons. The server refuses anything else (`errors.body.bandOnlyData`), the palette disables the others
+  with the reason, and the import of a file written with Claude refuses them with the same words.
+- **20 rem wide, always.** A band's section is stacked, has no rows and no width to choose (`errors.body.bandShape`):
+  its blocks get a column of 18 rem once the section's padding is taken. **Every data block must read well at 18 rem**:
+  it lays itself out with container queries on the column it stands in (`@view-sm:`, `@view-md:`, or `@min-[…]` at a
+  window's threshold), never with `sm:` or `lg:` on the window — at 1700 pixels of window a grid of cards on `lg:`
+  draws three columns of 80 pixels in a band. Check a new data block in the gallery at that width.
+- **From 1600 pixels of page.** Under that the bands are not drawn at all, and the page is the one it was; on paper
+  neither. The threshold is a container query on the page (`--container-view-bands: 100rem` in `styles/index.css`),
+  and the public frame grows past its reading column to make room only for a page that has bands (`Shell`,
+  `has-[[data-bands]]`). The middle column keeps its widths — `narrow`, `default`, `wide`, `full` — measured on itself,
+  and a `full` section goes from one band to the other.
+- **Kept in view.** A band is an `<aside>` named for a screen reader ("Column on the left", "Column on the right"),
+  sticky, and scrolls by itself when it is taller than the window. In the document it comes after the page, so the page
+  is read first.
 
 ### How a list block names a collection
 
@@ -871,6 +914,28 @@ code (`EN`, `IT`) and carries the full name as its accessible label: spelled out
 than the search, the theme and the account together, on every page of the site, to say something the
 reader already knows.
 
+**Where the row does not fit, the bar folds into one button, "Menu".** The bar has two shapes: the
+row above, and the brand on the left with a "Menu" button on the right, which opens Atmosphere's
+`DropdownMenu`. The menu holds what the row held, in the same order: the bar's entries (an entry with
+children is a submenu, as it is in the row), then the search, the language, the theme, "Staff" when
+it applies, and signing in or out. The language is a choice of codes, with the full name as its
+accessible label, as in the row. The button is as tall as the language switcher, so the bar keeps
+its height when it folds.
+
+It folds **when the row does not fit, measured**, never at a fixed width: the width the row needs
+depends on the entries the staff write and on the language, so a breakpoint would be wrong for some
+division on some day. A `ResizeObserver` watches the row; the bar folds when its content is wider than
+its box, keeps the width the row asked for, and unfolds when the bar is that wide again. When what
+the row holds changes (the language, the menu, the account) the bar draws the row again and measures
+it anew.
+
+It is a `DropdownMenu` and not a `Sheet`, the drawer a phone usually gets, because `SheetContent`
+writes its own "Close" for the screen reader: a word that is not a key, the reason `StaffSidebar`
+replaced Atmosphere's `Sidebar`. A drawer would be a new component on the closed list.
+
+Do not hand Atmosphere's `toggleTheme` to an event: it takes any argument as the theme to set, so
+`onSelect={toggleTheme}` stores the event as the theme. Call it as `() => toggleTheme()`.
+
 **The footer is the footer menu, drawn in columns.** A top level entry of `Scope = Footer` is a
 column and its children are its links; nothing in the component decides what is in them. Three
 shapes, and all three are states of the menu table:
@@ -934,11 +999,40 @@ out of the flow, so nothing on the page moves to make room, and all of it reads 
 the only subsections there are: for things side by side there are the columns, and for things grouped
 the Tabs and the Questions blocks.
 
+**A text is written where the page draws it: the first click picks, the second writes.** On a block not
+picked, a click picks it, with the bar of its commands, as it always did: dragging, moving and removing stay
+on that first click. On a block already picked, a click on one of its texts puts the cursor there, at the
+point clicked; a click on its air leaves it picked and nothing else. A double click on a text is the two
+clicks at once and writes straight away; on the air of a block it still opens the panel on its first field.
+The placeholder of a block with nothing written in it is the door to its first text. While somebody writes,
+the bar of the block's commands gives way to the formatting bar — the same `FormattingBar` the panel's box
+has, so a key added is added in both — over the block's corner and out of the flow; a line (a heading, a
+callout's title) has no bar, and Enter leaves it. Escape leaves and keeps the block picked; a click
+elsewhere leaves and picks what was clicked; Tab does not leave, and in a list it indents. One writes **in
+the language on screen only**: a language still empty starts empty, says what the other one has, and offers
+to copy it — never the other language's text taken as this one's. All that is written in one stay in the
+field is one step of the page's history; inside the field ⌘Z is the field's. The panel stays Markdown with
+its signs (design of phase 7, answer 5), and is drawn again after each write from the page. A component
+says which of its texts is which property with `Written` (`blocks/written.tsx`), which without the composing
+context draws its children and nothing else, and the schema says how it is written: `.meta({ markdown: true })`
+is prose, a translated field without `multiline` is a line (`blocks/written.test.tsx` holds the two
+together). The writer is ProseMirror, handed over through `Picking.Writer` like the drop slot, so a visitor's
+page never downloads it. A data block, a table's cells, a button's label, an image's alternative text and an
+interactive block's code are not written in the page.
+
 **There is one place a block is added from.** The palette is the bar on the left, and adding a block
 puts it in the section that is selected — the section itself, or the one holding the selected block.
 A block the template forbids there is **disabled and still shown**, with the reason on it, rather
 than filtered out: the target changes as you click around the page, and a list that changed shape
 each time would be one nobody could learn.
+
+**A side band is composed after the page.** The page in the editor is narrower than the 1600 pixels a band needs, so
+the bands are drawn under it, each with its label ("Band on the right — shown from 1600 px") and at the band's own width,
+so that what does not fit 20 rem shows while composing. They are added from the page's own panel ("+ band on the left",
+"+ band on the right"), only on a page; with a band picked the palette offers data blocks only, the panel of its section
+has no layout and no width, and a section added next to one of a band is born in that band. The outline shows three
+groups, the band on the left, the page and the band on the right, and a section moves and is dragged among the ones of
+its own group. The preview in a tab of its own shows the bands for real, at the width of the window.
 
 **A section is reordered by dragging *and* by two arrows, and the arrows are not decoration.**
 Dragging is a pointer and nothing else — no keyboard, no screen reader, no touch worth the name — so

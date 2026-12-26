@@ -14,10 +14,8 @@ using IvaoHub.Modules.Events;
 using IvaoHub.Modules.Events.Data;
 using IvaoHub.Modules.Events.Staff;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Quartz;
 using Xunit;
 
 namespace IvaoHub.IntegrationTests;
@@ -58,23 +56,18 @@ public sealed class EventsLifeTests(MariaDbFixture mariaDb) : IAsyncLifetime
 
     private static readonly string[] Locales = ["it", "en"];
 
-    private readonly MovableClock _clock = new();
+    private MovableClock _clock = null!;
     private HubWebApplicationFactory _base = null!;
     private WebApplicationFactory<Program> _factory = null!;
 
     public async ValueTask InitializeAsync()
     {
         // The recorded answers of the network (E10b's warning in HANDOFF-M4.md), and the clock of the host, which the test moves:
-        // the projections read it (ProjectionContext.Clock), and so do the job and the verbs.
+        // the projections read it (ProjectionContext.Clock), and so do the job and the verbs. The host runs no job by itself, so
+        // the only runs of the job, and the only starts the next one counts from, are the test's.
         _base = new HubWebApplicationFactory(mariaDb.ConnectionString, useIvaoFixtures: true);
-        _factory = _base.WithWebHostBuilder(builder =>
-            builder.ConfigureTestServices(services => services.AddSingleton<IClock>(_clock)));
+        _clock = MovableClock.In(_base, out _factory);
         var token = TestContext.Current.CancellationToken;
-
-        // The host runs the job by itself every quarter of an hour, and a run of its own would move the start the test's next run
-        // counts from (TourTests): paused, the only runs are the test's.
-        var scheduler = await _factory.Services.GetRequiredService<ISchedulerFactory>().GetScheduler(token);
-        await scheduler.PauseJob(new JobKey(EventReleaseJob.JobName), token);
 
         await SeedCoordinatorAsync(token);
         await SeedAirportAsync(token);
@@ -641,13 +634,5 @@ public sealed class EventsLifeTests(MariaDbFixture mariaDb) : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<HubDbContext>().JobsLog
             .Where(run => run.Job == EventReleaseJob.JobName)
             .ExecuteDeleteAsync(cancellationToken);
-    }
-
-    /// <summary>The clock of the host, which a test moves forward: the real time, plus how far it was moved.</summary>
-    private sealed class MovableClock : IClock
-    {
-        public TimeSpan Offset { get; set; }
-
-        public DateTime UtcNow => DateTime.UtcNow + Offset;
     }
 }

@@ -174,14 +174,17 @@ export const imageSchema = z.object({
 
 export const videoSchema = z.object({
   // An address on a host the hub knows how to frame; the block says so when it has none. Not a
-  // file of the library: the library takes no video (#359, Carmine, 28 October 2026).
-  url: z.string().optional(),
+  // file of the library: the library takes no video (#359, Carmine, 28 October 2026). Optional for
+  // the draft, but one the hub would not frame, or none, stops publication (#524): `framed` is the
+  // other half of the C# `FramedAddress`, and `app/blockFramedAddress.test.ts` keeps them together.
+  url: z.string().optional().meta({ framed: true }),
   caption: localized().optional(),
   aspect: z.enum(ASPECTS).default('16x9'),
 });
 
 export const embedSchema = z.object({
-  url: z.string(),
+  // Only an address the hub frames is published (#524), like the video's.
+  url: z.string().meta({ framed: true }),
   // Not decoration: it is the name of the frame, and without it somebody reading with a keyboard
   // finds a box with nothing to say what is inside (design M1 §1.2).
   title: localized(),
@@ -518,6 +521,19 @@ export const staffListSchema = z.object({
   department: z.enum(DEPARTMENTS).optional(),
   includeFirStaff: z.boolean().default(true),
   layout: z.enum(LIST_LAYOUTS).default('cards'),
+});
+
+/**
+ * The map of the site (design `13-design-struttura-del-sito.md` §5.1): the pages and the screens whoever is reading may
+ * open, each under the page it sits under. Always live, and nothing of it is typed but a heading and where it starts.
+ *
+ * `href` is the page the map starts from, so that a section of the site can have a map of its own, chosen with the address
+ * field like any other address (phase 3 §4.5) and checked like any other at publication: it has to arrive, for the readers
+ * of the page. Left empty, the map is of the whole site.
+ */
+export const siteMapSchema = z.object({
+  title: localized().optional(),
+  href: z.string().optional().meta({ address: true }),
 });
 
 // --- the blocks of the personal dashboards (D3) ------------------------------------------------

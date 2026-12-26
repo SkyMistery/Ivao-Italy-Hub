@@ -34,6 +34,7 @@ public static class ContentServiceCollectionExtensions
         services.AddScoped<IDataBlockProvider, NewsListProvider>();
         services.AddScoped<IDataBlockProvider, DocumentListProvider>();
         services.AddScoped<IDataBlockProvider, StaffListProvider>();
+        services.AddScoped<IDataBlockProvider, SiteMapProvider>();
         services.AddScoped<IDataBlockProvider, MyWorkProvider>();
         services.TryAddScoped<DataBlockProviders>();
 
@@ -52,6 +53,7 @@ public static class ContentServiceCollectionExtensions
 
         services.TryAddScoped<ContentPublishService>();
         services.TryAddScoped<ContentReferenceIndex>();
+        services.TryAddScoped<CalendarBusy>();
         services.TryAddScoped<MediaDeletion>();
         services.TryAddScoped<ContentAddresses>();
         services.TryAddScoped<SiteDestinations>();

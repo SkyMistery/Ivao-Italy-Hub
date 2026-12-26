@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Quartz;
 using Quartz.Impl.Matchers;
 using Serilog.Core;
@@ -528,8 +527,8 @@ public sealed class ScheduledJobsTests(MariaDbFixture mariaDb) : IAsyncLifetime
                     quartz.AddJobListener(recorder, GroupMatcher<JobKey>.AnyGroup());
                 });
 
-                // After Quartz's own service, and so before the hub's first check, which waits for the start to end.
-                services.AddHostedService<OnlyTheProbes>();
+                // Nothing of the hub runs in these tests. Paused before the hub's first check, which waits for the start to end.
+                services.PauseEveryJobBut(Probe.Jobs);
             });
         });
 
@@ -731,24 +730,6 @@ public sealed class ScheduledJobsTests(MariaDbFixture mariaDb) : IAsyncLifetime
 
             return Task.CompletedTask;
         }
-    }
-
-    /// <summary>Pauses every job of the host but the probes, at the start: nothing of the hub runs in these tests.</summary>
-    internal sealed class OnlyTheProbes(ISchedulerFactory schedulers) : IHostedService
-    {
-        public async Task StartAsync(CancellationToken cancellationToken)
-        {
-            var scheduler = await schedulers.GetScheduler(cancellationToken);
-            foreach (var key in await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup(), cancellationToken))
-            {
-                if (!Probe.Jobs.Contains(key.Name))
-                {
-                    await scheduler.PauseJob(key, cancellationToken);
-                }
-            }
-        }
-
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 
     /// <summary>Every event of a host's log, as its sinks receive it: after the hub's enrichers.</summary>

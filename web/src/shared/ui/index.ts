@@ -2,6 +2,7 @@ export { Hero, SectionHeader, StatTile, EmptyState } from './layout-pieces';
 export { CompactPageShells, PageActions, PageShell, type Crumb } from './PageShell';
 export { DepartmentBadge, VisibilityBadge, StatusBadge, RatingBadge, type Visibility } from './badges';
 export { LocaleSwitcher } from './LocaleSwitcher';
+export { useLocaleChoice } from './localeChoice';
 export { MarkdownContent } from './MarkdownContent';
 export { ConfirmDialog } from './ConfirmDialog';
 export { Dialog } from './Dialog';

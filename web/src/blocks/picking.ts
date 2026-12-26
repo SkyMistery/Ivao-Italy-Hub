@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import type { BlockEnvelope, Span } from './envelope';
+import type { BlockEnvelope, Region, Span } from './envelope';
 
 /**
  * Composing a page **on the page**, instead of in an outline beside a preview.
@@ -75,9 +75,15 @@ export interface Picking {
    * on a body nothing may be added to. Rows are offered only inside a section whose `actions` answer
    * `addRow`, so the template's rules and the depth the server accepts stay in the editor. `byKeyboard`
    * says the press came from the keyboard: the button it was on is about to mean something else, and
-   * where the cursor goes next is the editor's, which owns the panel.
+   * where the cursor goes next is the editor's, which owns the panel. `region` is the side band a section of the first
+   * level is born in (design of phase 7, §5.4): the one of the section it is inserted next to; none, the page.
    */
-  readonly onAddSection?: (parentId?: string, at?: number, byKeyboard?: boolean) => void;
+  readonly onAddSection?: (
+    parentId?: string,
+    at?: number,
+    byKeyboard?: boolean,
+    region?: Region | null,
+  ) => void;
   /**
    * The name to draw a block by while nothing has been written into it, or `null` once something
    * has (Carmine, 11 September 2026). A heading without words draws nothing, and nothing is what
@@ -118,6 +124,47 @@ export interface Picking {
     type: string;
     children: (draggable: SortableBinding) => ReactNode;
   }>;
+  /**
+   * What writes the text of a block where the page draws it (design of phase 7, §3.4): a **component** handed over, as
+   * `DropZone` is, because the renderer must not import ProseMirror — a visitor's page never downloads it. `Written` draws
+   * it in place of what it wraps while somebody writes there, and only then. Absent on a body nothing may be written to
+   * (`locked`), like `onResize`: then the text is drawn and nothing else.
+   */
+  readonly Writer?: ComponentType<WriterProps>;
+  /**
+   * The text of one field of a block, in one language, as the writer in the page has it: at every pause and when the
+   * cursor leaves (§3.7). `gesture` tells one stay in the field from the next (`newGesture`), so that all that is written
+   * in one is one step of the history.
+   */
+  readonly onWrite?: (id: string, field: string, locale: string, value: string, gesture: number) => void;
+}
+
+/**
+ * How a field is written in the page (§3.4), which the schema decides: `line` is one line of plain text, where Enter leaves
+ * (a heading, a callout's title); `plain` is a longer plain text, one the schema calls `multiline` with no Markdown (the
+ * text of a hero, of a card, a quote); `prose` is the Markdown `MarkdownContent` draws, written without its signs.
+ *
+ * ⚠️ A `plain` text is written as the page draws it: as one paragraph. Its component draws it as words in a `<p>`, where a
+ * line break is a space, so the writer has none to offer — Enter leaves, as on a line — and a break written in the panel
+ * becomes a space at the first write in the page, which changes nothing a visitor sees (phase 7.2, §3.9).
+ */
+export type WrittenMode = 'line' | 'plain' | 'prose';
+
+/** What `Written` hands the editor's writer. */
+export interface WriterProps {
+  readonly mode: WrittenMode;
+  /** The text of the field **in the language on screen**, and never what the page draws in its place (§3.5). */
+  readonly value: string;
+  readonly locale: string;
+  /** The other languages that have a text, for the field still empty in this one (§3.5). */
+  readonly others: readonly { readonly locale: string; readonly text: string }[];
+  /** Where the click that opened the writer was, so the cursor goes there; `null` puts it at the end. */
+  readonly at: { readonly x: number; readonly y: number } | null;
+  /** Where the writer's bar goes: over the block's corner, in place of the bar of its commands (§3.6). */
+  readonly bar: HTMLElement | null;
+  readonly onWrite: (value: string, gesture: number) => void;
+  /** The cursor has left: the block stays picked. */
+  readonly onLeave: () => void;
 }
 
 export interface SortableBinding {

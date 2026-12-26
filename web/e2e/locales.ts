@@ -15,14 +15,16 @@ interface CommonStrings {
   readonly nav: {
     readonly staff: string;
     readonly modules: string;
+    readonly menu: string;
     readonly sidebar: { readonly collapse: string; readonly expand: string };
   };
-  readonly auth: { readonly login: string };
+  readonly auth: { readonly login: string; readonly logout: string };
   readonly common: {
     readonly edit: string;
     readonly save: string;
     readonly delete: string;
     readonly close: string;
+    readonly breadcrumb: string;
   };
   readonly forbidden: { readonly title: string };
   readonly departments: { readonly WD: string; readonly ED: string };
@@ -49,11 +51,14 @@ interface CommonStrings {
   };
   readonly form: {
     readonly addEntry: string;
+    readonly translate: { readonly privacy: string };
     readonly suggest: { readonly emptyClosed: string };
+    readonly busy: { readonly open: string; readonly legend: string; readonly blocks: string };
     readonly markdown: {
       readonly bar: string;
       readonly bold: string;
       readonly strike: string;
+      readonly bullets: string;
       readonly link: string;
       readonly linkAddress: string;
       readonly linkApply: string;
@@ -116,6 +121,7 @@ interface CommonStrings {
     readonly fields: {
       readonly template: string;
       readonly slug: string;
+      readonly title: string;
       readonly visibility: string;
       readonly pinned: string;
       readonly parentId: string;
@@ -141,11 +147,13 @@ interface CommonStrings {
     readonly settings: {
       readonly open: string;
       readonly title: string;
-      readonly fields: { readonly stylePageId: string };
+      readonly fields: { readonly stylePageId: string; readonly guidePageId: string };
       readonly none: string;
       readonly saved: string;
     };
+    readonly guide: { readonly link: string; readonly hint: string };
     readonly review: {
+      readonly title: string;
       readonly ready: string;
       readonly readyDialog: { readonly confirm: string };
       readonly note: string;
@@ -159,12 +167,17 @@ interface CommonStrings {
     readonly address: {
       readonly label: string;
       readonly state: { readonly Free: string };
+      readonly takenNew: string;
+      readonly useSuggestion: string;
     };
     readonly options: {
       readonly parentId: { readonly none: string };
       readonly visibility: { readonly Public: string };
       readonly kind: { readonly Page: string; readonly Document: string };
+      readonly source: { readonly Page: string; readonly Screen: string };
     };
+    readonly view: { readonly label: string; readonly tree: string; readonly list: string };
+    readonly tree: { readonly newHere: string };
     readonly section: {
       readonly fields: {
         readonly title: string;
@@ -180,6 +193,7 @@ interface CommonStrings {
     };
     readonly editor: {
       readonly saveDraft: string;
+      readonly addBand: { readonly start: string; readonly end: string };
       readonly tileWidth: { readonly label: string; readonly options: { readonly '6': string } };
       readonly align: {
         readonly label: string;
@@ -205,6 +219,7 @@ interface CommonStrings {
       readonly outline: string;
       readonly undo: string;
       readonly redo: string;
+      readonly translateMissing: { readonly button: string; readonly confirm: string };
       readonly onThePage: string;
       readonly componentsHint: string;
       readonly searchComponents: string;
@@ -254,12 +269,20 @@ interface CommonStrings {
       readonly captions: { readonly divisionAtc: string; readonly divisionPilots: string };
     };
     readonly staffList: { readonly rosterNote: string };
+    readonly stats: { readonly label: string };
+    readonly bands: {
+      readonly start: string;
+      readonly end: string;
+      readonly composing: { readonly start: string; readonly end: string };
+    };
+    readonly siteMap: { readonly empty: string };
     readonly myWork: {
       readonly sentBack: string;
       readonly titles: { readonly drafts: string };
       readonly empty: { readonly drafts: string };
     };
     readonly calendar: { readonly label: string; readonly fields: { readonly 'kinds.kind': string } };
+    readonly accordion: { readonly label: string; readonly fields: { readonly numbered: string } };
     readonly buttonGroup: {
       readonly label: string;
       readonly fields: { readonly 'buttons.href': string; readonly 'buttons.label': string };

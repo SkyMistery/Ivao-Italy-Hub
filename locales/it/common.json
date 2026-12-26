@@ -18,6 +18,7 @@
   },
   "nav": {
     "home": "Home",
+    "menu": "Menu",
     "staff": "Staff",
     "modules": "Moduli",
     "sidebar": {
@@ -123,6 +124,17 @@
   "form": {
     "empty": "Vuoto",
     "copyFrom": "Copia da {{language}}",
+    "translate": {
+      "from": "Traduci da {{language}}",
+      "pending": "Traduzione in corso…",
+      "privacy": "Il testo viene mandato a Microsoft Translator per la traduzione.",
+      "leftOut": "Il campo è cambiato mentre la traduzione arrivava, quindi non è stata messa: traduci di nuovo se la vuoi.",
+      "replace": {
+        "title": "Sostituire quello che è scritto in {{language}}?",
+        "description": "La traduzione da {{source}} prende il posto del testo in {{language}}. Niente è salvato finché non salvi il form.",
+        "confirm": "Traduci e sostituisci"
+      }
+    },
     "markdown": {
       "bar": "Formattazione del testo",
       "bold": "Grassetto (Ctrl+B)",
@@ -148,6 +160,23 @@
     "removeEntry": "Rimuovi",
     "entry": "Voce {{number}}",
     "clearDate": "Togli la data",
+    "busy": {
+      "open": "Scegli sul calendario",
+      "free": "Libero",
+      "busyDay": "occupato: {{kinds}}",
+      "blockedDay": "bloccato tutto il giorno",
+      "busyHour": "occupata: {{kinds}}",
+      "blockedHour": "bloccata",
+      "blocks": "blocca",
+      "legend": "Legenda",
+      "hours": "Ore (UTC)",
+      "allDay": "Tutto il giorno",
+      "previousMonth": "Mese precedente",
+      "nextMonth": "Mese successivo",
+      "unknown": "Non è stato possibile leggere che cosa è occupato: il calendario mostra ogni giorno come libero.",
+      "unreadableMoment": "Questa non è una data con l'ora. Scrivila come {{example}}, in UTC.",
+      "unreadableDay": "Questa non è una data. Scrivila come {{example}}."
+    },
     "submitHint": "Premi Invio per salvare.",
     "submitHintOneLine": "Premi Invio in un campo di una riga per salvare.",
     "moveUp": "Sposta su",
@@ -396,6 +425,7 @@
           "picture": "Immagine",
           "icon": "Icona",
           "happensAt": "Quando",
+          "meetsAt": "Si riunisce il (libero e occupato)",
           "expiresOn": "Scade il",
           "seo": "Condivisione",
           "seo.title": "Titolo",
@@ -489,7 +519,9 @@
       "supersededById": "Sostituito da",
       "showFooter": "Mostra il piè di pagina (versione, data, chi ha pubblicato, stampa)",
       "parentId": "Sotto la pagina",
-      "collections": "Raccolte"
+      "collections": "Raccolte",
+      "path": "Indirizzo",
+      "source": "Tipo di pagina"
     },
     "options": {
       "kind": {
@@ -517,6 +549,10 @@
       },
       "parentId": {
         "none": "In cima al sito"
+      },
+      "source": {
+        "Page": "Pagina",
+        "Screen": "Pagina dell'applicazione"
       }
     },
     "section": {
@@ -569,7 +605,11 @@
         "allowedBlocks": "Nessuna casella spuntata vuol dire qualunque blocco."
       },
       "keyIs": "Chiave: {{key}} — si scrive una volta sola, così le pagine nate da questo template continuano a corrispondere a questa sezione.",
-      "howToDivide": "Per mettere cose una accanto all'altra usa le colonne; per una parte dentro questa sezione, una riga; per raggruppare, le Schede o le Domande."
+      "howToDivide": "Per mettere cose una accanto all'altra usa le colonne; per una parte dentro questa sezione, una riga; per raggruppare, le Linguette o le Domande.",
+      "inBand": {
+        "start": "Questa sezione sta nella fascia a sinistra: una colonna sola, larga quanto la fascia, solo blocchi di dati. Si vede da 1600 pixel in su.",
+        "end": "Questa sezione sta nella fascia a destra: una colonna sola, larga quanto la fascia, solo blocchi di dati. Si vede da 1600 pixel in su."
+      }
     },
     "editor": {
       "structure": "Di cosa è fatta questa pagina",
@@ -620,7 +660,6 @@
         "stopped": "Qualcun altro ha salvato questa pagina mentre la modificavi. Ricarica per vedere la sua versione; quello che hai cambiato da allora non è salvato.",
         "leave": "Lasciare questa pagina? Le modifiche dall'ultimo salvataggio andranno perse."
       },
-      "publishRefused": "Questa pagina non si può ancora pubblicare",
       "publishDialog": {
         "title": "Pubblicare questa versione?",
         "description": "Prima si salva ciò che è sullo schermo, poi lo vedono i lettori. Una riga su che cosa è cambiato resta con la versione, per lo staff.",
@@ -693,6 +732,16 @@
       "publishMissing": "Che cosa manca per poterla pubblicare",
       "undo": "Annulla",
       "redo": "Ripeti",
+      "translateMissing": {
+        "button": "Traduci quello che manca",
+        "title": "Tradurre quello che manca in {{language}}?",
+        "description_one": "Un campo, {{characters}} caratteri, da {{sources}}. La traduzione entra nella pagina come un passo solo, che si annulla: rileggila prima di pubblicare. Niente è salvato finché non si salva la bozza.",
+        "description_other": "{{count}} campi, {{characters}} caratteri, da {{sources}}. La traduzione entra nella pagina come un passo solo, che si annulla: rileggila prima di pubblicare. Niente è salvato finché non si salva la bozza.",
+        "nothing": "Ogni testo della pagina è scritto in {{language}}: non c'è niente da tradurre.",
+        "confirm": "Traduci",
+        "leftOut_one": "Un campo è stato scritto mentre la traduzione arrivava, quindi è rimasto fuori.",
+        "leftOut_other": "{{count}} campi sono stati scritti mentre la traduzione arrivava, quindi sono rimasti fuori."
+      },
       "page": "Pagina",
       "pickHint": "Scegli una sezione o un blocco, sulla pagina o nella struttura, per modificarlo qui.",
       "panelWidth": {
@@ -707,6 +756,11 @@
       "rowBelow": "+ riga sotto",
       "untitledRow": "Riga senza titolo",
       "addHere": "+ Aggiungi qui",
+      "write": {
+        "label": "Il testo del blocco",
+        "empty": "Scrivi qui",
+        "missing": "In {{language}} non c'è ancora — in {{other}}: «{{text}}»"
+      },
       "blankBlock": "{{block}}: ancora vuoto. Compilalo nel pannello a destra.",
       "dropHere": "Lascia qui",
       "tileWidth": {
@@ -724,7 +778,17 @@
       "resize": {
         "value": "{{value}}%",
         "hint": "Sulla pagina fa lo stesso la maniglia sul suo bordo. In una colonna stretta, su un telefono per esempio, prende tutta la colonna."
-      }
+      },
+      "addBand": {
+        "start": "+ fascia a sinistra",
+        "end": "+ fascia a destra"
+      },
+      "bandsHint": "Una fascia sta accanto alla pagina sugli schermi larghi da 1600 pixel in su, e non c’è su uno più stretto, sul telefono né sulla carta. Prende solo blocchi di dati.",
+      "band": {
+        "start": "Fascia a sinistra",
+        "end": "Fascia a destra"
+      },
+      "notInABand": "Una fascia prende solo blocchi di dati."
     },
     "slugPlaceholder": "la-mia-nuova-pagina",
     "hints": {
@@ -745,7 +809,10 @@
         "TooDeep": "Sarebbe un quarto livello. Una pagina scende al massimo di tre livelli, contando quelle sotto di lei.",
         "InvalidParent": "Una pagina non può stare sotto questa.",
         "TopLevelNotAllowed": "Solo il direttore e il team web mettono una pagina in cima al sito. Scegli la pagina sotto cui metterla."
-      }
+      },
+      "takenNew": "Un'altra pagina ha già l'indirizzo che nasce da questo titolo. Cambia il titolo, oppure prendi quello libero.",
+      "takenFixed": "Un'altra pagina ha già questo indirizzo qui. L'indirizzo lo cambia chi approva: scegli un'altra pagina madre, oppure chiedilo a chi approva.",
+      "useSuggestion": "Usa {{suggestion}}"
     },
     "review": {
       "title": "Approvazione",
@@ -881,13 +948,29 @@
       "title": "Impostazioni dei contenuti",
       "description": "Valgono per tutta la divisione.",
       "fields": {
-        "stylePageId": "Pagina dello stile della divisione"
+        "stylePageId": "Pagina dello stile della divisione",
+        "guidePageId": "Pagina della guida «Come si fa una pagina»"
       },
       "hints": {
-        "stylePageId": "Una pagina pubblicata che descrive come scrive la divisione: va in coda alle istruzioni «Scarica per Claude». Deve poterla leggere tutto lo staff."
+        "stylePageId": "Una pagina pubblicata che descrive come scrive la divisione: va in coda alle istruzioni «Scarica per Claude». Deve poterla leggere tutto lo staff.",
+        "guidePageId": "Una pagina pubblicata che spiega come si fa una pagina: il form di ogni pagina, news e documento porta lì. Deve poterla leggere tutto lo staff."
       },
       "none": "Nessuna",
       "saved": "Impostazioni salvate"
+    },
+    "guide": {
+      "link": "Come si fa una pagina",
+      "hint": "La guida per chi scrive, in una scheda nuova"
+    },
+    "view": {
+      "label": "Vista",
+      "tree": "Albero del sito",
+      "list": "Elenco"
+    },
+    "tree": {
+      "newHere": "Nuova pagina qui",
+      "noPagesUnder": "una pagina dell'applicazione non ha pagine sotto di sé",
+      "screensAreInTheTree": "Le pagine scritte nell'applicazione, come il calendario o i tour, sono nell'albero del sito."
     }
   },
   "templates": {
@@ -1362,15 +1445,15 @@
       }
     },
     "tabs": {
-      "label": "Schede",
-      "about": "Più testi nello stesso spazio, uno per scheda: chi legge vede quello della scheda che sceglie.",
+      "label": "Linguette",
+      "about": "Più testi nello stesso spazio, uno per linguetta: chi legge vede quello della linguetta che sceglie.",
       "fields": {
-        "tabs": "Schede",
+        "tabs": "Linguette",
         "tabs.label": "Etichetta",
         "tabs.body": "Testo"
       },
       "hints": {
-        "tabs.body": "Testo con formattazione. Una scheda contiene testo, mai altri blocchi."
+        "tabs.body": "Testo con formattazione. Una linguetta contiene testo, mai altri blocchi."
       }
     },
     "accordion": {
@@ -1653,6 +1736,18 @@
         }
       }
     },
+    "siteMap": {
+      "label": "Mappa del sito",
+      "about": "Le pagine del sito e le schermate dell’applicazione, ognuna sotto la pagina in cui sta. Ognuno vede quelle che può aprire: un visitatore le pagine pubbliche, un membro anche quelle dei membri, lo staff anche le sue.",
+      "empty": "Non c’è ancora nessuna pagina da mostrare.",
+      "fields": {
+        "title": "Titolo",
+        "href": "Comincia dalla pagina"
+      },
+      "hints": {
+        "href": "Vuoto: tutto il sito. Una pagina: quella pagina e le pagine sotto di lei."
+      }
+    },
     "welcome": {
       "label": "Saluto",
       "about": "Un saluto per nome a chi guarda la dashboard, con un messaggio sotto.",
@@ -1695,6 +1790,14 @@
         "contacts": "Nessun messaggio nuovo nei tuoi dipartimenti.",
         "reviews": "Nessun documento da rivedere.",
         "drafts": "Non hai bozze in sospeso."
+      }
+    },
+    "bands": {
+      "start": "Colonna a sinistra",
+      "end": "Colonna a destra",
+      "composing": {
+        "start": "Fascia a sinistra — si vede da 1600 px",
+        "end": "Fascia a destra — si vede da 1600 px"
       }
     }
   },
@@ -2166,7 +2269,11 @@
       "colour": "Colore",
       "sort": "Ordine",
       "isActive": "In uso",
+      "blocks": "Blocca le ore",
       "updatedAt": "Ultima modifica"
+    },
+    "hints": {
+      "blocks": "Un impegno di questo tipo toglie le sue ore a chi sceglie una data sul calendario: non si possono scegliere, e il server le rifiuta."
     },
     "options": {
       "colour": {

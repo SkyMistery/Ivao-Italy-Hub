@@ -15,6 +15,16 @@
     "tooManyRequests": {
       "title": "Troppe richieste in poco tempo: aspetta un minuto e riprova"
     },
+    "translation": {
+      "unavailable": "La traduzione non è disponibile adesso: riprova più tardi o scrivila.",
+      "localeUnknown": "Non è una lingua della divisione.",
+      "sameLocale": "Traduci in una lingua diversa da quella in cui il testo è scritto.",
+      "formatUnknown": "Un testo si traduce come parole semplici o come HTML.",
+      "nothingToTranslate": "Non c'è niente da tradurre.",
+      "textEmpty": "Un testo vuoto non ha niente da tradurre.",
+      "tooManyTexts": "Una richiesta traduce al massimo mille testi.",
+      "tooLong": "Una richiesta traduce al massimo cinquantamila caratteri."
+    },
     "required": "Questo campo è obbligatorio.",
     "invalid": "Questo valore non è valido.",
     "localized": {
@@ -69,7 +79,12 @@
       "sourceNotPermitted": "Per aggiungere o cambiare il codice di un blocco interattivo serve il permesso di inserire codice.",
       "spanUnknown": "Questo blocco ha una larghezza che una dashboard non ha.",
       "alignUnknown": "Questo blocco chiede un allineamento che non esiste: a sinistra, al centro o a destra.",
-      "blockAudience": "Questo blocco è per meno lettori della pagina: toglilo, oppure rendi la pagina visibile a meno persone."
+      "blockAudience": "Questo blocco è per meno lettori della pagina: toglilo, oppure rendi la pagina visibile a meno persone.",
+      "regionUnknown": "Questa sezione chiede un posto della pagina che non esiste: la fascia a sinistra, la fascia a destra o la pagina.",
+      "regionNotTopLevel": "Solo una sezione della pagina può essere una fascia ai lati, non una sezione dentro un'altra.",
+      "bandShape": "Una fascia ai lati è una colonna stretta: niente sezioni dentro e niente colonne.",
+      "bandOnlyData": "Una fascia ai lati porta solo blocchi di dati. Sposta questo blocco nella pagina.",
+      "bandNotHere": "Solo una pagina ha le fasce ai lati. Sposta questa sezione nel corpo, oppure toglila."
     },
     "content": {
       "templateNotPublishable": "Un template non si pubblica: creane una pagina e pubblica quella.",
@@ -77,6 +92,7 @@
       "mediaNotVisible": "Questa immagine non è visibile a chi legge questa pagina. Rendila pubblica nella libreria oppure scegline un'altra.",
       "mediaToChoose": "Questa immagine non è ancora stata scelta. Scegline una dalla libreria.",
       "mediaNotPicture": "Questo file non è un'immagine: un documento qui non si può mostrare. Scegli un'immagine dalla libreria.",
+      "addressNotFramed": "Questo blocco non ha un indirizzo, oppure ne ha uno su un sito che l'hub qui non sa mostrare. Incolla l'indirizzo della pagina da uno dei siti indicati nel blocco.",
       "linkNowhere": "Questo link non porta da nessuna parte: nessuna schermata e nessun contenuto pubblicato ha questo indirizzo. Pubblica prima quella pagina, oppure scegli un altro indirizzo.",
       "linkLessVisible": "Questo link porta dove chi legge questa pagina non può andare. Scegli un altro indirizzo, oppure cambia chi può leggere una delle due.",
       "notADocument": "Solo un documento ha questo campo. Lascialo vuoto su una pagina o una notizia.",
@@ -101,7 +117,7 @@
       },
       "position": {
         "needsPublish": "Questa pagina è online: chi la legge e dove sta li cambia chi può pubblicarla.",
-        "needsApproval": "Questa pagina è online e passa dall'approvazione: chi la legge e dove sta li cambia chi può approvarla.",
+        "needsApproval": "Questo lo cambia chi può approvare: l'indirizzo sempre, anche in bozza, e chi la legge e dove sta quando è online e passa dall'approvazione.",
         "picturesHidden": "Un'immagine della pagina online non è visibile a questi lettori. Rendila visibile nella libreria, oppure cambiala e pubblica di nuovo.",
         "capturesNarrower": "La pagina online porta dati catturati per meno lettori. Pubblicala di nuovo, così si catturano per questi.",
         "blockAudience": "La pagina online porta un blocco per meno lettori. Toglilo e pubblica di nuovo, poi cambia chi la legge."
@@ -110,7 +126,9 @@
       "collectionInvalid": "Una raccolta si indica con la sua chiave: lettere minuscole, cifre e trattini.",
       "settings": {
         "stylePageNotFound": "Scegli una pagina pubblicata che puoi leggere.",
-        "stylePageTooNarrow": "Questa pagina la legge un solo dipartimento: chi scarica le istruzioni deve poterla leggere, scegline una per tutto lo staff."
+        "stylePageTooNarrow": "Questa pagina la legge un solo dipartimento: chi scarica le istruzioni deve poterla leggere, scegline una per tutto lo staff.",
+        "guidePageNotFound": "Scegli una pagina pubblicata che puoi leggere.",
+        "guidePageTooNarrow": "Questa pagina la legge un solo dipartimento: la guida la apre chi scrive in ogni dipartimento, scegline una per tutto lo staff."
       }
     },
     "maintenance": {
@@ -144,7 +162,9 @@
     "calendar": {
       "endsBeforeStart": "Questa voce finisce prima di cominciare.",
       "kindUnknown": "Questo non è uno dei tipi che la divisione usa. Scegline uno dall'elenco.",
-      "colourUnknown": "Questo non è uno dei colori che una chip può avere."
+      "colourUnknown": "Questo non è uno dei colori che una chip può avere.",
+      "blocked": "Quest'ora è occupata da un impegno del calendario che la blocca. Scegli un'ora libera.",
+      "window": "Chiedi un intervallo che finisca dopo il suo inizio e duri al massimo 62 giorni."
     },
     "menu": {
       "pathNotAllowed": "Una voce di menu porta a una pagina di questo sito, a una sua schermata, oppure a un link della libreria. Qualunque altro indirizzo si aggiunge prima ai link, così ogni indirizzo esterno vive in un posto solo.",

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 // Vitest runs without globals here, so Testing Library cannot install its own hook: without this
 // every render stays in the document and the next test finds two of everything.
@@ -48,3 +48,9 @@ Element.prototype.scrollIntoView = () => {};
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.setPointerCapture = () => {};
 Element.prototype.releasePointerCapture = () => {};
+
+// The writer in the page (design of phase 7, §3.9) is a piece of the bundle of its own that `BodyEditor` asks for when it
+// opens. Read for real, every test that draws an editor also read ProseMirror, and under the whole suite's load the first
+// test of a file outlasted its five seconds. A stand-in that writes nothing; the tests of the writer itself take the real
+// one back with `vi.unmock('…/prose/PageWriter')`.
+vi.mock('../features/content/prose/PageWriter', () => ({ PageWriter: () => null }));

@@ -109,6 +109,8 @@ cd web && pnpm install && pnpm dev      # the single page application
    `tour`, `meeting` and `deadline`, each remembered one key at a time. Rename, recolour or retire
    them at `/staff/admin/calendar-kinds`; a word you wrote there before a release seeds the same key
    is left as you wrote it.
+   No kind **blocks the hours** until you say so there: an entry of a kind that does takes its hours from
+   whoever chooses a date on the free and busy calendar of a form, and the server refuses them.
 6. **Write your pages.** `/staff/<department>/content` — new from a template, edit, publish. Nothing
    about a page is in the code.
 7. **Put them in the menu.** `/staff/<web department>/menu` is the navigation of your site: a row
@@ -738,6 +740,15 @@ Discord account on `/me` and sees their username there; nobody else does. Withou
 not exist and nothing else changes. Create an application in the Discord developer portal, register
 `https://<host>/auth/discord/callback` as its redirect, and fill in all three keys or none: a section
 filled in halfway stops the application at the start. See `docs/DEPLOYING.md`.
+
+Another is optional too: **`Translator`**, in `secrets/*.json` (`Key` and `Region` of an Azure AI Translator
+resource of yours). With it, whoever holds `Content.Translate` — the staff that writes, from their position, and anybody
+else with a grant — can press «Translate from …» under a translated field, and the text of that field is sent by the
+server to Microsoft Translator and comes back into the field, to be read before saving. The languages are those of
+`division.json → locales`, sent as they are written there, so they must be codes Translator knows (`it`, `en`, `pt`,
+`zh-Hans`): a code it does not know, such as `pt-BR`, makes every translation answer «not available». Nothing else leaves: no VID, no name of whoever asks, no identifier of the row; but the text
+is what the author wrote, names included, so say it on your privacy page if your division uses it. Without the section,
+or with only one of its two keys, the button does not exist and nothing else changes. See `docs/DEPLOYING.md`.
 
 One more thing to change before the first start, and it is easy to miss because it is not a secret:
 **`superAdmins` in `config/division.json` still holds the VIDs of the division this repository was

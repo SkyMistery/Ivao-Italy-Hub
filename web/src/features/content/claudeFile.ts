@@ -10,6 +10,7 @@ import {
   carriesOldSize,
   newId,
   placedAt,
+  regionOf,
   sizeOf,
   sizedAt,
   type BlockEnvelope,
@@ -380,12 +381,60 @@ function shapeOf(section: SectionEnvelope): string {
     mediaId: section.mediaId ?? null,
     padding: section.padding,
     width: section.width,
+    // Where it stands is its shape too: a locked section does not go into a side band, nor out of one.
+    region: regionOf(section),
     blocks: section.blocks.map((block) => [block.id, block.type, block.column ?? 0]),
     sections: section.sections.map((nested) => nested.id),
   });
 }
 
 const nameOfSection = (section: SectionEnvelope) => section.key ?? section.id;
+
+/**
+ * The side bands of the file (design of phase 7, §5.5): `region` only on a section of the first level, and only on a page;
+ * a band one column with no rows, and data blocks only. The server refuses the same with the same words
+ * (`BlockDocumentWalker`, `errors.body.*`), and they are said here first, beside the section, with the rest of the file.
+ */
+function checkBands(body: Body, context: ImportContext, problems: ImportProblem[]) {
+  const bandsHere = context.content.kind === 'Page';
+  const kindOf = new Map(context.registered.map((block) => [block.type, block.kind] as const));
+
+  const rows = (sections: readonly SectionEnvelope[], prefix: string) => {
+    sections.forEach((section, index) => {
+      const path = `${prefix}.sections[${index}]`;
+      if (regionOf(section) !== null) {
+        problems.push({ path: `${path}.region`, key: 'errors.body.regionNotTopLevel' });
+      }
+      rows(section.sections, path);
+    });
+  };
+
+  body.sections.forEach((section, index) => {
+    const path = `sections[${index}]`;
+    rows(section.sections, path);
+
+    if (regionOf(section) === null) {
+      return;
+    }
+
+    if (!bandsHere) {
+      problems.push({ path: `${path}.region`, key: 'errors.body.bandNotHere' });
+      return;
+    }
+
+    if (section.layout !== 'stacked' || section.sections.length > 0) {
+      problems.push({ path, key: 'errors.body.bandShape' });
+    }
+
+    // A type nobody registered is said once, as a block not offered, and not again here.
+    section.blocks.forEach((block, blockIndex) => {
+      const kind = kindOf.get(block.type);
+      if (kind !== undefined && kind !== 'Data') {
+        problems.push({ path: `${path}.blocks[${blockIndex}]`, key: 'errors.body.bandOnlyData' });
+      }
+    });
+  });
+}
 
 /** The whole of the body's check, after the header. Refusals gather, so that one trip to Claude can mend them all. */
 function settleBody(
@@ -662,6 +711,8 @@ function settleBody(
       settleSection(section, `sections[${index}]`, ruleFor(template, null)),
     ),
   };
+
+  checkBands(body, context, problems);
 
   // What the editor would not have let go: a required section, and a locked one, which has no «remove» either.
   const keysKept = new Set(allSections(body).map((section) => section.key));

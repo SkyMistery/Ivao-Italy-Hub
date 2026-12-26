@@ -7,6 +7,7 @@ using IvaoHub.Core.Ivao;
 using IvaoHub.Core.Localization;
 using IvaoHub.Core.Modules;
 using IvaoHub.Core.Services;
+using IvaoHub.Core.Translation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -37,6 +38,7 @@ internal static class MeEndpoints
             TokenAudienceCatalog audiences,
             HubDbContext database,
             BuildInfo build,
+            IOptionsMonitor<TranslatorOptions> translator,
             CancellationToken cancellationToken) =>
         {
             var options = division.Value;
@@ -115,7 +117,11 @@ internal static class MeEndpoints
                         new BootstrapPermissionName(
                             permission.Name,
                             permission.IsGlobal,
-                            permission.IsGlobal && permission.GrantableAlthoughGlobal))]),
+                            permission.IsGlobal && permission.GrantableAlthoughGlobal))],
+                    // The pages of the site written in code, the core's and the enabled modules' (design 13 §3.1): declared
+                    // once on the server, so the browser has no copy of its own to keep agreeing with.
+                    [.. SiteDestinations.Of(modules).Select(screen =>
+                        new BootstrapScreen(screen.Path, screen.TitleKey, screen.Visibility))]),
                 // The one vocabulary the division decides centrally, and the only one so far. It
                 // travels with the bootstrap because a chip on a public calendar needs the word and
                 // the colour, and a visitor may not read `/api/calendar-kinds` — which is behind
@@ -125,8 +131,11 @@ internal static class MeEndpoints
                     .Where(kind => kind.IsActive)
                     .OrderBy(kind => kind.Sort)
                     .ThenBy(kind => kind.Key)
-                    .Select(kind => new BootstrapCalendarKind(kind.Key, kind.Label, kind.Colour))
+                    .Select(kind => new BootstrapCalendarKind(kind.Key, kind.Label, kind.Colour, kind.Blocks))
                     .ToListAsync(cancellationToken)],
+                // Whether this installation has a translation service (design 14-design-fase-7 §4.2): without a key the browser draws
+                // no «Translate» button. Who may press it is Content.Translate, in the permissions above.
+                Translation: translator.CurrentValue.IsConfigured,
                 Version: build.Version,
                 Commit: build.ShortCommit));
         });
@@ -212,6 +221,8 @@ internal sealed record BootstrapResponse(
     BootstrapNavigation Navigation,
     BootstrapRegistries Registries,
     IReadOnlyList<BootstrapCalendarKind> CalendarKinds,
+    // Whether the installation offers translation on request: a key of the service in secrets/ (design 14-design-fase-7 §4.2).
+    bool Translation,
     // The stamp the footer of every page shows, "0.2.0 · 51f946b": the number of this build (three
     // numbers, Directory.Build.props) and seven characters of its commit, null for a build made outside
     // a git checkout. From the server's stamp and not baked into the client: the server is the one
@@ -230,7 +241,10 @@ internal sealed record BootstrapResponse(
 internal sealed record BootstrapCalendarKind(
     string Key,
     IReadOnlyDictionary<string, string> Label,
-    string Colour);
+    string Colour,
+    // Whether its entries take their hours from the date picker (note 2026-11-18-il-calendario-libero-e-occupato): the legend
+    // says it next to the colour.
+    bool Blocks);
 
 internal sealed record BootstrapUser(
     int Vid,
@@ -338,7 +352,15 @@ internal sealed record NavItem(
 
 internal sealed record BootstrapRegistries(
     IReadOnlyList<BootstrapBlock> Blocks,
-    IReadOnlyList<BootstrapPermissionName> Permissions);
+    IReadOnlyList<BootstrapPermissionName> Permissions,
+    IReadOnlyList<BootstrapScreen> Screens);
+
+/// <summary>
+/// One page of the site written in code (<see cref="SiteScreen"/>): where it is, the key of its name and who it is for. The
+/// browser shows these in the tree of the site and offers them wherever an address of the site is chosen (design 13 §3.1).
+/// <para>Not sensitive: the list is in the source of every fork, minus the modules this division switched off.</para>
+/// </summary>
+internal sealed record BootstrapScreen(string Path, string TitleKey, Visibility Visibility);
 
 /// <summary>
 /// One permission of the catalogue: core plus whatever the installed modules declare. It is here so
