@@ -6,10 +6,10 @@
 > ottiene una decisione — sono in `CLAUDE.md` §0 e in `10-piano-implementazione-m4.md`, «Regole di tutte le fasi», e non si
 > ripetono qui.
 
-**Ultimo aggiornamento:** 18 novembre 2026 — **la correzione dell'issue #444** (i form figli di un evento — rotte, aeroporti, slot,
+**Ultimo aggiornamento:** 26 dicembre 2026 — **la correzione dell'issue #444** (i form figli di un evento — rotte, aeroporti, slot,
 domande, attività e regole dei premi — disegnano «Salva» ed «Elimina» dalle `actions` dell'evento, il seguito della #427 dal punto 3 della
-revisione della #439), sul branch `fix/events-child-forms-actions`, **PR #535** verso `main` con «Closes #444»: nata `--no-track` da `main`
-a `40c4d781` e portata avanti a `1a174116`. Nessuna nota nuova, nessuna migrazione, nessun file del nucleo («Che cosa ha lasciato la
+revisione della #439): scritta da `dalberone` (PR #535, 18 novembre), chiusa da una sessione del maintainer sul branch
+`fix/events-child-forms-flags`, che parte dal suo, con `main` a `0e1c1f37` e «Closes #444». Nessuna nota nuova, nessuna migrazione, nessun file del nucleo («Che cosa ha lasciato la
 #444», sotto).
 
 **L'aggiornamento della metà eventi dell'issue #427:** 5 novembre 2026 — **la metà eventi dell'issue #427** (le azioni di un evento e di una postazione dette dal
@@ -394,7 +394,7 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
 
 *(Qui, in cima, il paragrafo «Che cosa ha lasciato <fase>» di ogni fase chiusa, la più recente per prima.)*
 
-### Che cosa ha lasciato la #444 (18 novembre 2026, branch `fix/events-child-forms-actions`, PR #535; da `main` a `1a174116`)
+### Che cosa ha lasciato la #444 (18 novembre – 26 dicembre 2026, branch `fix/events-child-forms-flags`, dalla PR #535)
 
 - **Che cosa c'è** (non è una fase di `10`: il seguito della #427, dal punto 3 della [revisione della
   #439](https://github.com/SkyMistery/Ivao-Italy-Hub/pull/439#issuecomment-6597639268); nessuna nota, nessuna migrazione, nessun file del
@@ -419,7 +419,11 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
     per ogni lettore — lo staff del dipartimento, un grant su un evento (su quello e su un altro), il capo di un FIR, chi legge e basta — il
     flag dell'evento è quello che il server fa sulle sue sei righe (un `DELETE`: 204 o 403). Sono **verdi anche sul codice di prima**: il
     server non è cambiato. Il test rosso sul codice di prima è quello delle pagine, `screens/childFormsFromServer.test.tsx` (7 casi su 14:
-    quelli in cui il server dice di no e il bootstrap di sì);
+    quelli in cui il server dice di no e il bootstrap di sì). Lo stesso file dà a ogni form **un permesso solo alla volta** (`canEdit`,
+    `canWriteRoutes`, `canWriteBookings`): un form che legge il flag sbagliato cade. Un form figlio nuovo si aggiunge a `FORMS` col suo
+    `writes`;
+  - **creare e modificare** una riga con un grant su un evento è provato per gli slot (`EventsScopedGrantTests`), non per rotte, aeroporti,
+    domande, attività e regole dei premi: di quelle è provata l'eliminazione. Il meccanismo è lo stesso per tutte;
   - ⚠️ non toccato, da sapere: la pagina di una regola dei premi chiede `award-rules/choices`, che vuole `Events.Edit` in qualche dipartimento;
     chi legge e basta, aprendo l'indirizzo a mano (la scheda non ha il link per lui), vede la pagina vuota, com'era prima. E le pagine
     «Annulla» e «Duplica» di un evento, aperte a mano, sono dell'evento e non dei form figli: fuori dalla #444.
