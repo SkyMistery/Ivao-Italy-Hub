@@ -4515,10 +4515,12 @@ e che `Training.Ban` da solo basta per dare e togliere un ban. Una PR, branch `f
 Dalla fase di test, il punto 4 della revisione #327, lasciato fuori da #431 e #433: due staff che bannano lo stesso membro nello stesso
 istante passano entrambi il controllo «nessun ban in vigore», e i ban salvati sono due, con due mail. La issue proponeva prima un pezzo
 del nucleo, la (A): una chiave unica violata al salvataggio risponde 409. L'ha fatto #494 di Carmine (unita il 14 novembre), e la
-correzione è diventata una PR sola del training, «Closes #434» ([commento sull'issue][fix434-plan]; Carmine non ha risposto in modo
-esplicito). Nessuna nota nuova: caso (b), il meccanismo del nucleo c'è già.
+correzione è diventata una PR sola del training, «Closes #434» ([commento sull'issue][fix434-plan]). Carmine l'ha
+approvata il 18 novembre, «Sì, con una nota breve» ([risposta][fix434-yes]): la nota è `2026-12-26-la-catena-dei-ban`. Caso (b), il
+meccanismo del nucleo c'è già.
 
 [fix434-plan]: https://github.com/SkyMistery/Ivao-Italy-Hub/issues/434#issuecomment-6926607114
+[fix434-yes]: https://github.com/SkyMistery/Ivao-Italy-Hub/issues/434#issuecomment-6989961850
 
 **Com'è andata (#434)** (18 novembre 2026, PR #534, da `main` a `1a174116`). **Codice del modulo, una migrazione additiva
 (`AddBanChain`), i test; nessun file del nucleo.**
