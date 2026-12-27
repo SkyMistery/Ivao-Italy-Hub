@@ -136,6 +136,10 @@ public sealed class ForkabilityXxDivisionTests(MariaDbFixture mariaDb) : IAsyncL
         // The system templates, seeded from the same files this repository ships: one language, and
         // the language of this division rather than of the one that wrote them.
         await using var scope = _factory.Services.CreateAsyncScope();
+
+        // A fork that names no sector file has no source of stands, rather than this division's (phase 8, 8.2b).
+        Assert.False(scope.ServiceProvider.GetRequiredService<IvaoHub.Core.Ivao.IStandSource>().HasSource);
+
         var database = scope.ServiceProvider.GetRequiredService<HubDbContext>();
 
         var templates = await database.Contents

@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using IvaoHub.Core.Airspace;
 using IvaoHub.Core.Auth;
+using IvaoHub.Core.Division;
 using IvaoHub.Core.Ivao;
 using IvaoHub.Core.Services;
 using IvaoHub.Core.Weather;
@@ -221,6 +222,26 @@ public sealed class OutboundFailureTests
 
         var outlines = new VatSpyFirBoundarySource(new HttpClient(service, disposeHandler: false), NullLogger<VatSpyFirBoundarySource>.Instance);
         Assert.Empty(await outlines.GetAsync(token));
+    }
+
+    [Theory]
+    [InlineData("total timeout")]
+    [InlineData("open circuit")]
+    [InlineData("unreachable")]
+    [InlineData("timeout")]
+    public async Task TheStandsOfAnAirportAreNotReachableWhenTheSectorFails(string failure)
+    {
+        // Said as such, and not as an airport without a file (phase 8, 8.2b).
+        var token = TestContext.Current.CancellationToken;
+        using var service = new Service((_, cancellationToken) => Fail(failure, cancellationToken));
+
+        var stands = new AuroraStandSource(
+            Http(service, "https://sector.example.org"),
+            Options.Create(new DivisionOptions { StandData = new StandDataOptions { Url = "https://sector.example.org/{icao}.gts" } }),
+            NullLogger<AuroraStandSource>.Instance);
+
+        Assert.Equal(StandSourceOutcome.NotReachable, (await stands.GetAsync("XXAA", token)).Outcome);
+        Assert.NotEmpty(service.Asked);
     }
 
     [Fact]

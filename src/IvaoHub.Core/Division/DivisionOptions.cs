@@ -180,6 +180,12 @@ public sealed record DivisionOptions
     public IvaoHub.Core.Atc.AtcDataOptions? AtcData { get; init; }
 
     /// <summary>
+    /// Where the stands of the division's airports are read from (phase 8, note 2026-12-26-i-parcheggi-dal-sector-file). Absent —
+    /// the default, and a fork's — means no source: the stands are written by hand and everything else works the same.
+    /// </summary>
+    public IvaoHub.Core.Ivao.StandDataOptions? StandData { get; init; }
+
+    /// <summary>
     /// The line the footer writes in italics under the division's name, one entry per language in <see cref="Locales"/>, as
     /// <see cref="Name"/> is (note 2026-10-17-il-motto-e-chi-ha-costruito-il-sito). It sits here and not in <c>locales/</c> for
     /// the reason the name does: it is this installation's, and a fork that copies the language files must not inherit it.

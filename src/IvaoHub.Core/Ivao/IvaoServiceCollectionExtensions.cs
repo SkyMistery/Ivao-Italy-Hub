@@ -49,6 +49,21 @@ public static class IvaoServiceCollectionExtensions
         services.AddSingleton(provider => IvaoRatings.WithPreferred(
             provider.GetRequiredService<IOptions<DivisionOptions>>().Value.PreferredAtcRatings));
         services.AddSingleton<IValidateOptions<DivisionOptions>, PreferredAtcRatingsValidator>();
+
+        // The stands of an airport, from the division's own sector file (phase 8, 8.2b): not the network's API, so a client of its
+        // own. The start refuses an address that could never be read, with a message that names the file and the key.
+        var stands = services.AddHttpClient<IStandSource, AuroraStandSource>(client =>
+        {
+            client.MaxResponseContentBufferSize = AuroraStandSource.MaxBytes;
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
+        });
+        stands.AddStandardResilienceHandler();
+
+        // After the handler, which leaves the client's own timeout infinite: its total covers a call up to the headers, and the
+        // body is read behind it. This one covers both, so a file that stops halfway is no answer rather than a wait for ever.
+        stands.ConfigureHttpClient(client => client.Timeout = AuroraStandSource.Timeout);
+        services.AddSingleton<IValidateOptions<DivisionOptions>, StandDataValidator>();
+
         services.AddScoped<RefDataSyncJob>();
         services.AddScoped<FirstReferenceSync>();
 
