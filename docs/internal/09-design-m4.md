@@ -1568,8 +1568,8 @@ desse `Events.Delete` a un altro dipartimento lo darebbe davvero; è configurazi
 ### 7.1 Pubblico e membri
 
 - **`/events`** (pubblico): i prossimi eventi e quelli in corso, come schede, con filtri per tipo e scalo, e il
-  `CalendarView` del nucleo sugli stessi eventi. Nessun archivio pubblico (c2). **La fase 8.1 la riscrive** (`15-design-fase-8.md` §7, deciso
-  da Carmine il 26 dic 2026): il prossimo evento in grande, le schede con slot liberi, «Cercansi controllori» e «I miei eventi», il
+  `CalendarView` del nucleo sugli stessi eventi. Nessun archivio pubblico (c2). **La fase 8.1 l'ha riscritta** (#594; `15-design-fase-8.md` §7,
+  deciso da Carmine il 26 dic 2026): il prossimo evento in grande, le schede con slot liberi, «Cercansi controllori» e «I miei eventi», il
   calendario in una seconda scheda. L'archivio pubblico resta fuori.
 - **`/events/{slug}`** (pubblico fino alla fine): banner, titolo, date in UTC e nell'ora della divisione, tipo,
   organizzatore, scali, rotte, descrizione. Poi:
