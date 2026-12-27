@@ -191,8 +191,8 @@ rule, not IVAO's: `preferredAtcRatings` in `division.json`, a map from the kind 
 kind you leave out has nobody first, and the hub does not start on a kind or a rating it does not
 know. The example file explains it and carries a map to start from.
 
-Two more things are fetched from outside IVAO, both optional and both named in one folder of the
-core each:
+Three more things are fetched from outside IVAO's API, all optional and each named in one folder of the
+core:
 
 - **The weather** (`Core/Weather/`): observations and forecasts for the airports of open tours, and
   for the airports a report touches. No key, no account.
@@ -202,6 +202,26 @@ core each:
   attribution has to be shown where that answer is shown. If you do not run the job, the table stays
   empty and the feature that uses it degrades to naming airports only, which is a supported state.
   If your fork is commercial, check the licence before switching it on.
+- **The stands of your airports** (`Core/Ivao/`): IVAO's API has none, and your division's **sector file
+  for Aurora** does — one `.gts` file per airport, with the name and the position of each stand. To point
+  the hub at yours, write the address of those files in `division.json`, with `{icao}` where the code of
+  the airport goes:
+
+  ```json
+  "standData": { "url": "https://example.org/sector/{icao}.gts" }
+  ```
+
+  It must be `https` and readable by anybody, without a password; the code goes there in **lower case**, so
+  the files are named that way. The start refuses an address it could not read and says what is wrong with
+  it; it cannot tell a wrong folder, which answers «there is no file» for every airport, so open the
+  address of one airport in a browser first. The hub reads a file when it is asked for an airport and never
+  copies it into the repository; a line it cannot use — another airport's code, a position that is not one,
+  a name given twice — is left out and said, and is corrected in the sector file. **Look at the licence of
+  the sector file before you point the hub at it**, and ask whoever writes it when it declares none.
+
+  Without `standData` — the example file has none — there is no source, nothing is called, and everything
+  else works the same: the stands are written by hand. No page uses the source yet: it is there for the
+  stands of the events module.
 
 ## Adding a module
 
