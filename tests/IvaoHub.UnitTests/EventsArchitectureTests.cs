@@ -101,6 +101,13 @@ public sealed partial class EventsArchitectureTests
             // which takes effect with the first row of the area that says its FIR (E11a).
             [(FirTeam, EventsPermissions.AtcView)] = staff,
             [(FirTeam, EventsPermissions.AtcEdit)] = staff,
+
+            // The stands and the gates (phase 8.3, note 2026-12-26-chi-assegna-i-gate-e-dove-stanno, §1): the events department at every
+            // airport, the staff of a FIR at the airports of theirs.
+            [(nameof(Department.ED), EventsPermissions.GatesView)] = staff,
+            [(nameof(Department.ED), EventsPermissions.GatesEdit)] = staff,
+            [(FirTeam, EventsPermissions.GatesView)] = staff,
+            [(FirTeam, EventsPermissions.GatesEdit)] = staff,
         };
 
         foreach (var file in new[] { "division.json", "division.example.json" })
