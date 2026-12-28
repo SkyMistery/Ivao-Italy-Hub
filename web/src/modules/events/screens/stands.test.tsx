@@ -209,6 +209,15 @@ describe('the form of a stand', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
   });
 
+  test('has no «Save» on a new one at an airport that is not the reader’s', async () => {
+    await open('/staff/events/stands/new?airport=XXA1', FORM, StandForm, {
+      '/api/events/stand-airports/{icao}': { ...airport, canEdit: false },
+    });
+
+    expect(await screen.findByText(/XXA1 is in the FIR XXAA/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
   test('has no «Save» on a stand that is not the reader’s', async () => {
     await open('/staff/events/stands/5', FORM, StandForm, {
       '/api/events/stands/{id}': { ...stand, origin: 'ByHand', editable: false },

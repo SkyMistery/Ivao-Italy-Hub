@@ -41,7 +41,6 @@ import { STANDS, about, useAirportSuggestions, useStandAirport } from './standPa
  */
 
 const columns: readonly ColumnSpec<StandRow>[] = [
-  col.text('airportIcao'),
   col.text('name'),
   col.text('size', { sortable: true }),
   col.badge('use', 'events:stands'),
@@ -49,8 +48,14 @@ const columns: readonly ColumnSpec<StandRow>[] = [
   col.list('excludes'),
   col.badge('state', 'events:stands'),
   col.badge('origin', 'events:stands'),
-  col.text('fir'),
   col.text('note'),
+];
+
+/** Of every airport together, a stand says which it is of, and in which FIR; of one alone, the filter above says it. */
+const columnsOfEveryAirport: readonly ColumnSpec<StandRow>[] = [
+  col.text('airportIcao'),
+  ...columns,
+  col.text('fir'),
 ];
 
 export function StandsPage() {
@@ -159,7 +164,7 @@ function StandsTab({ overview, search }: { overview: StandsOverviewDto; search: 
     <div className="flex flex-col gap-4">
       {tools}
       <DataList
-        columns={columns}
+        columns={search.airport === undefined ? columnsOfEveryAirport : columns}
         query={standsQuery(search)}
         labels="events:stands"
         locale={i18n.language}
@@ -240,7 +245,8 @@ export function StandForm() {
 
   const back = about(STANDS, stand?.airportIcao ?? asked);
   const title = stand === null ? t('events:stands.create') : `${stand.airportIcao} ${stand.name}`;
-  const editable = stand === null || stand.editable;
+  // Of a new one, once its airport is known: before, nobody can say.
+  const editable = stand === null ? airport?.canEdit !== false : stand.editable;
   const refusal = describeProblem(remove.error, t, i18n.language);
 
   return (

@@ -1113,7 +1113,7 @@
     "reportAwardAssigned": "An award has been assigned from this report: its decision no longer changes.",
     "standNameFormat": "The name of a stand has letters, digits and plain signs, with no accents, commas, semicolons or vertical bars.",
     "standTwice": "This airport already has a stand with this name.",
-    "standNotThere": "The airport has no such stand. If it is new, tick \"Add the stands that are not there\".",
+    "standNotThere": "The airport has no such stand. If it is new, switch on \"Add the stands that are not there\".",
     "standTwiceInTable": "The table already has a row for this stand.",
     "standSize": "The size is a letter from A to F.",
     "standUse": "The use is airline, cargo, general_aviation or other.",
@@ -1805,7 +1805,7 @@
       "origin": {
         "Source": "Sector file",
         "SourceGone": "No longer in the sector file",
-        "ByHand": "Written by hand"
+        "ByHand": "By hand"
       }
     },
     "hints": {
@@ -1910,7 +1910,7 @@
       },
       "hints": {
         "text": "The rows copied from the spreadsheet, the header first.",
-        "addNew": "Without the tick, a name the airport does not have is a mistake on its row."
+        "addNew": "When it is off, a name the airport does not have is a mistake on its row."
       }
     }
   },

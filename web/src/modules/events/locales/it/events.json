@@ -1112,7 +1112,7 @@
     "reportAwardAssigned": "Da questo PIREP è stato assegnato un award: la sua decisione non cambia più.",
     "standNameFormat": "Un nome di parcheggio ha lettere, cifre e segni semplici, senza accenti, virgole, punti e virgola o barre verticali.",
     "standTwice": "Questo aeroporto ha già un parcheggio con questo nome.",
-    "standNotThere": "L'aeroporto non ha questo parcheggio. Se è nuovo, spunta «Aggiungi i parcheggi che non ci sono».",
+    "standNotThere": "L'aeroporto non ha questo parcheggio. Se è nuovo, accendi «Aggiungi i parcheggi che non ci sono».",
     "standTwiceInTable": "La tabella ha già una riga per questo parcheggio.",
     "standSize": "La dimensione è una lettera da A a F.",
     "standUse": "L'uso è airline, cargo, general_aviation o other.",
@@ -1802,9 +1802,9 @@
         "Closed": "Chiuso"
       },
       "origin": {
-        "Source": "Dal sector",
+        "Source": "Sector",
         "SourceGone": "Non più nel sector",
-        "ByHand": "Scritto a mano"
+        "ByHand": "A mano"
       }
     },
     "hints": {
@@ -1909,7 +1909,7 @@
       },
       "hints": {
         "text": "Le righe copiate dal foglio di calcolo, prima l'intestazione.",
-        "addNew": "Senza la spunta, un nome che l'aeroporto non ha è un errore sulla sua riga."
+        "addNew": "Se è spento, un nome che l'aeroporto non ha è un errore sulla sua riga."
       }
     }
   },

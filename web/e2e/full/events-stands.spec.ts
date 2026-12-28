@@ -30,7 +30,7 @@ const words = events.stands;
 const asTheClientDoes = { 'X-Requested-With': 'hub' };
 const airport = 'LFPG';
 const list = `/staff/events/stands?airport=${airport}`;
-const jet = 'B752';
+const jet = 'E55P';
 
 async function removeOurRows(request: APIRequestContext): Promise<void> {
   for (;;) {
@@ -167,9 +167,9 @@ test('two hundred stands from a table, corrected, downloaded and loaded again', 
   await page.getByLabel('Aircraft type').fill(jet);
   await page.getByRole('option', { name: new RegExp(`^${jet}`) }).click();
   await page.getByLabel('Size').click();
-  await page.getByRole('option', { name: /^D/ }).click();
+  await page.getByRole('option', { name: /^B/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('row', { name: new RegExp(jet) })).toContainText('D');
+  await expect(page.getByRole('row', { name: new RegExp(jet) })).toContainText('B');
 
   await context.close();
 });
