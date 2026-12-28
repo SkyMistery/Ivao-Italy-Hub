@@ -1,3 +1,4 @@
+import { ApiError } from '../../../shared/api/problem';
 import { SLOT_COLUMNS, type SLOT_DIRECTIONS } from '../schemas';
 
 /**
@@ -203,10 +204,13 @@ const CELL = /^rows\[(\d+)\]\.(\w+)$/;
  * the whole table first. The server keys a cell as `rows[12].aircraft_types` — the row as the table numbers it, the column as its
  * header names it.
  */
-export function sheetProblems(errors: Readonly<Record<string, readonly string[]>>): SheetProblem[] {
+export function sheetProblems(
+  errors: Readonly<Record<string, readonly string[]>>,
+  columns: readonly string[] = SLOT_COLUMNS,
+): SheetProblem[] {
   const order = (column: string | null) => {
-    const index = column === null ? -1 : SLOT_COLUMNS.indexOf(column as (typeof SLOT_COLUMNS)[number]);
-    return index < 0 ? SLOT_COLUMNS.length : index;
+    const index = column === null ? -1 : columns.indexOf(column);
+    return index < 0 ? columns.length : index;
   };
 
   return Object.entries(errors)
@@ -225,4 +229,14 @@ export function sheetProblems(errors: Readonly<Record<string, readonly string[]>
             ? 1
             : one.row - other.row,
     );
+}
+
+/** The refusals of a load, as the server keyed them, or null for any other answer: the table is listed row by row. */
+export function loadProblems(error: unknown): Readonly<Record<string, readonly string[]>> | null {
+  if (!(error instanceof ApiError) || error.status !== 400) {
+    return null;
+  }
+
+  const errors = error.problem?.errors ?? {};
+  return Object.keys(errors).length === 0 ? null : errors;
 }

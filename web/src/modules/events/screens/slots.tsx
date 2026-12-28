@@ -6,7 +6,6 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
-import { ApiError } from '../../../shared/api/problem';
 import { SchemaForm, describeProblem } from '../../../shared/forms';
 import { useLocalized } from '../../../shared/i18n/useLocalized';
 import { DataList, col, listSearchSchema, type ColumnSpec, type ListSearch } from '../../../shared/list';
@@ -26,7 +25,8 @@ import {
 } from '../api';
 import { SLOT_COLUMNS, emptySlot, slotLoadSchema, slotSchema, type SlotLoadFormValues } from '../schemas';
 
-import { sheetProblems } from './slotList';
+import { SheetProblems } from './SheetProblems';
+import { loadProblems } from './slotList';
 
 /**
  * The slots of an event in the back office (design M4 §1.5, §3.1, §7.2, E5): a tab of the event's page with the generated list, a
@@ -239,16 +239,6 @@ export function SlotForm() {
   );
 }
 
-/** The refusals of a load, as the server keyed them, or null for any other answer: the table is listed row by row. */
-function loadProblems(error: unknown): Readonly<Record<string, readonly string[]>> | null {
-  if (!(error instanceof ApiError) || error.status !== 400) {
-    return null;
-  }
-
-  const errors = error.problem?.errors ?? {};
-  return Object.keys(errors).length === 0 ? null : errors;
-}
-
 /**
  * «Paste or load» (§3.1): the table copied from a spreadsheet, or the text of a CSV file read in the browser — the same box —, and
  * what to do with the public slots already there. All or nothing: what the server refuses is listed row by row, in the words of the
@@ -328,7 +318,7 @@ export function SlotLoadPage() {
         </div>
 
         {refusal === null ? null : <Notice tone="error" title={refusal} />}
-        {problems === null ? null : <SheetProblems errors={problems} />}
+        {problems === null ? null : <SheetProblems errors={problems} columns={SLOT_COLUMNS} />}
 
         <SchemaForm
           key={drawn.key}
@@ -363,32 +353,5 @@ export function SlotLoadPage() {
         />
       </div>
     </PageShell>
-  );
-}
-
-/** What the server refused of a table: what is about the whole of it, then row by row, each cell by the column of the header. */
-function SheetProblems({ errors }: { errors: Readonly<Record<string, readonly string[]>> }) {
-  const { t } = useTranslation();
-
-  return (
-    <Notice
-      tone="error"
-      title={t('events:slots.load.refused')}
-      description={
-        <ul className="list-disc pl-5">
-          {sheetProblems(errors).map((problem) => {
-            const said = problem.keys.map((key) => t(key)).join(' ');
-
-            return (
-              <li key={`${problem.row ?? 'table'}-${problem.column ?? ''}`}>
-                {problem.row === null
-                  ? said
-                  : t('events:slots.load.cell', { row: problem.row, column: problem.column, said })}
-              </li>
-            );
-          })}
-        </ul>
-      }
-    />
   );
 }
