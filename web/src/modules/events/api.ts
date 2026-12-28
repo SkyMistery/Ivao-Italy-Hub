@@ -8,6 +8,7 @@ import { listQuerySerializer, listSearchSchema, toQuery, type ListSearch } from 
 import { settingsFromFormValues } from './schemas';
 import type {
   ActivityFormValues,
+  AircraftSizeFormValues,
   AirportFormValues,
   AtcPositionFormValues,
   AvailabilityFormValues,
@@ -25,6 +26,9 @@ import type {
   ShiftFormValues,
   SlotFormValues,
   SlotLoadFormValues,
+  StandFormValues,
+  StandLoadFormValues,
+  StandsSearch,
 } from './schemas';
 
 /**
@@ -47,6 +51,8 @@ import type {
  * two decisions.
  * After the event (E13a): the statistics of an event through the CRUD engine with «Recalculate», and the lists of its bookings and of its shifts
  * with what the checks found.
+ * The stands of the airports and the sizes of the aircraft (8.3) through the CRUD engine; the airports with stands, the update from the source,
+ * shown and then confirmed, and the table that goes out and comes back.
  */
 
 /** The key the module is known by on the server, in `/api/modules/{key}/settings`. */
@@ -2127,5 +2133,246 @@ export function useDecideReport() {
     onSuccess: () => {
       void reportsChanged(queryClient);
     },
+  });
+}
+
+// ---- the stands of the airports (8.3) ----------------------------------------------------------------
+
+export type AirportStandDto = components['schemas']['AirportStandDto'];
+export type AircraftSizeDto = components['schemas']['AircraftSizeDto'];
+export type StandsOverviewDto = components['schemas']['StandsOverviewDto'];
+export type StandAirportDto = components['schemas']['StandAirportDto'];
+export type StandUpdateDto = components['schemas']['StandUpdateDto'];
+export type StandTableDto = components['schemas']['StandTableDto'];
+export type StandLoadResultDto = components['schemas']['StandLoadResultDto'];
+
+/** A stand of the list, with whether it is open or closed as a word of the list. */
+export type StandRow = AirportStandDto & { readonly state: 'Open' | 'Closed' };
+
+const standsKey = ['events', 'stands'] as const;
+const aircraftSizesKey = ['events', 'aircraft-sizes'] as const;
+
+/** An empty box is none. */
+const written = (value: string): string | null => (value.trim() === '' ? null : value.trim());
+
+/** The stands, narrowed to an airport and to a size. */
+export function standsQuery(search: StandsSearch) {
+  const { airport, size } = search;
+
+  return queryOptions({
+    queryKey: [...standsKey, 'list', search] as const,
+    queryFn: async () => {
+      const page = unwrap(
+        await api.GET('/api/events/stands', {
+          params: { query: toQuery(search) },
+          querySerializer: listQuerySerializer({
+            ...(airport === undefined ? {} : { airportIcao: airport }),
+            ...(size === undefined ? {} : { size }),
+          }),
+        }),
+      );
+
+      return {
+        ...page,
+        items: page.items.map((stand): StandRow => ({ ...stand, state: stand.closed ? 'Closed' : 'Open' })),
+      };
+    },
+  });
+}
+
+export function standQuery(id: number) {
+  return queryOptions({
+    queryKey: [...standsKey, 'detail', id] as const,
+    queryFn: async (): Promise<AirportStandDto> =>
+      unwrap(await api.GET('/api/events/stands/{id}', { params: { path: { id: String(id) } } })),
+  });
+}
+
+/** What the page needs before anything is chosen: the airports with stands, whether there is a source, what the reader writes. */
+export function standsOverviewQuery() {
+  return queryOptions({
+    queryKey: [...standsKey, 'overview'] as const,
+    queryFn: async (): Promise<StandsOverviewDto> => unwrap(await api.GET('/api/events/stand-airports')),
+  });
+}
+
+/** One airport: its FIR, and whether the reader writes its stands. */
+export function standAirportQuery(icao: string) {
+  return queryOptions({
+    queryKey: [...standsKey, 'airport', icao] as const,
+    queryFn: async (): Promise<StandAirportDto> =>
+      unwrap(await api.GET('/api/events/stand-airports/{icao}', { params: { path: { icao } } })),
+  });
+}
+
+export function standToFormValues(stand: AirportStandDto): StandFormValues {
+  return {
+    airportIcao: stand.airportIcao,
+    name: stand.name,
+    airlines: stand.airlines.join(', '),
+    excludes: stand.excludes.join(', '),
+    closed: stand.closed,
+    note: stand.note ?? '',
+    rowVersion: stand.rowVersion,
+    ...(stand.size === null ? {} : { size: stand.size }),
+    ...(stand.use === null ? {} : { use: stand.use }),
+    ...(stand.latitude === null ? {} : { latitude: stand.latitude }),
+    ...(stand.longitude === null ? {} : { longitude: stand.longitude }),
+  };
+}
+
+export function useSaveStand(id: number | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (values: StandFormValues): Promise<AirportStandDto> => {
+      const body = {
+        airportIcao: values.airportIcao,
+        name: values.name,
+        size: values.size ?? null,
+        use: values.use ?? null,
+        airlines: written(values.airlines),
+        excludes: written(values.excludes),
+        closed: values.closed,
+        note: written(values.note),
+        latitude: values.latitude ?? null,
+        longitude: values.longitude ?? null,
+        rowVersion: values.rowVersion,
+      };
+
+      return id === null
+        ? unwrap(await api.POST('/api/events/stands', { body }))
+        : unwrap(await api.PUT('/api/events/stands/{id}', { params: { path: { id: String(id) } }, body }));
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: standsKey }),
+  });
+}
+
+export function useDeleteStand() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> =>
+      unwrapEmpty(await api.DELETE('/api/events/stands/{id}', { params: { path: { id: String(id) } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: standsKey }),
+  });
+}
+
+/** What an update from the source would change: asked when somebody presses the button, and never by itself, since it calls the source. */
+export function useReadStandSource(icao: string) {
+  return useMutation({
+    mutationFn: async (): Promise<StandUpdateDto> =>
+      unwrap(await api.GET('/api/events/stand-airports/{icao}/source', { params: { path: { icao } } })),
+  });
+}
+
+/** «Confirm»: the update that was shown, by its fingerprint. */
+export function useConfirmStandSource(icao: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (fingerprint: string): Promise<StandUpdateDto> =>
+      unwrap(
+        await api.POST('/api/events/stand-airports/{icao}/source', {
+          params: { path: { icao } },
+          body: { fingerprint },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: standsKey }),
+  });
+}
+
+/** The table to correct, as the server writes it: read when it is downloaded. */
+export function useReadStandTable(icao: string) {
+  return useMutation({
+    mutationFn: async (): Promise<StandTableDto> =>
+      unwrap(await api.GET('/api/events/stand-airports/{icao}/table', { params: { path: { icao } } })),
+  });
+}
+
+/** The table pasted back: all or nothing. */
+export function useLoadStands(icao: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (values: StandLoadFormValues): Promise<StandLoadResultDto> =>
+      unwrap(
+        await api.POST('/api/events/stand-airports/{icao}/table', {
+          params: { path: { icao } },
+          body: { text: values.text, addNew: values.addNew },
+        }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: standsKey }),
+  });
+}
+
+export function aircraftSizesQuery(search: ListSearch) {
+  return queryOptions({
+    queryKey: [...aircraftSizesKey, 'list', search] as const,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/events/aircraft-sizes', {
+          params: { query: toQuery(search) },
+          querySerializer: listQuerySerializer({}),
+        }),
+      ),
+  });
+}
+
+export function aircraftSizeQuery(id: number) {
+  return queryOptions({
+    queryKey: [...aircraftSizesKey, 'detail', id] as const,
+    queryFn: async (): Promise<AircraftSizeDto> =>
+      unwrap(await api.GET('/api/events/aircraft-sizes/{id}', { params: { path: { id: String(id) } } })),
+  });
+}
+
+export function useSaveAircraftSize(id: number | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (values: AircraftSizeFormValues): Promise<AircraftSizeDto> => {
+      const body = {
+        aircraftIcao: values.aircraftIcao,
+        size: values.size ?? null,
+        rowVersion: values.rowVersion,
+      };
+
+      return id === null
+        ? unwrap(await api.POST('/api/events/aircraft-sizes', { body }))
+        : unwrap(
+            await api.PUT('/api/events/aircraft-sizes/{id}', { params: { path: { id: String(id) } }, body }),
+          );
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aircraftSizesKey }),
+  });
+}
+
+export function useDeleteAircraftSize() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> =>
+      unwrapEmpty(
+        await api.DELETE('/api/events/aircraft-sizes/{id}', { params: { path: { id: String(id) } } }),
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aircraftSizesKey }),
+  });
+}
+
+/** The airports, and the aircraft types, that match what is typed: the core's lists, which a field offers while somebody types. */
+export function airportSuggestionsQuery(typed: string) {
+  return queryOptions({
+    queryKey: ['reference', 'airports', typed] as const,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/reference/airports', { params: { query: { q: typed } } })),
+  });
+}
+
+export function aircraftTypeSuggestionsQuery(typed: string) {
+  return queryOptions({
+    queryKey: ['reference', 'aircraft-types', typed] as const,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/reference/aircraft-types', { params: { query: { q: typed } } })),
   });
 }
