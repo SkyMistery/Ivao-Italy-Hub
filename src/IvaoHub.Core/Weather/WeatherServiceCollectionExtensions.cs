@@ -1,3 +1,4 @@
+using IvaoHub.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace IvaoHub.Core.Weather;
@@ -9,9 +10,6 @@ namespace IvaoHub.Core.Weather;
 /// </summary>
 public static class WeatherServiceCollectionExtensions
 {
-    /// <summary>What the hub calls itself when it knocks on a public API.</summary>
-    public const string UserAgent = "IvaoDivisionHub/1.0 (+https://github.com/SkyMistery/Ivao-Italy-Hub)";
-
     public static IServiceCollection AddWeather(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -24,13 +22,13 @@ public static class WeatherServiceCollectionExtensions
         services.AddHttpClient<NoaaWeatherClient>(client =>
         {
             client.BaseAddress = new Uri("https://aviationweather.gov");
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
         }).AddStandardResilienceHandler();
 
         services.AddHttpClient<VatsimMetarClient>(client =>
         {
             client.BaseAddress = new Uri("https://metar.vatsim.net");
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
         }).AddStandardResilienceHandler();
 
         services.AddScoped<IWeatherSource, WeatherSource>();

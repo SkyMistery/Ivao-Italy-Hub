@@ -159,6 +159,16 @@
   ],
   "atcData": { "source": "none" },
 
+  "$comment.standData": [
+    "Optional. Where the stands of your airports are read from: your division's sector file for Aurora, which has one .gts",
+    "file per airport with the name and the position of every stand. url is the https address of one of those files with",
+    "{icao} where the code of the airport goes, for example \"https://example.org/sector/{icao}.gts\": the hub writes the code",
+    "there in lower case, and calls the address without a password. The files are read when they are needed and never",
+    "copied into the repository; look at their licence before you point the hub at them. Leave url null, or the key out,",
+    "for no source: the stands are then written by hand. The start stops on an address the hub could not read."
+  ],
+  "standData": { "url": null },
+
   "$comment.tagline": "Optional. A short line the footer writes in italics under the division's name, one entry per language listed in locales, like name. Leave it out for no line.",
   "tagline": {},
 

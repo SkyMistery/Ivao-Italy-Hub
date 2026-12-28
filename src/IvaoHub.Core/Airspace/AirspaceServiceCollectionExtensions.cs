@@ -1,4 +1,5 @@
 using IvaoHub.Core.Division;
+using IvaoHub.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Quartz;
@@ -28,8 +29,7 @@ public static class AirspaceServiceCollectionExtensions
         services.AddHttpClient<IFirBoundarySource, VatSpyFirBoundarySource>(client =>
         {
             client.Timeout = TimeSpan.FromMinutes(2);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                "IvaoDivisionHub/1.0 (+https://github.com/SkyMistery/Ivao-Italy-Hub)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
         }).AddStandardResilienceHandler();
 
         services.AddScoped<IFirLocator, FirLocator>();

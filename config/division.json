@@ -72,5 +72,8 @@
     { "name": "Andrea", "vid": 562466 },
     { "name": "Carmine", "vid": 704798 }
   ],
-  "atcData": { "source": "vipi" }
+  "atcData": { "source": "vipi" },
+  "standData": {
+    "url": "https://raw.githubusercontent.com/ivao-italy/it-aurora-sector/master/SectorFiles/Include/IT/{icao}.gts"
+  }
 }
