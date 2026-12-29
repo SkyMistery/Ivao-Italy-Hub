@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { CalendarDays, FileText, KeyRound, LayoutDashboard, Newspaper, ShieldCheck } from 'lucide-react';
 import i18next from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
-import { beforeAll, expect, test } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import englishCommon from '../../../../locales/en/common.json';
 import italianCommon from '../../../../locales/it/common.json';
@@ -195,4 +195,28 @@ test('from the collapsed strip, a department opens the panel on that department'
   expect(panel.className).toContain('w-72');
   expect(screen.getByRole('link', { name: /Permissions/ })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /Pages/ })).not.toBeInTheDocument();
+});
+
+test('over the page the button at the top closes the panel, and never leaves a strip', async () => {
+  // On a phone the panel is in a dialog of the layout's (note 2026-12-29-il-menu-dello-staff-sul-telefono): what the
+  // button does is the caller's, and the panel stays whole for whoever takes it away.
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <SidebarProvider>
+        <StaffSidebar groups={groups} isActiveCheck={prefixOf('/staff/ed/content')} onClose={onClose} />
+      </SidebarProvider>
+    </I18nextProvider>,
+  );
+
+  const button = screen.getByRole('button', { name: englishCommon.nav.sidebar.collapse });
+  // Not a switch: there is no shut panel for it to announce.
+  expect(button).not.toHaveAttribute('aria-expanded');
+
+  await user.click(button);
+
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(screen.getByRole('link', { name: /Pages/ })).toBeInTheDocument();
+  expect(screen.getByRole('complementary').className).not.toContain('w-17');
 });

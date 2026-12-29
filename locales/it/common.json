@@ -22,6 +22,7 @@
     "staff": "Staff",
     "modules": "Moduli",
     "sidebar": {
+      "staff": "Menu staff",
       "collapse": "Comprimi il menu",
       "expand": "Espandi il menu"
     }

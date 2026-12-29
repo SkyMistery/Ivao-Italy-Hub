@@ -59,6 +59,16 @@ state with `useSidebar()`; a second sidebar on a page brings a provider of its o
 one it replaced once drew the whole back office inside a 288 pixel column with two collapse
 buttons, and `e2e/back-office.spec.ts` measures the geometry so that it cannot happen again.
 
+**Under 768 pixels of window the panel is over the page, not beside it.** The page has the whole width,
+and one line above it holds the button "Staff menu" and the search; the button opens the same
+`StaffSidebar` in a dialog on the left edge (`StaffMenu` in `StaffLayout`). It closes with Escape, with a
+press outside, with its own button and whenever the router goes somewhere, and the focus goes back to
+"Staff menu". A screen has nothing to do for this, and must not ask `useSidebar()` whether the menu is
+open on a phone: that state is the panel *beside* the page, the one the editor shuts and gives back. The
+width is written and not measured, unlike the bar of the site, because the panel is 288 pixels in every
+language: at 768 the page beside it still has 480. `e2e/staff-phone.spec.ts` holds all of it.
+
+
 One department is open at a time, and the entry drawn as current is the **most specific** match,
 not every match: a department's dashboard lives at the department's root, which every other
 address of it begins with. The search sits at the top of the panel through a `top` slot rather
@@ -139,6 +149,15 @@ writes "Rows per page" in English; and drawn from the parts of Atmosphere's `Pag
 (`PaginationRoot`, `PaginationContent`, `PaginationItem`, `PaginationLink`) rather than with it,
 because `Pagination` writes "Previous" and "Next" itself and takes no words. A component that does
 something genuinely new is a decision.
+
+The pages of a list fit the list, not the window: they are a container query on the list itself, so a
+list in a narrow column folds as it does on a phone. Under 28 rem "Previous" and "Next" keep their
+chevron and give their word to the screen reader alone; under 20 rem the two "…" go. A test looks for
+them by their name, which is there at every width.
+
+⚠️ **A class inside a media or container query loses to Atmosphere's plain one of the same kind** — the
+same trap as `hidden` above: `@max-md:px-2` on one of its buttons does nothing against its `.px-4`. Where
+a value of the library has to give way at some width only, write it important: `@max-md:px-2!`.
 
 `ContactForm` is on the list since G7: writing to a department is mounted from more than one place —
 the contact page, and any section of a department's own page that grows one — and what it adds to a
