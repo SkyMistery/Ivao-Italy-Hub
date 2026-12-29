@@ -52,16 +52,11 @@ public static class IvaoServiceCollectionExtensions
 
         // The stands of an airport, from the division's own sector file (phase 8, 8.2b): not the network's API, so a client of its
         // own. The start refuses an address that could never be read, with a message that names the file and the key.
-        var stands = services.AddHttpClient<IStandSource, AuroraStandSource>(client =>
+        services.AddHttpClient<IStandSource, AuroraStandSource>(client =>
         {
             client.MaxResponseContentBufferSize = AuroraStandSource.MaxBytes;
             client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
-        });
-        stands.AddStandardResilienceHandler();
-
-        // After the handler, which leaves the client's own timeout infinite: its total covers a call up to the headers, and the
-        // body is read behind it. This one covers both, so a file that stops halfway is no answer rather than a wait for ever.
-        stands.ConfigureHttpClient(client => client.Timeout = AuroraStandSource.Timeout);
+        }).AddOutboundResilience();
         services.AddSingleton<IValidateOptions<DivisionOptions>, StandDataValidator>();
 
         services.AddScoped<RefDataSyncJob>();
@@ -69,9 +64,9 @@ public static class IvaoServiceCollectionExtensions
 
         // The token of the application, on its own client so a slow token endpoint cannot exhaust
         // the connections of the data calls.
-        services.AddHttpClient<IvaoApiTokenProvider>(ConfigureAuthority).AddStandardResilienceHandler();
+        services.AddHttpClient<IvaoApiTokenProvider>(ConfigureAuthority).AddOutboundResilience();
         services.AddHttpClient<IvaoApiClient>(ConfigureAuthority)
-            .AddStandardResilienceHandler(WaitLongerThanIvao)
+            .AddOutboundResilience(WaitLongerThanIvao)
             .SelectPipelineBy(_ => request => CircuitOf(request.RequestUri));
 
         // The narrowed picture of the network on disk, for the process that comes next (issue #397).
@@ -125,9 +120,6 @@ public static class IvaoServiceCollectionExtensions
     {
         var ivao = provider.GetRequiredService<IOptions<IvaoOAuthOptions>>().Value;
         client.BaseAddress = new Uri(ivao.Authority);
-
-        // No timeout of the client's own: the standard resilience handler leaves it infinite, and its total of thirty
-        // seconds is the limit (issue #325, item 1).
     }
 
     /// <summary>

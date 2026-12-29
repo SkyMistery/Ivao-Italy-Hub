@@ -27,10 +27,7 @@ public static class AirspaceServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddHttpClient<IFirBoundarySource, VatSpyFirBoundarySource>(client =>
-        {
-            client.Timeout = TimeSpan.FromMinutes(2);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
-        }).AddStandardResilienceHandler();
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent)).AddOutboundResilience();
 
         services.AddScoped<IFirLocator, FirLocator>();
         services.AddScoped<FirSyncJob>();

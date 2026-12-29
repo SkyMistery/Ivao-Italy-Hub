@@ -63,6 +63,8 @@ public sealed class FirstReferenceSync(
     /// seconds gave up behind an IVAO slow but answering, and the waiter downloaded a second time, which is what the lock is
     /// there to stop. With the cold start of eight to ten seconds measured on the server, the holder's start stays inside the
     /// ninety seconds Passenger gives it (note 2026-11-18-il-primo-allineamento-sotto-blocco, §2).
+    /// <para>The handler's total, not <see cref="OutboundClient.Limit"/>: these two answers are small, and an IVAO that hangs
+    /// halfway through one is not worth a wait longer than Passenger's (note 2026-12-29-il-limite-di-una-chiamata-esterna).</para>
     /// </summary>
     public static readonly TimeSpan DefaultLockWait =
         (2 * new HttpStandardResilienceOptions().TotalRequestTimeout.Timeout) + TimeSpan.FromSeconds(5);

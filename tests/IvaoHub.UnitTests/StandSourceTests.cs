@@ -38,25 +38,6 @@ public sealed class StandSourceTests
     private static Sector Answering(HttpStatusCode status, string body = "") => new(_ => Task.FromResult(
         new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "text/plain") }));
 
-    /// <summary>A body that sends its first line and then nothing more, as a connection that hangs does.</summary>
-    private sealed class HangingContent : HttpContent
-    {
-        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
-            SerializeToStreamAsync(stream, context, CancellationToken.None);
-
-        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
-        {
-            await stream.WriteAsync(Encoding.UTF8.GetBytes(Line), cancellationToken);
-            await Task.Delay(Timeout.Infinite, cancellationToken);
-        }
-
-        protected override bool TryComputeLength(out long length)
-        {
-            length = 0;
-            return false;
-        }
-    }
-
     /// <summary>The source as <c>AddIvaoIntegration</c> wires it, with the network replaced and the waits shortened.</summary>
     private static ServiceProvider Host(HttpMessageHandler sector, string? url = Url, TimeSpan? timeout = null)
     {
@@ -185,7 +166,7 @@ public sealed class StandSourceTests
     {
         // The headers have come, so the resilience handler has done its part and its total no longer counts: the client's own
         // timeout is what ends this, and the line that did come is not given as if it were the file.
-        using var sector = new Sector(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new HangingContent() }));
+        using var sector = new Sector(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new HangingContent(Line) }));
 
         Assert.Equal(StandSourceOutcome.NotReachable, (await Ask(sector, timeout: TimeSpan.FromMilliseconds(300))).Outcome);
     }
@@ -199,7 +180,7 @@ public sealed class StandSourceTests
         await using var host = Host(sector);
         using var http = host.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(IStandSource));
 
-        Assert.Equal(AuroraStandSource.Timeout, http.Timeout);
+        Assert.Equal(OutboundClient.Limit, http.Timeout);
         Assert.Equal(AuroraStandSource.MaxBytes, http.MaxResponseContentBufferSize);
     }
 

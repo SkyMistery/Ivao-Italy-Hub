@@ -29,9 +29,6 @@ public sealed partial class AuroraStandSource(
     /// <summary>The most lines a file may have, comments included: ten times the largest measured.</summary>
     public const int MaxLines = 2_000;
 
-    /// <summary>How long an airport may take, its body included: somebody is waiting for it.</summary>
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
-
     private readonly StandDataOptions? _options = division.Value.StandData;
 
     public bool HasSource => !string.IsNullOrWhiteSpace(_options?.Url);
