@@ -168,7 +168,8 @@ test('a draft that could not be saved opens nothing', async ({ page }) => {
   page.on('popup', (popup) => opened.push(popup));
   await page.getByRole('button', { name: editor.openPreview.label }).click();
 
-  await expect(page.getByText(editor.openPreview.notSaved)).toBeVisible();
+  // Exactly the sentence: for a moment the page also holds its copy for a screen reader, «Notification …», and two are not one.
+  await expect(page.getByText(editor.openPreview.notSaved, { exact: true })).toBeVisible();
   await expect.poll(() => opened.every((popup) => popup.isClosed())).toBe(true);
 });
 
