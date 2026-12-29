@@ -91,6 +91,7 @@ test('two hundred stands from a table, corrected, downloaded and loaded again', 
   const signedIn = await context.request.post('/e2e/signin?as=events');
   expect(signedIn.status(), await signedIn.text()).toBe(200);
   await removeOurRows(context.request);
+  // The context stays open for it: what is put back is put back by whoever wrote it, after the test.
   afterwards(() => removeOurRows(context.request));
 
   const page = await context.newPage();
@@ -170,6 +171,4 @@ test('two hundred stands from a table, corrected, downloaded and loaded again', 
   await page.getByRole('option', { name: /^B/ }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('row', { name: new RegExp(jet) })).toContainText('B');
-
-  await context.close();
 });
