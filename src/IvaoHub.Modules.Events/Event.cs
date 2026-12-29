@@ -134,6 +134,12 @@ public sealed class Event : IOwnedByDepartment, IVisible, IPublishable, IAuditab
     /// </summary>
     public DateTime? RosterPublishedAt { get; set; }
 
+    /// <summary>
+    /// When the staff published its gates ahead of their hour (design of phase 8, §3, §5.4); empty, the hour decides. Born with the tables of
+    /// the gates, written and read from phase 8.7. «Duplicate» does not copy it.
+    /// </summary>
+    public DateTime? GatesPublishedAt { get; set; }
+
     /// <summary>When the checks after the event were done (§5.1): the same rule.</summary>
     public DateTime? AfterDoneAt { get; set; }
 

@@ -1,6 +1,7 @@
 using IvaoHub.Core.Auth;
 using IvaoHub.Core.Division;
 using IvaoHub.Modules.Events.Atc;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 
@@ -28,6 +29,10 @@ namespace IvaoHub.Modules.Events.Staff;
 /// Whether the reader reaches the event's ATC, as its head answers (<see cref="AtcPositionEndpoints"/>): <c>EventAtc.View</c> held without a
 /// scope, the staff of a FIR among them, or on this event.
 /// </param>
+/// <param name="CanReadGates">
+/// Whether the reader reaches the event's gates, as their head answers (<see cref="GateEndpoints"/>): <c>EventGates.View</c> held without a
+/// scope, the staff of a FIR among them, or on this event.
+/// </param>
 /// <param name="CanReadReports"><c>EventReports.View</c> on the event: the tab of its reports of support, each decided where it says.</param>
 public sealed record EventActionsDto(
     bool CanEdit,
@@ -40,17 +45,18 @@ public sealed record EventActionsDto(
     bool CanReadBookings,
     bool CanWriteBookings,
     bool CanReadAtc,
+    bool CanReadGates,
     bool CanReadReports)
 {
     /// <summary>Nothing: what a detail says with no reader in hand.</summary>
-    public static readonly EventActionsDto None = new(false, false, false, false, false, false, false, false, false, false, false);
+    public static readonly EventActionsDto None = new(false, false, false, false, false, false, false, false, false, false, false, false);
 }
 
 /// <summary>
 /// An event's detail with the reader's actions on it (#427): what the page of an event loads — through the engine's <c>ToDetailPage</c> —
 /// and what «Publish», «Cancel» and «Duplicate» answer with, so the buttons drawn after a press are the reader's too.
 /// </summary>
-public sealed class EventDetails(IAuthorizationService authorization, ICurrentUser currentUser, IHttpContextAccessor http)
+public sealed class EventDetails(IAuthorizationService authorization, StandAccess gates, ICurrentUser currentUser, IHttpContextAccessor http)
 {
     public async Task<EventDetailDto> DetailAsync(Event row, DateTime now) =>
         EventMapper.ToDetail(row, now, await ActionsAsync(row, now));
@@ -82,6 +88,7 @@ public sealed class EventDetails(IAuthorizationService authorization, ICurrentUs
             CanReadBookings: await MayAsync(row, EventsPermissions.BookingsView),
             CanWriteBookings: await MayAsync(row, EventsPermissions.BookingsEdit),
             CanReadAtc: await AtcPositionEndpoints.ReachesAsync(row, authorization, currentUser, reader),
+            CanReadGates: await gates.ReachesEventAsync(row),
             CanReadReports: await MayAsync(row, EventsPermissions.ReportsView));
     }
 }

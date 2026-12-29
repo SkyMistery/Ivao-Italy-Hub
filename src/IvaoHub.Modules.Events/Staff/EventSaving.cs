@@ -252,6 +252,9 @@ public sealed class EventSaving(
         database.AtcPositions.RemoveRange(await database.AtcPositions.Where(position => position.EventId == row.Id).ToListAsync(cancellationToken));
         database.Airports.RemoveRange(await database.Airports.Where(airport => airport.EventId == row.Id).ToListAsync(cancellationToken));
         database.Routes.RemoveRange(await database.Routes.Where(route => route.EventId == row.Id).ToListAsync(cancellationToken));
+        // Its gates before its slots, and its closures (8.4): the key of the slot would take the gates along with no row in the audit.
+        database.StandAssignments.RemoveRange(await database.StandAssignments.Where(gate => gate.EventId == row.Id).ToListAsync(cancellationToken));
+        database.StandClosures.RemoveRange(await database.StandClosures.Where(closure => closure.EventId == row.Id).ToListAsync(cancellationToken));
         database.Slots.RemoveRange(await database.Slots.Where(slot => slot.EventId == row.Id).ToListAsync(cancellationToken));
         database.Questions.RemoveRange(await database.Questions.Where(question => question.EventId == row.Id).ToListAsync(cancellationToken));
 

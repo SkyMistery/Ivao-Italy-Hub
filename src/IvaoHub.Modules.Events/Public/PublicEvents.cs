@@ -11,6 +11,7 @@ using IvaoHub.Modules.Events.Atc;
 using IvaoHub.Modules.Events.Bookings;
 using IvaoHub.Modules.Events.Data;
 using IvaoHub.Modules.Events.Settings;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -188,6 +189,7 @@ public sealed class PublicEvents(
     ModuleSettingsStore settingsStore,
     RatingVocabulary vocabulary,
     EventsPeople people,
+    SlotGates gates,
     ICurrentUser currentUser,
     IClock clock)
 {
@@ -382,6 +384,9 @@ public sealed class PublicEvents(
                 .ToListAsync(cancellationToken))
             .ToHashSet();
 
+        // The gate a pilot is told (8.4). The booking of a public slot changes nothing of it, so none is asked.
+        var gateOf = await gates.ReadAsync(slots, GateReader.Pilot, cancellationToken);
+
         // The questions of an event in person (E16), in the order of the member's form.
         var questions = row.InPerson
             ? await database.Questions.AsNoTracking()
@@ -431,7 +436,7 @@ public sealed class PublicEvents(
                     named(slot.ArrivalIcao!),
                     slot.OffBlockUtc!.Value,
                     slot.OnBlockUtc!.Value,
-                    slot.Stand,
+                    gateOf(slot, null),
                     slot.RotationCode,
                     slot.RotationLeg,
                     slot.IsArrival,

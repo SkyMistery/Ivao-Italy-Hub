@@ -77,6 +77,12 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
     /// <summary>The sizes of the aircraft the estimate gets wrong (phase 8.3).</summary>
     public DbSet<AircraftSize> AircraftSizes => Set<AircraftSize>();
 
+    /// <summary>The gates given to the flights of the events (phase 8.4).</summary>
+    public DbSet<EventStandAssignment> StandAssignments => Set<EventStandAssignment>();
+
+    /// <summary>The stands closed for an event (phase 8.4).</summary>
+    public DbSet<EventStandClosure> StandClosures => Set<EventStandClosure>();
+
     /// <summary>The enums of the events are stored as text, like the core's: readable without the code next to them.</summary>
     protected override void ConfigureModuleConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -95,6 +101,7 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
         configurationBuilder.Properties<AwardCriterion>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<StandSize>().HaveConversion<string>().HaveMaxLength(1);
         configurationBuilder.Properties<StandUse>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<StandAssignmentState>().HaveConversion<string>().HaveMaxLength(16);
     }
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
@@ -465,6 +472,43 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
 
             // One size per type.
             size.HasIndex(row => row.AircraftIcao).IsUnique();
+        });
+
+        modelBuilder.Entity<EventStandAssignment>(assignment =>
+        {
+            assignment.ToTable("evt_stand_assignments");
+            assignment.HasKey(row => row.Id);
+            assignment.Ignore(row => row.ResourceScope);
+            assignment.Property(row => row.AirportIcao).HasMaxLength(4).IsRequired();
+            assignment.Property(row => row.Fir).HasMaxLength(8);
+            assignment.Property(row => row.Stand).HasMaxLength(EventSlot.MaxStandLength).IsRequired();
+            assignment.HasRowVersion(row => row.RowVersion);
+
+            // A flight has one gate at an airport: two people giving it one in the same moment meet here, and the second is told to look
+            // again. It is also the index of the key below.
+            assignment.HasIndex(row => new { row.SlotId, row.AirportIcao }).IsUnique();
+
+            // A slot deleted takes its gates with it, whoever deletes it: they need not hold the gates (§3). The slots go with their event, so
+            // no key towards the event itself; and none towards the booking, which its pilot deletes, and the gate stops counting by itself.
+            assignment.HasOne<EventSlot>().WithMany().HasForeignKey(row => row.SlotId).OnDelete(DeleteBehavior.Cascade);
+
+            // The gates of an event at an airport: the staff's section.
+            assignment.HasIndex(row => new { row.EventId, row.AirportIcao });
+        });
+
+        modelBuilder.Entity<EventStandClosure>(closure =>
+        {
+            closure.ToTable("evt_stand_closures");
+            closure.HasKey(row => row.Id);
+            closure.Ignore(row => row.ResourceScope);
+            closure.Property(row => row.AirportIcao).HasMaxLength(4).IsRequired();
+            closure.Property(row => row.Fir).HasMaxLength(8);
+            closure.Property(row => row.Stand).HasMaxLength(AirportStand.MaxNameLength).IsRequired();
+            closure.Property(row => row.Note).HasMaxLength(EventStandClosure.MaxNoteLength);
+            closure.HasRowVersion(row => row.RowVersion);
+
+            // An event deleted takes its closures with it. The key is also the index the section reads them by.
+            closure.HasOne<Event>().WithMany().HasForeignKey(row => row.EventId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
