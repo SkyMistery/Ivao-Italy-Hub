@@ -17,6 +17,7 @@ import {
   eventPageSearchSchema,
   eventsPublicSearchSchema,
   eventsSearchSchema,
+  gatesSearchSchema,
   shiftSearchSchema,
   standAirportSearchSchema,
   standsSearchSchema,
@@ -27,6 +28,8 @@ import { AirportForm } from './screens/airports';
 import { AtcEventPage, AtcEventsPage, AtcPositionForm } from './screens/atc';
 import { ShiftForm } from './screens/roster';
 import { EventCancelPage, EventDuplicatePage, EventEditor, EventsPage } from './screens/events';
+import { ClosureForm, GateForm } from './screens/gateForms';
+import { GateEventPage, GateEventsPage } from './screens/gates';
 import { MyBookingsPage } from './screens/mine';
 import { EventPublicPage, EventsPublicPage } from './screens/public';
 import { QuestionForm } from './screens/questions';
@@ -62,7 +65,8 @@ import { StandForm, StandsPage } from './screens/stands';
  * back a seat; E13b the registers of the controllers and of the pilots, each with a page per person where the staff decide how a shift went
  * and take a booking not flown out of a record, the outcomes of the shifts under the ATC of an event over, a member's own registers on
  * `/events/mine`, and the block of the staff's queue; 8.3 the stands of the
- * airports, updated from their source or from a table, and the sizes of the aircraft. */
+ * airports, updated from their source or from a table, and the sizes of the aircraft; 8.4 the gates of an event with slots — in a tab of its
+ * page and in a section of their own for whoever does not read the events —, the gate of a flight and a stand closed, each on its page. */
 export const eventsManifest: ModuleManifest = {
   key: 'events',
   blocks: [eventListBlock, myEventsBlock, atcCoverageBlock, staffQueueBlock],
@@ -135,6 +139,35 @@ export const eventsManifest: ModuleManifest = {
       permission: EVENT_ATC_VIEW,
       validateSearch: shiftSearchSchema,
       component: ShiftForm,
+    },
+    // The gates of the events with slots (8.4), as the ATC: the events, the gates of one at one of its airports, the gate of a flight there,
+    // and a stand closed for the event. Whoever reads the event has the same in a tab of its page.
+    {
+      area: 'staff',
+      path: '/staff/events/gates',
+      permission: EVENT_GATES_VIEW,
+      component: GateEventsPage,
+    },
+    {
+      area: 'staff',
+      path: '/staff/events/gates/$id',
+      permission: EVENT_GATES_VIEW,
+      validateSearch: gatesSearchSchema,
+      component: GateEventPage,
+    },
+    {
+      area: 'staff',
+      path: '/staff/events/gates/$id/flights/$slotId',
+      permission: EVENT_GATES_VIEW,
+      validateSearch: gatesSearchSchema,
+      component: GateForm,
+    },
+    {
+      area: 'staff',
+      path: '/staff/events/gates/$id/closures/$closureId',
+      permission: EVENT_GATES_VIEW,
+      validateSearch: gatesSearchSchema,
+      component: ClosureForm,
     },
     // The registers (E13b): the controllers' and the pilots', each with a page per person. Above `/staff/events/$id`, which would take
     // `controllers` and `pilots` as an id. Registers of the whole division: held without a row scope, as their lists ask (`HasUnscoped`) and

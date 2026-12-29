@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query
 
 import { blockDataKey, type Body } from '../../blocks';
 import { api, unwrap, unwrapEmpty } from '../../shared/api/client';
+import { NEW_ROW_VERSION } from '../../shared/api/rowVersion';
 import type { components } from '../../shared/api/schema';
 import { listQuerySerializer, listSearchSchema, toQuery, type ListSearch } from '../../shared/list';
 
@@ -15,10 +16,13 @@ import type {
   AwardCriterionValue,
   AwardRuleFormValues,
   CancelFormValues,
+  ClosureFormValues,
   DuplicateFormValues,
   EventFormValues,
   EventsSearch,
   EventsSettings,
+  GateFormValues,
+  GatesSearch,
   KindPreset,
   QuestionFormValues,
   RouteFormValues,
@@ -53,6 +57,8 @@ import type {
  * with what the checks found.
  * The stands of the airports and the sizes of the aircraft (8.3) through the CRUD engine; the airports with stands, the update from the source,
  * shown and then confirmed, and the table that goes out and comes back.
+ * The gates of an event (8.4): the events with slots, one of them, one airport of it and one flight with the stands offered to it, read by hand;
+ * the gates given and the stands closed through the CRUD engine.
  */
 
 /** The key the module is known by on the server, in `/api/modules/{key}/settings`. */
@@ -2374,5 +2380,243 @@ export function aircraftTypeSuggestionsQuery(typed: string) {
     queryKey: ['reference', 'aircraft-types', typed] as const,
     queryFn: async () =>
       unwrap(await api.GET('/api/reference/aircraft-types', { params: { query: { q: typed } } })),
+  });
+}
+
+// ---- the gates of an event (8.4) ---------------------------------------------------------------------
+
+export type GateEventDto = components['schemas']['GateEventDto'];
+export type GateAirportDto = components['schemas']['GateAirportDto'];
+export type GateFlightDto = components['schemas']['GateFlightDto'];
+export type GateOfferDto = components['schemas']['GateOfferDto'];
+export type GateChoiceDto = components['schemas']['GateChoiceDto'];
+export type GateWarningDto = components['schemas']['GateWarning'];
+export type EventStandClosureDto = components['schemas']['EventStandClosureDto'];
+
+/** A flight of an airport with its words in the language on screen, which the page writes (`gateLines`). */
+export type GateFlightRow = GateFlightDto & {
+  readonly at: string;
+  readonly place: string;
+  readonly flight: string;
+  readonly movement: string;
+  readonly aircraft: string;
+  readonly pilot: 'Booked' | 'Free';
+  readonly stays: string;
+  readonly alerts: string[];
+};
+
+/** A closure with its hours in words. */
+export type ClosureRow = EventStandClosureDto & { readonly hours: string };
+
+const gatesKey = ['events', 'gates'] as const;
+
+/** The events with slots still to end, the soonest first, with the numbers of the airports whose gates the reader reads. */
+export function gateEventsQuery(search: ListSearch) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'heads', search] as const,
+    queryFn: async () =>
+      unwrap(await api.GET('/api/events/gates/events', { params: { query: pageOf(search) } })),
+  });
+}
+
+export function gateEventQuery(id: number) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'head', id] as const,
+    queryFn: async (): Promise<GateEventDto> =>
+      unwrap(await api.GET('/api/events/gates/events/{id}', { params: { path: { id } } })),
+  });
+}
+
+/**
+ * The flights of an airport of the event by the hour, all of them in one page: the server works the warnings out from every flight, so there
+ * is no page of them to ask for. `words` writes a row in the language on screen.
+ */
+export function gateFlightsQuery(
+  eventId: number,
+  icao: string,
+  show: GatesSearch['show'],
+  language: string,
+  words: (flight: GateFlightDto) => Omit<GateFlightRow, keyof GateFlightDto>,
+) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'flights', eventId, icao, show, language] as const,
+    queryFn: async () => {
+      const { flights } = unwrap(
+        await api.GET('/api/events/gates/events/{id}/airports/{icao}', {
+          params: { path: { id: eventId, icao } },
+        }),
+      );
+      const shown = flights.filter((flight) =>
+        show === 'withoutGate'
+          ? flight.gate === null
+          : show === 'withWarnings'
+            ? flight.warnings.length > 0
+            : true,
+      );
+
+      return {
+        items: shown.map((flight): GateFlightRow => ({ ...flight, ...words(flight) })),
+        page: 1,
+        pageSize: Math.max(shown.length, 1),
+        total: shown.length,
+      };
+    },
+  });
+}
+
+/** One flight, and every stand of the airport with what would be wrong with it there. */
+export function gateFlightQuery(eventId: number, icao: string, slotId: number) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'flight', eventId, icao, slotId] as const,
+    queryFn: async (): Promise<GateChoiceDto> =>
+      unwrap(
+        await api.GET('/api/events/gates/events/{id}/airports/{icao}/flights/{slotId}', {
+          params: { path: { id: eventId, icao, slotId } },
+        }),
+      ),
+  });
+}
+
+/** What the form of a gate opens with: the gate given, or the sheet's, to be confirmed or changed. */
+export function gateToFormValues(flight: GateFlightDto, airportIcao: string): GateFormValues {
+  return {
+    slotId: flight.slotId,
+    airportIcao,
+    bookingId: flight.bookingId,
+    stand: flight.gate ?? '',
+    rowVersion: flight.rowVersion ?? NEW_ROW_VERSION,
+  };
+}
+
+/**
+ * A gate moves the numbers of its event and the warnings of the other flights; and the gate that counts is on the page of the event, on the
+ * pilot's and on the staff's list of the bookings.
+ */
+async function gatesChanged(queryClient: ReturnType<typeof useQueryClient>): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: ['events'] });
+}
+
+/** Gives a flight its gate, or changes the one it was given. */
+export function useSaveGate(assignmentId: number | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (body: GateFormValues) =>
+      assignmentId === null
+        ? unwrap(await api.POST('/api/events/gates/assignments', { body }))
+        : unwrap(
+            await api.PUT('/api/events/gates/assignments/{id}', {
+              params: { path: { id: String(assignmentId) } },
+              body,
+            }),
+          ),
+    onSuccess: () => gatesChanged(queryClient),
+  });
+}
+
+/** Takes the gate given away: the flight goes back to the sheet's, or to none. */
+export function useDeleteGate() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> =>
+      unwrapEmpty(
+        await api.DELETE('/api/events/gates/assignments/{id}', { params: { path: { id: String(id) } } }),
+      ),
+    onSuccess: () => {
+      void gatesChanged(queryClient);
+    },
+  });
+}
+
+/** The stands closed for the event at an airport. */
+export function closuresQuery(
+  eventId: number,
+  icao: string,
+  search: ListSearch,
+  language: string,
+  hours: (closure: EventStandClosureDto) => string,
+) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'closures', 'list', eventId, icao, search, language] as const,
+    queryFn: async () => {
+      const page = unwrap(
+        await api.GET('/api/events/gates/closures', {
+          params: { query: toQuery(search) },
+          querySerializer: listQuerySerializer({ eventId: String(eventId), airportIcao: icao }),
+        }),
+      );
+
+      return { ...page, items: page.items.map((row): ClosureRow => ({ ...row, hours: hours(row) })) };
+    },
+  });
+}
+
+export function closureQuery(id: number) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'closures', 'detail', id] as const,
+    queryFn: async (): Promise<EventStandClosureDto> =>
+      unwrap(await api.GET('/api/events/gates/closures/{id}', { params: { path: { id: String(id) } } })),
+  });
+}
+
+/** The stands a closure is chosen among: the airport's, as the board of the event has them. */
+export function gateStandsQuery(eventId: number, icao: string) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'stands', eventId, icao] as const,
+    queryFn: async (): Promise<readonly string[]> =>
+      unwrap(
+        await api.GET('/api/events/gates/events/{id}/airports/{icao}', {
+          params: { path: { id: eventId, icao } },
+        }),
+      ).stands.map((stand) => stand.name),
+  });
+}
+
+export function closureToFormValues(closure: EventStandClosureDto): ClosureFormValues {
+  return {
+    eventId: closure.eventId,
+    airportIcao: closure.airportIcao,
+    stand: closure.stand,
+    note: closure.note ?? '',
+    rowVersion: closure.rowVersion,
+    ...(closure.fromUtc === null ? {} : { fromUtc: closure.fromUtc }),
+    ...(closure.toUtc === null ? {} : { toUtc: closure.toUtc }),
+  };
+}
+
+export function useSaveClosure(id: number | null) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (values: ClosureFormValues): Promise<EventStandClosureDto> => {
+      const body = {
+        ...values,
+        fromUtc: written(values.fromUtc ?? ''),
+        toUtc: written(values.toUtc ?? ''),
+        note: written(values.note),
+      };
+
+      return id === null
+        ? unwrap(await api.POST('/api/events/gates/closures', { body }))
+        : unwrap(
+            await api.PUT('/api/events/gates/closures/{id}', { params: { path: { id: String(id) } }, body }),
+          );
+    },
+    onSuccess: () => gatesChanged(queryClient),
+  });
+}
+
+export function useDeleteClosure() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: number): Promise<void> =>
+      unwrapEmpty(
+        await api.DELETE('/api/events/gates/closures/{id}', { params: { path: { id: String(id) } } }),
+      ),
+    onSuccess: () => {
+      void gatesChanged(queryClient);
+    },
   });
 }

@@ -26,7 +26,7 @@ export const EVENT_ATC_EDIT = 'EventAtc.Edit';
 export const EVENT_REPORTS_VIEW = 'EventReports.View';
 
 /**
- * The stands of the airports and the sizes of the aircraft (8.3): read and written by the events department at every airport and by the staff
+ * The stands of the airports and the sizes of the aircraft (8.3), and the gates of the events with slots (8.4): read and written by the events department at every airport and by the staff
  * of a FIR at the airports of theirs — which, the server says.
  */
 export const EVENT_GATES_VIEW = 'EventGates.View';

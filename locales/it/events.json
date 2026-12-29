@@ -7,6 +7,7 @@
     "atc": "ATC degli eventi",
     "controllers": "Registro dei controllori",
     "pilots": "Registro dei piloti",
+    "gates": "Gate degli eventi",
     "stands": "Parcheggi degli aeroporti"
   },
   "search": {
@@ -50,7 +51,8 @@
       "seats": "Posti",
       "stats": "Statistiche",
       "reports": "PIREP di supporto",
-      "awards": "Award"
+      "awards": "Award",
+      "gates": "Gate"
     },
     "actions": {
       "publish": "Pubblica",
@@ -792,7 +794,10 @@
       "restrictedMaxPerWindow": "Slot in ogni fascia, al massimo",
       "restrictedMaxPerEvent": "Slot in un evento, al massimo",
       "reportDays": "Giorni dopo un evento in cui si mandano i PIREP di supporto",
-      "minimumFlightMinutes": "Minuti minimi di un volo"
+      "minimumFlightMinutes": "Minuti minimi di un volo",
+      "gateMinutesAfterArrival": "Minuti di parcheggio occupato dopo un arrivo",
+      "gateMinutesBeforeDeparture": "Minuti di parcheggio occupato prima di una partenza",
+      "gateGapMinutes": "Minuti fra due aerei sullo stesso parcheggio"
     },
     "hints": {
       "kindPresets": "I tipi fra cui un evento sceglie, ognuno con gli interruttori con cui nasce un evento nuovo di quel tipo; lo staff può ancora cambiarli sull'evento. I tipi sono le parole del calendario. Nessuna riga: un evento sceglie fra tutti i tipi del calendario, con tutto spento. Un tipo con tutto spento ha comunque bisogno della sua riga per essere scelto.",
@@ -815,7 +820,10 @@
       "restrictedMaxPerWindow": "Quanti slot prenota in ogni fascia un pilota con i limiti. Un evento può dire i suoi.",
       "restrictedMaxPerEvent": "Quanti slot prenota in un evento un pilota con i limiti. Un evento può dire i suoi.",
       "reportDays": "Dopo un evento i suoi membri mandano i PIREP di supporto — i voli che hanno volato, i turni che hanno controllato — e li correggono finché non sono decisi, per questi giorni dalla fine.",
-      "minimumFlightMinutes": "Un volo di un PIREP di supporto è verificato solo se la sua sessione sulla rete è durata almeno tanti minuti, da 1 a 120: una connessione di pochi minuti non soddisfa nessuna regola di award."
+      "minimumFlightMinutes": "Un volo di un PIREP di supporto è verificato solo se la sua sessione sulla rete è durata almeno tanti minuti, da 1 a 120: una connessione di pochi minuti non soddisfa nessuna regola di award.",
+      "gateMinutesAfterArrival": "Dall'orario di arrivo al parcheggio, da 1 a 240. Un arrivo e la sua partenza con lo stesso pilota tengono il parcheggio per tutto il tempo in mezzo.",
+      "gateMinutesBeforeDeparture": "Fino all'orario di partenza dal parcheggio, da 1 a 240: il pilota si collega al parcheggio prima di partire.",
+      "gateGapMinutes": "Se sono più vicini, la sezione dei gate lo segnala. Da 0 a 120."
     }
   },
   "notifications": {
@@ -1127,7 +1135,17 @@
     "standHalfPosition": "Una posizione ha sia la latitudine sia la longitudine.",
     "standPositionOfSource": "La posizione di questo parcheggio viene dal sector: lascia vuota la cella.",
     "standSourceChanged": "Dal momento della lettura qualcosa è cambiato: leggi di nuovo il sector.",
-    "aircraftSizeTwice": "Questo tipo di aereo ha già la sua dimensione."
+    "aircraftSizeTwice": "Questo tipo di aereo ha già la sua dimensione.",
+    "gatesOnCancelledEvent": "L'evento è annullato: i suoi gate e le sue chiusure non si cambiano.",
+    "gatesOnEventOver": "L'evento è finito: i suoi gate e le sue chiusure non si cambiano.",
+    "gateNobodyBooked": "Il pilota di questo volo si è ritirato: lo slot è libero, e uno slot privato libero non ha un gate.",
+    "gateBookedAgain": "Nel frattempo un altro pilota ha prenotato questo slot, con un volo suo. Riapri il volo dall'elenco.",
+    "gateFlightElsewhere": "Questo volo non passa più da questo aeroporto dell'evento.",
+    "gateOfAnotherFir": "Questo volo ha un vecchio gate scritto per un altro FIR. Può toglierlo il dipartimento eventi.",
+    "closureElsewhere": "Questo aeroporto non è fra quelli dell'evento.",
+    "closureStandUnknown": "Questo aeroporto non ha questo parcheggio.",
+    "closureOutside": "È più di sei ore prima dell'inizio dell'evento o dopo la sua fine.",
+    "closureEndsBeforeItStarts": "La chiusura finisce prima di cominciare."
   },
   "questions": {
     "title": "Domande",
@@ -1943,6 +1961,144 @@
     "delete": {
       "title": "Eliminare questa dimensione?",
       "description": "Per questo tipo torna a valere la stima dalla categoria di scia."
+    }
+  },
+  "gates": {
+    "title": "Gate degli eventi",
+    "description": "Gli eventi con slot ancora da finire: che gate ha ogni volo in ogni aeroporto, e che cosa non torna.",
+    "empty": "Qui compariranno gli eventi con slot in un aeroporto che puoi vedere.",
+    "open": "Apri",
+    "airport": "Aeroporto",
+    "noAirport": "Questo evento non ha aeroporti di cui puoi vedere i gate.",
+    "closedEvent": "L'evento è annullato o finito: i suoi gate si leggono e non si cambiano.",
+    "readOnly": "{{icao}} è nel FIR {{fir}}: i suoi gate li scrivono lo staff di quel FIR e il dipartimento eventi.",
+    "noFir": "IVAO non dice a quale FIR appartiene {{icao}}: i suoi gate li scrive il dipartimento eventi, non lo staff di un FIR.",
+    "noStands": "L'hub non conosce ancora i parcheggi di {{icao}}, quindi non può controllare dimensioni, chiusure e nomi. Si aggiungono in «Parcheggi degli aeroporti».",
+    "show": {
+      "label": "Mostra",
+      "all_one": "Tutti i voli ({{count}})",
+      "all_other": "Tutti i voli ({{count}})",
+      "withoutGate_one": "Senza gate ({{count}})",
+      "withoutGate_other": "Senza gate ({{count}})",
+      "withWarnings_one": "Con un avviso ({{count}})",
+      "withWarnings_other": "Con un avviso ({{count}})"
+    },
+    "events": {
+      "fields": {
+        "title": "Titolo",
+        "state": "Stato",
+        "startsAtUtc": "Inizio",
+        "flights": "Voli",
+        "withoutGate": "Senza gate",
+        "withWarnings": "Con un avviso"
+      }
+    },
+    "flights": {
+      "fields": {
+        "at": "Ora (UTC)",
+        "flight": "Volo",
+        "place": "Gate",
+        "alerts": "Avvisi",
+        "origin": "Dato da",
+        "movement": "Tratta",
+        "aircraft": "Aereo e dimensione",
+        "pilot": "Slot",
+        "stays": "Stesso aereo"
+      },
+      "options": {
+        "origin": {
+          "Confirmed": "Staff",
+          "Proposed": "Proposto",
+          "Sheet": "Tabella"
+        },
+        "pilot": {
+          "Booked": "Prenotato",
+          "Free": "Libero"
+        }
+      },
+      "empty": "Qui compariranno i voli dell'evento in questo aeroporto: tutti gli slot pubblici, e quelli privati quando sono prenotati.",
+      "emptyHere": "Nessun volo con questo filtro.",
+      "assign": "Assegna",
+      "change": "Cambia",
+      "view": "Vedi"
+    },
+    "words": {
+      "noCallsign": "Senza nominativo",
+      "from": "Da {{icao}}",
+      "to": "Per {{icao}}",
+      "aircraft": "{{types}} · {{size}}",
+      "aircraftEstimated": "{{types}} · {{size}} (stimata)",
+      "aircraftNoSize": "{{types}} · sconosciuta",
+      "goesOn": "Riparte come {{callsign}} alle {{at}}",
+      "goesOnSamePilot": "Riparte come {{callsign}} alle {{at}} · stesso pilota",
+      "came": "Arriva come {{callsign}} alle {{at}}",
+      "cameSamePilot": "Arriva come {{callsign}} alle {{at}} · stesso pilota",
+      "stand": "{{stand}} · dimensione {{size}}",
+      "standNoSize": "{{stand}} · senza dimensione"
+    },
+    "warnings": {
+      "SameStand": "Al {{stand}} c'è anche {{callsign}} ({{from}} – {{to}})",
+      "IncompatibleStand": "Incompatibile con {{stand}} dove sta {{callsign}} ({{from}} – {{to}})",
+      "AircraftTooLarge": "{{aircraft}} è di dimensione {{size}} e il parcheggio arriva alla {{takes}}",
+      "AircraftTooLargeEstimated": "{{aircraft}} è di dimensione {{size}} secondo la stima e il parcheggio arriva alla {{takes}}",
+      "StandClosed": "Il parcheggio è chiuso",
+      "StandClosedThen": {
+        "all": "Il parcheggio è chiuso per questo evento",
+        "from": "Il parcheggio è chiuso dalle {{from}}",
+        "to": "Il parcheggio è chiuso fino alle {{to}}",
+        "both": "Il parcheggio è chiuso dalle {{from}} alle {{to}}"
+      },
+      "StandUnknown": "L'aeroporto non ha un parcheggio {{stand}}"
+    },
+    "form": {
+      "title": "Gate",
+      "titleOf": "Gate di {{flight}} a {{icao}}",
+      "arrives": "Arriva da {{other}}, al parcheggio il {{at}} UTC",
+      "leaves": "Parte per {{other}}, dal parcheggio il {{at}} UTC",
+      "occupies": "Parcheggio occupato dalle {{from}} alle {{to}} UTC",
+      "sheetSays": "La tabella degli slot dice {{gate}}",
+      "warnings": "Che cosa non torna con {{gate}}",
+      "gone": "Questo volo non è più in questo aeroporto: il suo slot è cambiato, o il suo pilota si è ritirato.",
+      "back": "Torna ai voli",
+      "fields": {
+        "stand": "Gate"
+      },
+      "hints": {
+        "stand": "Prima i parcheggi che non hanno niente contro. Un avviso non ti ferma, e puoi scrivere un nome che non è nell'elenco."
+      }
+    },
+    "remove": {
+      "trigger": "Togli il gate",
+      "title": "Togliere {{gate}} a questo volo?",
+      "toNone": "Il volo resta senza gate.",
+      "toSheet": "Il volo torna a {{gate}}, il gate della tabella degli slot."
+    },
+    "closures": {
+      "title": "Parcheggi chiusi per questo evento",
+      "create": "Chiudi un parcheggio",
+      "of": "Chiusura di {{stand}}",
+      "empty": "Qui compariranno i parcheggi chiusi solo per questo evento. Quelli chiusi sempre stanno in «Parcheggi degli aeroporti».",
+      "fields": {
+        "stand": "Parcheggio",
+        "hours": "Quando (UTC)",
+        "note": "Nota per lo staff",
+        "fromUtc": "Dalle",
+        "toUtc": "Alle"
+      },
+      "hints": {
+        "fromUtc": "Vuoto: chiuso dall'inizio.",
+        "toUtc": "Vuoto: chiuso fino alla fine."
+      },
+      "hours": {
+        "all": "Tutto l'evento",
+        "from": "Dal {{from}}",
+        "to": "Fino al {{to}}",
+        "both": "{{from}} – {{to}}"
+      },
+      "delete": {
+        "title": "Eliminare questa chiusura?",
+        "description": "{{stand}} torna aperto per questo evento."
+      }
     }
   }
 }

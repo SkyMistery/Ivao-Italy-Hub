@@ -65,6 +65,9 @@ const saved: EventsSettings = {
   restrictedWindowHours: 2,
   restrictedMaxPerWindow: 1,
   restrictedMaxPerEvent: 2,
+  gateMinutesAfterArrival: 30,
+  gateMinutesBeforeDeparture: 45,
+  gateGapMinutes: 10,
 };
 
 test('the form has a field for every setting, and nothing else', () => {

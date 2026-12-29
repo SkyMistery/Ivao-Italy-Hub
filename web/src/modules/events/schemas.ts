@@ -56,6 +56,9 @@ export interface EventsSettings {
   readonly restrictedWindowHours: number;
   readonly restrictedMaxPerWindow: number;
   readonly restrictedMaxPerEvent: number;
+  readonly gateMinutesAfterArrival: number;
+  readonly gateMinutesBeforeDeparture: number;
+  readonly gateGapMinutes: number;
 }
 
 /** What the fields of the settings choose from, already in the language on screen: the kinds, and the ATC ratings (E11a). */
@@ -103,6 +106,10 @@ export function settingsSchema(choices: SettingsChoices) {
     restrictedWindowHours: z.number().int(),
     restrictedMaxPerWindow: z.number().int(),
     restrictedMaxPerEvent: z.number().int(),
+    // The gates (8.4): how long a stand is taken after an arrival and before a departure, and the least between two aircraft on it.
+    gateMinutesAfterArrival: z.number().int(),
+    gateMinutesBeforeDeparture: z.number().int(),
+    gateGapMinutes: z.number().int(),
   });
 }
 
@@ -173,6 +180,20 @@ export const EVENT_VIEWS = ['drafts', 'upcoming', 'inProgress', 'ended', 'cancel
 
 export type EventView = (typeof EVENT_VIEWS)[number];
 
+/** Which flights of an airport the section of the gates shows (8.4). */
+export const GATE_VIEWS = ['withoutGate', 'withWarnings'] as const;
+
+/** What an address says of the gates of an event: left out, its first airport and every flight. */
+const gatesSearch = {
+  airport: z.string().optional().catch(undefined),
+  show: z.enum(GATE_VIEWS).optional().catch(undefined),
+};
+
+/** The gates of an event on a page of their own, for whoever does not read the event. */
+export const gatesSearchSchema = z.object(gatesSearch);
+
+export type GatesSearch = z.output<typeof gatesSearchSchema>;
+
 /** The list of the events: the five of every list, and the view as a filter — left out, every event. */
 export const eventsSearchSchema = listSearchSchema.extend({
   view: z.enum(EVENT_VIEWS).optional(),
@@ -182,7 +203,8 @@ export type EventsSearch = z.output<typeof eventsSearchSchema>;
 
 /**
  * The tabs of an event's page: its settings, its description, its airports, its routes, its slots, its bookings, for an event in
- * person its questions, its registrations, its activities and their seats (E17), for an event with a roster its ATC, and for an event over its
+ * person its questions, its registrations, its activities and their seats (E17), for an event with a roster its ATC, for one with slots its
+ * gates (8.4), and for an event over its
  * statistics (E13a) and its reports of support (E14a) (design M4 §7.2).
  */
 export const eventEditorSearchSchema = z.object({
@@ -200,10 +222,13 @@ export const eventEditorSearchSchema = z.object({
       'activities',
       'seats',
       'atc',
+      'gates',
       'stats',
       'reports',
     ])
     .optional(),
+  // Of the gates (8.4): the airport they are at, and which flights are shown.
+  ...gatesSearch,
 });
 
 export type EventEditorTab = NonNullable<z.infer<typeof eventEditorSearchSchema>['tab']>;
@@ -1111,4 +1136,41 @@ export type AircraftSizeFormValues = z.output<ReturnType<typeof aircraftSizeSche
 
 export function emptyAircraftSize(): AircraftSizeFormValues {
   return { aircraftIcao: '', rowVersion: NEW_ROW_VERSION };
+}
+
+// ---- the gates of an event (8.4) ---------------------------------------------------------------------
+
+/**
+ * The gate of a flight at an airport, mirroring `EventStandAssignmentWriteDto`: the stand, offered among the airport's and written freely —
+ * the staff may know one the hub does not —, and what the server needs to know the flight is still the one it was chosen for.
+ */
+export function gateSchema(stands: readonly Suggestion[]) {
+  return z.object({
+    slotId: z.number().int().meta({ hidden: true }),
+    airportIcao: z.string().meta({ hidden: true }),
+    bookingId: z.number().int().nullable().meta({ hidden: true }),
+    stand: z.string().meta({ suggestions: stands }),
+    rowVersion: z.string().meta({ hidden: true }),
+  });
+}
+
+export type GateFormValues = z.output<ReturnType<typeof gateSchema>>;
+
+/** A stand closed for an event, mirroring `EventStandClosureWriteDto`: one of the airport's, for some hours or, with none, for all of it. */
+export function closureSchema(stands: readonly Suggestion[]) {
+  return z.object({
+    eventId: z.number().int().meta({ hidden: true }),
+    airportIcao: z.string().meta({ hidden: true }),
+    stand: z.string().meta({ suggestions: stands, suggestionsOnly: true }),
+    fromUtc: z.string().optional().meta({ datetime: true }),
+    toUtc: z.string().optional().meta({ datetime: true }),
+    note: z.string().meta({ multiline: true }),
+    rowVersion: z.string().meta({ hidden: true }),
+  });
+}
+
+export type ClosureFormValues = z.output<ReturnType<typeof closureSchema>>;
+
+export function emptyClosure(eventId: number, airportIcao: string): ClosureFormValues {
+  return { eventId, airportIcao, stand: '', note: '', rowVersion: NEW_ROW_VERSION };
 }
