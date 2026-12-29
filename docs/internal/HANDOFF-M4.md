@@ -6,7 +6,11 @@
 > ottiene una decisione — sono in `CLAUDE.md` §0 e in `10-piano-implementazione-m4.md`, «Regole di tutte le fasi», e non si
 > ripetono qui.
 
-**Ultimo aggiornamento:** 28 dicembre 2026 — **fase 8.3**, i parcheggi degli aeroporti (design `15-design-fase-8.md` §2–§4, §6), sul branch
+**Ultimo aggiornamento:** 29 dicembre 2026 — **fase 8.4**, i gate dei voli di un evento (design `15-design-fase-8.md` §3–§6), sul branch
+`m4/8.4-stand-assignments`, nata da `main` a `75ce7fb9`: le assegnazioni e le chiusure, il gate che vale, gli avvisi, la sezione dello staff come
+elenco dei voli. Il paragrafo è in «Lo stato».
+
+**L'aggiornamento della 8.3:** 28 dicembre 2026 — **fase 8.3**, i parcheggi degli aeroporti (design `15-design-fase-8.md` §2–§4, §6), sul branch
 `m4/8.3-stands` da `main` a `19c96edb`. Migrazione `AddStands`; nessuna nota nuova, nessun file del nucleo; `config/division.json` cambia, e
 una consegna deve portarlo («Che cosa ha lasciato la 8.3», sotto).
 
@@ -401,6 +405,36 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
 ## Lo stato
 
 *(Qui, in cima, il paragrafo «Che cosa ha lasciato <fase>» di ogni fase chiusa, la più recente per prima.)*
+
+### Che cosa ha lasciato la 8.4 (29 dicembre 2026, branch `m4/8.4-stand-assignments`)
+
+- **Che cosa c'è** (il dettaglio in `10`, «La fase 8», 8.4):
+  - **`evt_stand_assignments`** (`EventStandAssignment`) ed **`evt_stand_closures`** (`EventStandClosure`), figlie dell'evento con il FIR dello
+    scalo; `evt_events.gates_published_at`, che nessuno scrive ancora. Migrazione `AddStandAssignments`;
+  - **`GateInForce.Of`**, il gate che vale, l'unica risposta a «che gate ha questo volo» fuori dalla sezione; `SlotGates` la prepara per molti
+    slot;
+  - **`/staff/events/gates`** e la scheda «Gate» di un evento (`GatesPanel`), l'elenco dei voli di uno scalo, il form di un gate, le chiusure;
+  - **gli endpoint**: `/api/events/gates/assignments` e `/closures` (dal motore), `/api/events/gates/events`, `/{id}`,
+    `/{id}/airports/{icao}` e `/{id}/airports/{icao}/flights/{slotId}` (a mano).
+- **Che cosa serve alla 8.5** (il tabellone), senza toccare il server:
+  - **`GET …/airports/{icao}` ha già tutto**: i voli con `occupiesFromUtc` e `occupiesToUtc`, `gate`, `origin` (`Confirmed`, `Proposed`,
+    `Sheet`), `warnings`, `stay`, i parcheggi in ordine con dimensione, uso e `closed`, e le chiusure della serata. L'elenco di oggi non legge
+    `stands` e `closures`: sono lì per il tabellone;
+  - **una sosta sola** sono due voli con lo stesso intervallo, che si nominano in `stay` e hanno lo stesso `gate`: un blocco, non due;
+  - il clic apre `gateHref`; le parole degli avvisi sono in `gateWords.ts`; sotto i 768 px resta l'elenco di `GatesPanel`.
+- **Che cosa serve alla 8.6** (la proposta):
+  - `GateBoards.ReadAsync` dà voli, parcheggi e chiusure; **`AirportGates.If(slot, parcheggio)`** dice che cosa non andrebbe: la proposta
+    prende i parcheggi con zero avvisi. `Turnarounds` dice chi prende lo stesso;
+  - ⚠️ `If` guarda i gate **di adesso**: chi ne assegna molti di seguito rifà `AirportGates` con quelli già dati, o si crea i conflitti da sé;
+  - ⚠️ un parcheggio **senza dimensione** non dà «troppo grande», quindi non basta zero avvisi: la proposta lo salta da sé (§5.3);
+  - una riga `Proposed` occupa e avvisa nella sezione, e non vale altrove. Salvarla dal form la conferma. Prima di scrivere si tolgono le
+    righe che non contano più, come fa `GateSaving`: una può occupare la chiave `(slot_id, airport_icao)`;
+  - il numero in `events.staffQueue` si conta dove `StandAccess.OnEventAsync` dà `EventGates.Edit`.
+- **Che cosa serve alla 8.7**: l'ora in cui il pilota vede un gate si aggiunge in `GateInForce.Of`, nel ramo `GateReader.Pilot`, e
+  `gatesVisibleHours` alle impostazioni. L'esportazione dà ancora `null` per gli slot privati (`BookingsExport.Flight`).
+- ⚠️ **Chi ha solo `EventGates` non deve leggere chi ha prenotato**: `BoardFlight` ha la prenotazione intera e resta nel server; quello che esce è
+  `GateFlightDto`. Un campo nuovo si aggiunge lì, e il test che cerca il VID nel JSON lo guarda.
+- ⚠️ Un volo fra due scali dell'evento sta su **due** elenchi, e il gate del foglio è solo quello dello scalo dello slot, la partenza.
 
 ### Che cosa ha lasciato la 8.3 (28 dicembre 2026, branch `m4/8.3-stands`)
 

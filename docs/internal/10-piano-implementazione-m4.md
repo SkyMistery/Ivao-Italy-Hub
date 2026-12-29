@@ -6338,3 +6338,62 @@ Migrazione `AddStands`, additiva. Nessun file del nucleo, nessuna nota nuova.
   `DataBlockEndToEndTests` semina LIRF senza coordinate e non lo toglie, e due di `EventsReportsTests` dopo di lei sono rossi (si ripete con
   le due classi da sole); `ContactsAndNotificationsTests.NotificationRetriesThenGivesUp` è rosso se prima restano più di 50 notifiche in
   coda. Da sole le classi sono verdi.
+
+### 8.4 — I gate dei voli di un evento
+
+Design 15 §1, §3 (`evt_stand_assignments`, `evt_stand_closures`, `evt_events.gates_published_at`), §4, §5.1, §5.2, quello che §5.4 e §5.5
+chiedono al gate che vale, §6 (`/staff/events/gates` come elenco e la scheda «Gate»), §8–§11; nota
+`2026-12-26-chi-assegna-i-gate-e-dove-stanno`. Branch `m4/8.4-stand-assignments`, da `main` a `75ce7fb9`. Migrazione `AddStandAssignments`,
+additiva. Nessun file del nucleo.
+
+**Com'è andata** (29 dicembre 2026):
+
+- **Il server** (`src/IvaoHub.Modules.Events/Stands/`):
+  - `GateInForce`, **la funzione sola** del gate che vale: dove passa un volo (`Calls`), se un'assegnazione conta ancora (`Counts`), quale gate
+    per chi legge (`Of`). `SlotGates` legge le righe che le servono, due query per qualunque numero di slot. La chiamano le cinque letture
+    del §1: `PublicEvents`, `PilotBookings`, `EventsMail` (il promemoria), `StaffBookings`, `BookingsExport`;
+  - `GateRules`, funzioni pure: `Turnarounds` (quale arrivo e quale partenza sono una sosta sola) e `AirportGates` (l'occupazione e gli avvisi,
+    anche «se questo volo stesse lì»). Niente è salvato;
+  - `GateBoards` legge un evento, o una pagina di eventi, con lo stesso numero di query; `GateReading` lo dà a chi legge, senza chi ha
+    prenotato; `GateSaving` è quello che un salvataggio chiede alle altre righe; `GateEndpoints` le due risorse del motore e le letture.
+- **La schermata** (`screens/gates.tsx`, `gateForms.tsx`, `gateWords.ts`, `gatePaths.ts`): la sezione, l'elenco dei voli di uno scalo con la
+  lista generata, il form di un gate e quello di una chiusura. Lo scalo e il filtro stanno nell'indirizzo.
+- **Le scelte che il design non diceva**, della sessione:
+  1. **Un gate scritto a mano è confermato**: scriverlo è dirlo. Lo stato non è nel form; salvare una riga proposta la conferma. Solo la 8.6
+     scriverà righe `Proposed`;
+  2. **uno slot privato libero non è un volo**, e nell'elenco non c'è: è un orario. Compare quando qualcuno lo prenota. Un volo privato che
+     viene da un altro scalo dell'evento ha due gate, come uno pubblico;
+  3. **il form rimanda la prenotazione per cui il gate è stato scelto**. Se nel frattempo il pilota si è ritirato, o ne è arrivato un altro
+     con un altro aereo, il salvataggio è rifiutato e dice perché;
+  4. **il prossimo salvataggio toglie i gate che non contano più**, ma solo quelli che chi salva può scrivere: il capo di un FIR non è fermato
+     da una riga vecchia di un altro FIR, che resta (e non conta) finché passa chi può;
+  5. **un arrivo e la sua partenza sono una sosta sola solo sullo stesso parcheggio**. Se i gate sono diversi, o ne manca uno, ognuno tiene i
+     suoi minuti. Lo stesso aereo non è mai in conflitto con sé stesso, e agli altri è detto una volta;
+  6. **i 10 minuti valgono fra due voli dello stesso parcheggio**; per uno incompatibile conta solo se gli orari si toccano;
+  7. **dove l'hub non conosce nessun parcheggio** la pagina lo dice una volta, e nessun volo ha l'avviso «non c'è». Due voli con lo stesso nome
+     sono un avviso anche lì;
+  8. **su un evento annullato o finito non si scrive**, come per l'ATC;
+  9. **una chiusura è di un parcheggio che c'è**: a differenza di un gate, su un nome sconosciuto non chiuderebbe niente;
+  10. **l'elenco degli eventi mostra quelli con almeno uno scalo che chi legge può vedere**. Per un capo di FIR gli altri sarebbero righe vuote;
+  11. **eliminare un evento** toglie gate e chiusure una riga alla volta, nel registro; eliminare uno slot li porta via con la chiave, perché chi
+     lo elimina può non avere `EventGates`. ⚠️ Anche una tabella degli slot **ricaricata al posto di quella di prima** elimina gli slot liberi,
+     e quindi i loro gate;
+  12. **l'ora è scritta senza il giorno** quando è quello dell'inizio: sessanta voli sono sessanta righe corte.
+- **Le deviazioni dal design**:
+  - **quattro letture a mano invece di tre** (§6): la quarta è un volo con i parcheggi offerti, ognuno con gli avvisi che avrebbe. Nel tabellone
+    sarebbe una matrice di voli per parcheggi;
+  - **`gatesVisibleHours` nasce con la 8.7**, che lo legge: prima sarebbe un campo delle impostazioni che non fa niente. Gli altri tre ci sono;
+  - **un'assegnazione non ha una chiave verso l'evento**, solo verso lo slot, che va via con l'evento: una in più prenderebbe a ogni gate un
+    lock sulla riga dell'evento, quella dove si mettono in fila le prime prenotazioni.
+- **Che cosa legge il pilota fino alla 8.7**: il gate della tabella degli slot, e **subito la correzione** che lo staff conferma sopra quel gate; un gate dato a un volo
+  che non ne aveva resta nascosto fino alla 8.7. Il §5.4 e il §11 del design dicevano due cose: ha deciso Carmine, nella nota nuova
+  `2026-12-29-il-gate-corretto-si-vede-subito`.
+- **L'aspetto** l'ha approvato Carmine il 29 dicembre, in chat («Va bene»), su cinque schermate, larghe e da telefono: sessanta voli e quaranta
+  parcheggi inventati, con ogni tipo di avviso.
+- **Il nominativo di un volo privato si legge** nella sezione, anche da chi ha solo `EventGates`: senza, il volo non si riconosce, e la
+  proposta ne leggerà la compagnia. È un dato scritto dal pilota (`[ErasedWith]`), ma non dice chi è; il VID e il nome non ci sono, e un test
+  guarda il JSON di ogni lettura.
+- **Test di altre fasi toccati**, perché elencano colonne e azioni una per una: `EventsDuplicationTests` (`GatesPublishedAt` non si copia),
+  `EventsActionsTests` (`canReadGates`), `EventsAtcTests` (il menu del capo di un FIR), `ErasureTests` (quattro colonne), `EventsRetentionTests` (i gate dati a una prenotazione).
+- **Visto e non toccato**: `OutboundLimitTests.ABodyThatHangsIsNoAnswer(AzureTranslator)` è rosso ogni tanto (due volte su cinque, atteso 1, avuto
+  0), quando la macchina è carica; da solo è verde. La barra laterale sul telefono è di un'altra sessione (`fix/staff-on-a-phone`).
