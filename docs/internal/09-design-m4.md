@@ -1501,7 +1501,7 @@ Cinque aree, perché ogni capacità che si delega a un altro dipartimento è **u
 
 Ogni area ha il suo `View` e il suo `Edit`: il guardiano chiede `{Area}.Edit` per ogni riga dello staff (trappola di A5).
 
-**Deciso il 26 dic 2026** (nota `2026-12-26-chi-assegna-i-gate-e-dove-stanno`, piano 1.67; nel codice con la fase 8.3): una sesta area,
+**Deciso il 26 dic 2026** (nota `2026-12-26-chi-assegna-i-gate-e-dove-stanno`, piano 1.67; nel codice dalla fase 8.3, #600): una sesta area,
 **`EventGates`** (`View`, `Edit`), i parcheggi e i gate, perché chi li assegna non scrive gli slot e non legge i VID di chi ha prenotato.
 
 **Deciso con E13b** (#283, nota `2026-10-16-i-no-show-i-registri-e-i-limiti`, la (A) di Carmine alla lettura 6 sull'issue #280,
@@ -1544,8 +1544,8 @@ posto lo fa già da membro. È la regola «chi ha interesse non decide», una ri
   FIR, l'HQ e il super amministratore; un grant su un evento o su una riga riceve 403, e la voce non la vede.
 - **Dal 1 nov 2026** (#429, nota `2026-11-01-l-atc-di-un-solo-evento`): accanto ai registri, anche la sezione **«ATC degli eventi»**
   (§4.1) legge di un grant su un evento solo quell'evento.
-- **`EventGates.*`** (fase 8.3, `15-design-fase-8.md` §4): l'ED, tutti i livelli, su ogni scalo; lo staff dei FIR (CH, ACH, CHA) con
-  `firTeam`, sugli scali del suo FIR. AOD, FOD e MD no.
+- **`EventGates.*`** (fase 8.3, #600, `15-design-fase-8.md` §4): l'ED, tutti i livelli, su ogni scalo; lo staff dei FIR (CH, ACH, CHA) con
+  `firTeam`, sugli scali del suo FIR. AOD, FOD e MD no. Lo staff dei FIR non legge le dimensioni degli aerei, che non hanno un FIR.
 
 ### 6.3 La collaborazione e la cancellazione
 
@@ -1656,7 +1656,7 @@ desse `Events.Delete` a un altro dipartimento lo darebbe davvero; è configurazi
 ### 7.2 Staff
 
 **Con la fase 8** (`15-design-fase-8.md` §6) si aggiungono `/staff/events/gates`, il tabellone di uno scalo, e `/staff/events/stands`, i
-parcheggi.
+parcheggi: **questa c'è dalla 8.3** (#600), il tabellone viene con la 8.4 e la 8.5.
 
 - **`/staff/events`**: lista generata — **Bozze**, **Prossimi**, **In corso**, **Conclusi**, **Annullati**.
 - **`/staff/events/{id}`**: il form generato dell'evento (campi tradotti, descrizione con l'editor dei blocchi, banner,
@@ -2191,7 +2191,7 @@ poi E4, E5, E6a, E16, E11a, E11b, E12, E17, E13a, E14a, E14b (`AddAwardRules`); 
 (i minimi delle postazioni, E10c, la n.4 «se serve»: serviva), e una colonna, `cms_award_signals.notified_at` (E10d), in due migrazioni
 additive; i quattro tipi di E1 sono righe del seme.
 
-**La fase 8 ne aggiunge quattro** (`15-design-fase-8.md` §3, piano 1.67): `evt_stands` ed `evt_aircraft_sizes` (`AddStands`, 8.3),
+**La fase 8 ne aggiunge quattro** (`15-design-fase-8.md` §3, piano 1.67): `evt_stands` ed `evt_aircraft_sizes` (`AddStands`, 8.3, **fatta**),
 `evt_stand_assignments` ed `evt_stand_closures` con la colonna `evt_events.gates_published_at` (`AddStandAssignments`, 8.4).
 
 ---
