@@ -6312,6 +6312,8 @@ Migrazione `AddStands`, additiva. Nessun file del nucleo, nessuna nota nuova.
      legge (8.4) la legge nei due versi**;
   12. **lo staff di un FIR non legge le dimensioni degli aerei**: la riga non ha un FIR, e la lista generata risponde 403. La seconda scheda
      non c'è per loro. Il tabellone (8.5) userà `AircraftSizing`, che non chiede permessi.
+- **L'aspetto** l'ha approvato Carmine il 29 dicembre, in chat («Vanno bene»), sulle schermate mandate il 28: largo e telefono, duecento
+  parcheggi inventati, l'API finta.
 - **Che cosa ha cambiato la revisione del master** (29 dicembre, sulla #600), tutto nel modulo:
   - **il campo dell'aeroporto e la pagina dicono sempre lo stesso** (`useAirportField`, `standPaths.ts`). Il form dice che cosa è scritto 150 ms
     dopo l'ultimo tasto, la domanda al server parte dopo 300 e la risposta arriva dopo ancora: scrivendo un codice e uscendo col Tab, il
