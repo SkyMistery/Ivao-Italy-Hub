@@ -80,6 +80,7 @@ public sealed class EventsReportsTests(MariaDbFixture mariaDb) : IAsyncLifetime
 
     private readonly Sources _sources = new();
     private readonly List<string> _seededAirports = [];
+    private readonly List<string> _placedAirports = [];
     private HubWebApplicationFactory _hub = null!;
     private WebApplicationFactory<Program> _factory = null!;
     private string? _settingsBefore;
@@ -126,6 +127,8 @@ public sealed class EventsReportsTests(MariaDbFixture mariaDb) : IAsyncLifetime
             await database.UserStaffPositions.Where(position => People.Contains(position.Vid)).ExecuteDeleteAsync();
             await database.Users.Where(user => People.Contains(user.Vid)).ExecuteUpdateAsync(set => set.SetProperty(user => user.IsSuperadmin, false));
             await database.IvaoAirports.Where(airport => _seededAirports.Contains(airport.Icao)).ExecuteDeleteAsync();
+            await database.IvaoAirports.Where(airport => _placedAirports.Contains(airport.Icao))
+                .ExecuteUpdateAsync(set => set.SetProperty(airport => airport.Latitude, (double?)null).SetProperty(airport => airport.Longitude, (double?)null));
         }
 
         await _factory.DisposeAsync();
@@ -946,7 +949,9 @@ public sealed class EventsReportsTests(MariaDbFixture mariaDb) : IAsyncLifetime
 
     /// <summary>
     /// The airports of the class in the core's snapshot, where an item's are checked and measured: the two of the evening with their places,
-    /// and two away from every country; only those it adds go at the end.
+    /// and two away from every country; only those it adds go at the end. A class before this one may have left a row with no
+    /// coordinates (<c>DataBlockEndToEndTests</c> and <c>NetworkStatsAirportsTests</c> need only the code): it is given its place
+    /// for as long as this class runs, because no distance is measured without it.
     /// </summary>
     private async Task SeedAirportsAsync(CancellationToken cancellationToken)
     {
@@ -956,7 +961,8 @@ public sealed class EventsReportsTests(MariaDbFixture mariaDb) : IAsyncLifetime
 
         foreach (var (icao, latitude, longitude) in new[] { (Home, 41.8003, 12.2389), (Away, 38.0712, 15.6516), (Elsewhere, 45.0, 9.0), (Farther, 44.0, 8.0) })
         {
-            if (!await database.IvaoAirports.AnyAsync(airport => airport.Icao == icao, cancellationToken))
+            var known = await database.IvaoAirports.FirstOrDefaultAsync(airport => airport.Icao == icao, cancellationToken);
+            if (known is null)
             {
                 database.IvaoAirports.Add(new IvaoAirport
                 {
@@ -968,6 +974,12 @@ public sealed class EventsReportsTests(MariaDbFixture mariaDb) : IAsyncLifetime
                     SyncedAt = clock.UtcNow,
                 });
                 _seededAirports.Add(icao);
+            }
+            else if (known.Latitude is null || known.Longitude is null)
+            {
+                known.Latitude = latitude;
+                known.Longitude = longitude;
+                _placedAirports.Add(icao);
             }
         }
 

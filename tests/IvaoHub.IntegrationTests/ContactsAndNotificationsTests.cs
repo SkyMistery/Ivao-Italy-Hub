@@ -314,6 +314,7 @@ public sealed class ContactsAndNotificationsTests(MariaDbFixture mariaDb) : IAsy
         await SeedUserAsync(TrainingAssistantVid, token, position: "IT-TAC", email: "tac@example.org", locale: "en");
 
         var subject = $"Two languages {Guid.NewGuid():N}";
+        await EmptyTheQueueAsync(token);
         await SubmitAsync(SenderVid, Department.TD, subject, "One message, two readers.", token);
 
         var sender = new RecordingMailSender();
@@ -356,6 +357,7 @@ public sealed class ContactsAndNotificationsTests(MariaDbFixture mariaDb) : IAsy
         await SeedUserAsync(AtcCoordinatorVid, token, position: "IT-AOC", email: "ac@example.org");
 
         var subject = $"Nobody home {Guid.NewGuid():N}";
+        await EmptyTheQueueAsync(token);
         await SubmitAsync(SenderVid, Department.AOD, subject, "The mail server is down.", token);
 
         var sender = new RecordingMailSender { Throws = true };
@@ -448,10 +450,22 @@ public sealed class ContactsAndNotificationsTests(MariaDbFixture mariaDb) : IAsy
     // ---- the pieces the tests share --------------------------------------------------------------
 
     /// <summary>
+    /// What other classes left waiting goes first, so that this test's mails are in the next batch: a run takes the oldest
+    /// rows and only so many of them, their hosts have no mail server, and the queue is the installation's.
+    /// </summary>
+    private async Task EmptyTheQueueAsync(CancellationToken cancellationToken)
+    {
+        var drain = new RecordingMailSender();
+        while (await RunDispatchAsync(drain, cancellationToken) != (0, 0))
+        {
+        }
+    }
+
+    /// <summary>
     /// Runs the dispatch job with a sender and settings of the test's own. The host itself has no
     /// mail server configured, so its own trigger does nothing while this runs.
     /// </summary>
-    private async Task RunDispatchAsync(
+    private async Task<(int Sent, int Failed)> RunDispatchAsync(
         IMailSender sender,
         CancellationToken cancellationToken,
         SmtpOptions? smtp = null)
@@ -466,7 +480,7 @@ public sealed class ContactsAndNotificationsTests(MariaDbFixture mariaDb) : IAsy
             scope.ServiceProvider.GetRequiredService<IClock>(),
             NullLogger<NotificationDispatchJob>.Instance);
 
-        await job.RunAsync(cancellationToken);
+        return await job.RunAsync(cancellationToken);
     }
 
     /// <summary>The rows queued for one message, found by the subject the test made unique.</summary>
