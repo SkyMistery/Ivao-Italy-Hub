@@ -11274,14 +11274,18 @@ export interface components {
         };
         /**
          * @description One airport as the pages that write its stands show it: its name, its FIR — none when the network gives it none, and then only who is
-         *     not held to a FIR writes its stands —, and whether the reader writes them.
+         *     not held to a FIR writes its stands —, whether the reader may add one, and whether they may write them all at once, by an update or a
+         *     table. The two part when the network has moved the airport (`MovedFir`): its stands carry the FIR of before until somebody who
+         *     writes both brings them to the one of now.
          */
         StandAirportDto: {
             icao: string;
             name: string;
             fir: null | string;
             hasSource: boolean;
+            canAdd: boolean;
             canEdit: boolean;
+            movedFir: boolean;
         };
         /** @description An airport with stands, in the choice of the list: how many it has, and how many nobody gave a size. */
         StandAirportRowDto: {

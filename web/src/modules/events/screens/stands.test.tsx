@@ -80,7 +80,9 @@ const airport: StandAirportDto = {
   name: 'Test one',
   fir: 'XXAA',
   hasSource: true,
+  canAdd: true,
   canEdit: true,
+  movedFir: false,
 };
 
 const nothing: StandUpdateDto = {
@@ -119,6 +121,7 @@ async function open(
   pattern: string,
   component: RouteComponent,
   answers: Readonly<Record<string, unknown>>,
+  server?: () => void,
 ) {
   api.get.mockImplementation((route: string) =>
     Promise.resolve({
@@ -126,6 +129,8 @@ async function open(
       response: new Response(null),
     }),
   );
+
+  server?.();
 
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()();
@@ -177,7 +182,7 @@ describe('the list of the stands', () => {
     expect(new URLSearchParams(query).get('filter[size]')).toBe('none');
   });
 
-  test('has no update without a source, no button for a reader, and no aircraft for the staff of a FIR', async () => {
+  test('has no update without a source', async () => {
     await open(STANDS, STANDS, StandsPage, {
       '/api/events/stand-airports': { ...overview, hasSource: false },
     });
@@ -186,13 +191,27 @@ describe('the list of the stands', () => {
     expect(screen.getByRole('tab', { name: 'Aircraft sizes' })).toBeInTheDocument();
   });
 
-  test('is read by whoever does not write it', async () => {
+  test('has no button for a reader, who opens a stand to read it', async () => {
     await open(STANDS, STANDS, StandsPage, {
-      '/api/events/stand-airports': { ...overview, canEdit: false, canViewSizes: false, canEditSizes: false },
+      '/api/events/stand-airports': { ...overview, canEdit: false, canEditSizes: false },
       '/api/events/stands': page({ ...stand, editable: false }),
     });
     expect(await screen.findByRole('link', { name: 'View' })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'New stand' })).toBeNull();
+    for (const name of ['Update from the sector file', 'Table', 'New stand']) {
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(screen.getByRole('tab', { name: 'Aircraft sizes' })).toBeInTheDocument();
+  });
+
+  test('has no aircraft for the chief of a FIR, who writes the stands', async () => {
+    await open(STANDS, STANDS, StandsPage, {
+      '/api/events/stand-airports': { ...overview, canViewSizes: false, canEditSizes: false },
+      '/api/events/stands': page(stand),
+    });
+    expect(await screen.findByRole('link', { name: 'Edit' })).toBeInTheDocument();
+    for (const name of ['Update from the sector file', 'Table', 'New stand']) {
+      expect(screen.getByRole('link', { name })).toBeInTheDocument();
+    }
     expect(screen.queryByRole('tab')).toBeNull();
   });
 });
@@ -211,7 +230,7 @@ describe('the form of a stand', () => {
 
   test('has no «Save» on a new one at an airport that is not the reader’s', async () => {
     await open('/staff/events/stands/new?airport=XXA1', FORM, StandForm, {
-      '/api/events/stand-airports/{icao}': { ...airport, canEdit: false },
+      '/api/events/stand-airports/{icao}': { ...airport, canAdd: false, canEdit: false },
     });
 
     expect(await screen.findByText(/XXA1 is in the FIR XXAA/)).toBeInTheDocument();
@@ -294,6 +313,139 @@ describe('the update from the source', () => {
   });
 });
 
+/** The airports the server knows, answered to what is typed after a moment, as a server does; and the head of each. */
+const KNOWN = ['XXA1', 'XXB1'];
+
+function aServerOfAirports(others: Readonly<Record<string, unknown>> = {}) {
+  api.get.mockImplementation(
+    async (route: string, options?: { params?: { query?: { q?: string }; path?: { icao?: string } } }) => {
+      const response = new Response(null);
+      if (route === '/api/reference/airports') {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const typed = (options?.params?.query?.q ?? '').toUpperCase();
+        return {
+          data: KNOWN.filter((icao) => icao.startsWith(typed)).map((icao) => ({
+            icao,
+            name: `Test ${icao}`,
+          })),
+          response,
+        };
+      }
+
+      if (route === '/api/events/stand-airports/{icao}') {
+        const icao = options?.params?.path?.icao ?? '';
+        if (!KNOWN.includes(icao)) {
+          throw new ApiError(404, undefined);
+        }
+
+        return { data: { ...airport, icao }, response };
+      }
+
+      return { data: others[route] ?? page(), response };
+    },
+  );
+}
+
+const headsAsked = () =>
+  api.get.mock.calls
+    .filter(([route]) => route === '/api/events/stand-airports/{icao}')
+    .map(([, options]) => (options as { params: { path: { icao: string } } }).params.path.icao);
+
+describe('the airport of a page', () => {
+  const TABLE = '/staff/events/stands/table';
+  const AIRPORT = '/api/events/stand-airports/{icao}';
+
+  test('that the server does not know is said', async () => {
+    await open(`${TABLE}?airport=YYYY`, TABLE, StandTablePage, {}, aServerOfAirports);
+    expect(await screen.findByText('The hub does not know this airport.')).toBeInTheDocument();
+  });
+
+  test('moved to another FIR says that its stands still carry the one of before', async () => {
+    await open(`${TABLE}?airport=XXA1`, TABLE, StandTablePage, {
+      [AIRPORT]: { ...airport, canEdit: false, movedFir: true },
+    });
+    expect(await screen.findByText(/still carry the one of before/)).toBeInTheDocument();
+    expect(screen.queryByText(/are written by the staff of that FIR/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Load' })).toBeNull();
+  });
+
+  test('moved to another FIR takes a new stand of the chief of that FIR', async () => {
+    await open('/staff/events/stands/new?airport=XXA1', '/staff/events/stands/$id', StandForm, {
+      [AIRPORT]: { ...airport, canEdit: false, movedFir: true },
+    });
+    expect(await screen.findByText(/^XXA1, Test one/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.queryByText(/still carry the one of before/)).toBeNull();
+  });
+});
+
+describe('the airport typed, and not clicked', () => {
+  const TABLE = '/staff/events/stands/table';
+
+  test('is the one the page works on, once the field is left', async () => {
+    const router = await open(`${TABLE}?airport=XXA1`, TABLE, StandTablePage, {
+      '/api/events/stand-airports/{icao}': airport,
+    });
+    aServerOfAirports();
+    const field = await screen.findByLabelText('Airport');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'XXB1');
+
+    // While the field says another airport, nothing can be sent for the one before.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Load' })).toBeNull());
+
+    expect(await screen.findByRole('option', { name: /XXB1/ })).toBeInTheDocument();
+    await userEvent.tab();
+    await waitFor(() => expect(router.state.location.search).toEqual({ airport: 'XXB1' }));
+    expect(field).toHaveValue('XXB1');
+    expect(await screen.findByText(/^XXB1, Test one/)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Load' })).toBeInTheDocument();
+  });
+
+  test('that nobody offers is put back, and the page is the one it was', async () => {
+    const router = await open(`${TABLE}?airport=XXA1`, TABLE, StandTablePage, {
+      '/api/events/stand-airports/{icao}': airport,
+    });
+    aServerOfAirports();
+    const box = await screen.findByLabelText('The table');
+    await userEvent.type(box, 'name');
+    const field = screen.getByLabelText('Airport');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'XXZ9');
+    await userEvent.tab();
+
+    await waitFor(() => expect(field).toHaveValue('XXA1'), { timeout: 4000 });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Load' })).toBeInTheDocument());
+    // What was pasted for it is still there.
+    expect(screen.getByLabelText('The table')).toHaveValue('name');
+    expect(router.state.location.search).toEqual({ airport: 'XXA1' });
+  });
+
+  test('follows an address that changes under the page', async () => {
+    const router = await open(`${TABLE}?airport=XXA1`, TABLE, StandTablePage, {}, aServerOfAirports);
+    expect(await screen.findByText(/^XXA1, Test one/)).toBeInTheDocument();
+
+    await act(() => router.navigate({ to: TABLE, search: { airport: 'XXB1' } as never }));
+    expect(await screen.findByText(/^XXB1, Test one/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Airport')).toHaveValue('XXB1');
+    expect(router.state.location.search).toEqual({ airport: 'XXB1' });
+  });
+
+  test('on a new stand, a piece of a code is a search: neither offered back nor asked about', async () => {
+    await open('/staff/events/stands/new', '/staff/events/stands/$id', StandForm, {});
+    aServerOfAirports();
+    const field = await screen.findByLabelText('Airport');
+    await userEvent.type(field, 'XXB', { delay: 200 });
+    expect(await screen.findByRole('option', { name: /XXB1/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
+
+    await userEvent.keyboard('{Enter}');
+    expect(field).toHaveValue('XXB1');
+    expect(await screen.findByText(/^XXB1, Test one/)).toBeInTheDocument();
+    expect(headsAsked()).toEqual(['XXB1']);
+  });
+});
+
 describe('the table of the stands', () => {
   const TABLE = '/staff/events/stands/table';
   const AIRPORT = '/api/events/stand-airports/{icao}';
@@ -330,5 +482,33 @@ describe('the table of the stands', () => {
       `${AIRPORT}/table`,
       expect.objectContaining({ body: { text: 'name\tsize\n9\tG', addNew: false } }),
     );
+  });
+
+  test('reads the same file again once it is corrected', async () => {
+    await open(`${TABLE}?airport=XXA1`, TABLE, StandTablePage, { [AIRPORT]: airport });
+    const choose = await screen.findByLabelText(/^Or choose the corrected file/);
+    await userEvent.upload(choose, new File(['name;size\n1;G'], 'stands.csv', { type: 'text/csv' }));
+    await waitFor(() => expect(screen.getByLabelText('The table')).toHaveValue('name;size\n1;G'));
+    // Emptied, or a browser says nothing of the same name chosen again.
+    expect(choose).toHaveValue('');
+
+    await userEvent.upload(choose, new File(['name;size\n1;C'], 'stands.csv', { type: 'text/csv' }));
+    await waitFor(() => expect(screen.getByLabelText('The table')).toHaveValue('name;size\n1;C'));
+  });
+
+  test('says when the file cannot be made, and when the table does not come', async () => {
+    await open(`${TABLE}?airport=XXA1`, TABLE, StandTablePage, {
+      [AIRPORT]: airport,
+      // Not a table: what making the sheet of it meets is a failure of the browser's half.
+      [`${AIRPORT}/table`]: { columns: null, rows: null },
+    });
+    const download = await screen.findByRole('button', { name: 'Download the table' });
+    await userEvent.click(download);
+    expect(await screen.findByText(/The file could not be made/)).toBeInTheDocument();
+
+    api.get.mockRejectedValue(new ApiError(403, undefined));
+    await userEvent.click(download);
+    await waitFor(() => expect(screen.queryByText(/The file could not be made/)).toBeNull());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });

@@ -97,10 +97,11 @@ test('two hundred stands from a table, corrected, downloaded and loaded again', 
   const page = await context.newPage();
   const confirmed = await inventTheSource(page);
 
-  // From the menu to the table, on an airport chosen in the field.
+  // The table of an airport typed in the field and left with Tab, once the server has offered it.
   await page.goto('/staff/events/stands/table');
-  await page.getByLabel(words.fields.airport).fill(airport);
-  await page.getByRole('option', { name: new RegExp(`^${airport}`) }).click();
+  await page.getByLabel(words.fields.airport).pressSequentially(airport);
+  await expect(page.getByRole('option', { name: new RegExp(`^${airport}`) })).toBeVisible();
+  await page.keyboard.press('Tab');
   await expect(page).toHaveURL(new RegExp(`airport=${airport}`));
 
   const sizes = ['B', 'C', 'C', 'D', 'E', ''];

@@ -43,13 +43,7 @@ public sealed class StandAccess(
     {
         ArgumentNullException.ThrowIfNull(airport);
 
-        var written = await database.Stands.AsNoTracking()
-            .Where(stand => stand.AirportIcao == airport.Icao)
-            .Select(stand => stand.Fir)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        foreach (var fir in written.Append(airport.Fir).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var fir in (await WrittenFirsAsync(airport, cancellationToken)).Append(airport.Fir).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!await OnFirAsync(fir, EventsPermissions.GatesEdit))
             {
@@ -58,6 +52,18 @@ public sealed class StandAccess(
         }
 
         return true;
+    }
+
+    /// <summary>The FIRs the stands of an airport are written with: the airport's, unless the network has moved it since.</summary>
+    public async Task<IReadOnlyList<string?>> WrittenFirsAsync(AirportDto airport, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(airport);
+
+        return await database.Stands.AsNoTracking()
+            .Where(stand => stand.AirportIcao == airport.Icao)
+            .Select(stand => stand.Fir)
+            .Distinct()
+            .ToListAsync(cancellationToken);
     }
 
     /// <summary>Whether the reader holds a permission on the sizes of the aircraft, which have no FIR.</summary>

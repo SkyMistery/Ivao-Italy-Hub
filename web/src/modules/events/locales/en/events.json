@@ -1828,6 +1828,7 @@
     "airportOfFir": "{{icao}}, {{name}} · FIR {{fir}}",
     "airportWithoutFir": "{{icao}}, {{name}} · no FIR",
     "noFir": "IVAO does not say which FIR {{icao}} belongs to: its stands are written by the events department, not by the staff of a FIR.",
+    "movedFir": "IVAO moved {{icao}} to another FIR, and its stands still carry the one of before. The events department brings them to the one of now, with an update from the sector file or with a table.",
     "otherFir": "{{icao}} is in the FIR {{fir}}: its stands are written by the staff of that FIR and by the events department.",
     "source": {
       "open": "Update from the sector file",
@@ -1899,6 +1900,7 @@
         "position": "latitude and longitude: N45.123456 and E9.123456. For a stand that comes from the sector file they stay empty."
       },
       "file": "Or choose the corrected file (Excel, ODS or CSV)",
+      "notMade": "The file could not be made. Reload the page and try again.",
       "unreadable": "This file cannot be read. Copy the rows from the spreadsheet and paste them.",
       "submit": "Load",
       "toList": "Back to the stands",

@@ -81,9 +81,11 @@ public sealed record StandsOverviewDto(
 
 /// <summary>
 /// One airport as the pages that write its stands show it: its name, its FIR — none when the network gives it none, and then only who is
-/// not held to a FIR writes its stands —, and whether the reader writes them.
+/// not held to a FIR writes its stands —, whether the reader may add one, and whether they may write them all at once, by an update or a
+/// table. The two part when the network has moved the airport (<c>MovedFir</c>): its stands carry the FIR of before until somebody who
+/// writes both brings them to the one of now.
 /// </summary>
-public sealed record StandAirportDto(string Icao, string Name, string? Fir, bool HasSource, bool CanEdit);
+public sealed record StandAirportDto(string Icao, string Name, string? Fir, bool HasSource, bool CanAdd, bool CanEdit, bool MovedFir);
 
 /// <summary>The rules one payload can answer by itself; whether the airport is known, the name is free and the excluded stands exist is the save's.</summary>
 public sealed class AirportStandWriteDtoValidator : AbstractValidator<AirportStandWriteDto>
@@ -425,7 +427,10 @@ public static class StandEndpoints
                 airport.Name,
                 airport.Fir,
                 source.HasSource,
-                await access.MayWriteAllAsync(airport, http.RequestAborted)))
+                await access.OnFirAsync(airport.Fir, EventsPermissions.GatesEdit),
+                await access.MayWriteAllAsync(airport, http.RequestAborted),
+                (await access.WrittenFirsAsync(airport, http.RequestAborted))
+                    .Any(fir => !string.Equals(fir, airport.Fir, StringComparison.OrdinalIgnoreCase))))
             : Problem(StatusCodes.Status404NotFound, "events:errors.airportUnknown", catalog, currentUser);
 
     /// <summary>The table pasted back. Another write of the same stands in the same moment is a 409, as everywhere (the core's handler).</summary>

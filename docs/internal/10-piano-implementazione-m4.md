@@ -6299,9 +6299,9 @@ Migrazione `AddStands`, additiva. Nessun file del nucleo, nessuna nota nuova.
   3. **una fonte che non dà neanche un parcheggio non cambia niente**: un file tutto sbagliato segnerebbe come sparito un aeroporto intero;
   4. **un parcheggio scritto a mano che la fonte ha** diventa suo: prende la posizione e tiene le regole. Sono un gruppo a parte;
   5. **«spostato» vuol dire di almeno un decimo di metro** (sei decimali di grado), e la pagina dice di quanti metri;
-  6. **la tabella si scarica in XLSX e non in CSV**, con le celle di testo: un foglio di calcolo italiano fa di `45.449200` quarantacinque
+  6. **la tabella si scarica in XLSX e non in CSV**, con le celle di testo: un foglio di calcolo italiano fa di `12.345678` dodici
      milioni, e di `01` fa `1` (26 nomi veri cominciano con zero). Il server dice le celle, il browser fa il foglio con SheetJS, che c'era già.
-     La posizione è scritta `N45.449200`; quella di un parcheggio della fonte è vuota, e scriverla è un errore sulla riga;
+     La posizione è scritta `N12.345678`; quella di un parcheggio della fonte è vuota, e scriverla è un errore sulla riga;
   7. **gli elenchi si separano con `|`** (o con le virgole), non con la `/` degli slot: due nomi veri la contengono;
   8. **`1` trova `01`** se è l'unico, e mai se è ambiguo;
   9. **un nome che non c'è è un errore**, salvo accendere «Aggiungi i parcheggi che non ci sono»: un refuso non crea un parcheggio. Una
@@ -6312,6 +6312,20 @@ Migrazione `AddStands`, additiva. Nessun file del nucleo, nessuna nota nuova.
      legge (8.4) la legge nei due versi**;
   12. **lo staff di un FIR non legge le dimensioni degli aerei**: la riga non ha un FIR, e la lista generata risponde 403. La seconda scheda
      non c'è per loro. Il tabellone (8.5) userà `AircraftSizing`, che non chiede permessi.
+- **Che cosa ha cambiato la revisione del master** (29 dicembre, sulla #600), tutto nel modulo:
+  - **il campo dell'aeroporto e la pagina dicono sempre lo stesso** (`useAirportField`, `standPaths.ts`). Il form dice che cosa è scritto 150 ms
+    dopo l'ultimo tasto, la domanda al server parte dopo 300 e la risposta arriva dopo ancora: scrivendo un codice e uscendo col Tab, il
+    campo diceva un aeroporto e la tabella andava all'altro. Ora vale l'ultimo codice intero **offerto dal server**, confrontato a ogni
+    disegno, e finché il campo dice altro quello che sta sotto è nascosto, senza perdere ciò che ci si era incollato;
+  - **in «Nuovo parcheggio» un pezzo di codice è una ricerca**: non si offre più da solo e non si chiede più al server che aeroporto è;
+  - **un CSV va al server com'è**: SheetJS indovina il separatore dal segno più frequente, il server lo legge dall'intestazione, e una nota
+    con due virgole spezzava una tabella di punti e virgola. SheetJS legge solo le cartelle di lavoro;
+  - **lo stesso file corretto si può scegliere di nuovo**: il campo del file si svuota a ogni scelta;
+  - **un aeroporto spostato di FIR** lo dice (`StandAirportDto.MovedFir`), e il capo del FIR nuovo può già aggiungere un parcheggio
+    (`CanAdd`): prima leggeva che i parcheggi li scrive lo staff del suo FIR, senza un tasto;
+  - **un aeroporto sconosciuto, una lettura fallita e un file che non si può preparare** si dicono.
+- **Da portare nel nucleo un giorno**, una PR a sé: le due letture di aeroporti e tipi di aereo mentre si scrive, uguali a quelle di
+  `flightops/api.ts`, e `saveFile`, uguale a quella di `features/content/ClaudeDownload.tsx`. Il loro posto è `web/src/shared`.
 - **Due letture in più di quelle del §6**: `GET /api/events/stand-airports` e `/{icao}`, che servono prima che ci sia un parcheggio (gli
   aeroporti del filtro, se c'è una fonte, di chi sono i parcheggi). Con queste un aeroporto senza FIR **dice perché** non si scrive.
 - **Test di altre fasi toccati**, perché elencano i permessi e i grant uno per uno: `EventsArchitectureTests`, `EventsSettingsTests`,

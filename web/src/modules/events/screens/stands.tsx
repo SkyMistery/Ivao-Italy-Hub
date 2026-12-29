@@ -2,7 +2,6 @@ import { Button, Tabs } from '@ivao/atmosphere-react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router';
 import { Plus, RefreshCw, Table } from 'lucide-react';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
@@ -31,7 +30,7 @@ import {
 
 import { AircraftSizesTab } from './aircraftSizes';
 import { StandAirportHead } from './standAirport';
-import { STANDS, about, useAirportSuggestions, useStandAirport } from './standPaths';
+import { STANDS, about, useAirportField, useAskedAirport } from './standPaths';
 
 /**
  * The stands of the airports in the staff's back office (design of phase 8, §6, 8.3): a generated list narrowed to an airport and to a
@@ -230,11 +229,12 @@ export function StandForm() {
   const params: Readonly<Record<string, string | undefined>> = useParams({ strict: false });
   const id = (params.id ?? 'new') === 'new' ? null : Number(params.id);
 
-  const asked = useStandAirport().icao;
+  const asked = useAskedAirport();
   const stand = useQuery({ ...standQuery(id ?? 0), enabled: id !== null }).data ?? null;
-  const [chosen, setChosen] = useState(asked);
-  const { suggestions, onSuggestSearch, suggestSearching } = useAirportSuggestions(chosen);
-  const known = id === null && suggestions.some((airport) => airport.value === chosen) ? chosen : '';
+  const { chosen, settled, onWritten, suggestions, onSuggestSearch, suggestSearching } =
+    useAirportField(asked);
+  // Whole codes the server offered, and nothing while somebody is typing one.
+  const known = id === null && settled ? chosen : '';
   const airport = useQuery({ ...standAirportQuery(known), enabled: known !== '' }).data;
   const save = useSaveStand(id);
   const remove = useDeleteStand();
@@ -246,7 +246,7 @@ export function StandForm() {
   const back = about(STANDS, stand?.airportIcao ?? asked);
   const title = stand === null ? t('events:stands.create') : `${stand.airportIcao} ${stand.name}`;
   // Of a new one, once its airport is known: before, nobody can say.
-  const editable = stand === null ? airport?.canEdit !== false : stand.editable;
+  const editable = stand === null ? airport?.canAdd !== false : stand.editable;
   const refusal = describeProblem(remove.error, t, i18n.language);
 
   return (
@@ -282,7 +282,9 @@ export function StandForm() {
             title={t(stand.origin === 'Source' ? 'events:stands.fromSource' : 'events:stands.goneFromSource')}
           />
         )}
-        {airport === undefined || known === '' ? null : <StandAirportHead airport={airport} />}
+        {airport === undefined || known === '' ? null : (
+          <StandAirportHead airport={airport} allowed={airport.canAdd} />
+        )}
         <SchemaForm
           schema={standSchema(suggestions, {
             isNew: stand === null,
@@ -294,7 +296,7 @@ export function StandForm() {
           onSuggestSearch={onSuggestSearch}
           suggestSearching={suggestSearching}
           {...(stand === null
-            ? { onChange: (values: { airportIcao: string }) => setChosen(values.airportIcao) }
+            ? { onChange: (values: { airportIcao: string }) => onWritten(values.airportIcao) }
             : {})}
           division={{
             defaultLocale: bootstrap.division.defaultLocale,

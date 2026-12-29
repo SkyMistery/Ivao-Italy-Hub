@@ -344,11 +344,22 @@ public sealed class EventsStandsTests(MariaDbFixture mariaDb) : IAsyncLifetime
         await OkAsync(await chief.PutAsJsonAsync($"{StandEndpoints.Pattern}/{id}", Payload(Ours, "1") with { Note = "still ours" }, token), token);
         Assert.Equal(Fir, Assert.Single(await StandsAsync(Ours, token)).Fir);
 
+        // The page is told why the chief of the new FIR does not write them yet, and that a new stand is theirs already.
+        async Task<(bool, bool, bool)> Head()
+        {
+            var head = await OkAsync(await assistant.GetAsync($"{StandEndpoints.AirportsPattern}/{Ours}", token), token);
+            return (head.GetProperty("canAdd").GetBoolean(), head.GetProperty("canEdit").GetBoolean(), head.GetProperty("movedFir").GetBoolean());
+        }
+
+        Assert.Equal((true, false, true), await Head());
+        Assert.Equal(OtherFir, Text(await CreatedAsync(await assistant.PostAsJsonAsync(StandEndpoints.Pattern, Payload(Ours, "2"), token), token), "fir"));
+
         var table = new StandLoadRequest("name\tsize\n1\tC", AddNew: false);
         await ForbiddenAsync(chief.PostAsJsonAsync(Table(Ours), table, token));
         await ForbiddenAsync(assistant.PostAsJsonAsync(Table(Ours), table, token));
         await OkAsync(await coordinator.PostAsJsonAsync(Table(Ours), table, token), token);
-        Assert.Equal(OtherFir, Assert.Single(await StandsAsync(Ours, token)).Fir);
+        Assert.All(await StandsAsync(Ours, token), stand => Assert.Equal(OtherFir, stand.Fir));
+        Assert.Equal((true, true, false), await Head());
         await OkAsync(await assistant.PostAsJsonAsync(Table(Ours), table, token), token);
     }
 

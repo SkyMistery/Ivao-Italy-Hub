@@ -24,12 +24,35 @@ describe('the table of the stands as a sheet', () => {
     expect(await textOfFile(await sheetOf(COLUMNS, []))).toBe(COLUMNS.join('\t'));
   });
 
-  it('reads a CSV too, and keeps an empty row so that the rows have the numbers of the sheet', async () => {
-    expect(await textOfFile(new Blob(['name;size\n01;C\n\n2;D\n']))).toBe('name\tsize\n01\tC\n\n2\tD');
+  it('keeps an empty row, so that the rows have the numbers of the sheet', async () => {
+    expect(
+      await textOfFile(
+        await sheetOf(
+          ['name', 'size'],
+          [
+            ['1', 'C'],
+            ['', ''],
+            ['2', 'D'],
+          ],
+        ),
+      ),
+    ).toBe('name\tsize\n1\tC\n\t\n2\tD');
+  });
+
+  it('leaves a CSV as it is, whatever sign its notes are full of: the server reads the separator off the header', async () => {
+    const text = 'name;note\n101;closed for works, see the chart, from May\n';
+    expect(await textOfFile(new Blob([text]))).toBe(text);
+  });
+
+  it('reads a text an older spreadsheet wrote', async () => {
+    expect(await textOfFile(new Blob([new Uint8Array([0x6e, 0x6f, 0x74, 0x65, 0x0a, 0xe0])]))).toBe(
+      'note\nà',
+    );
   });
 
   it('is nothing for a file that is not a sheet', async () => {
     expect(await textOfFile(new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 1, 2])]))).toBeNull();
+    expect(await textOfFile(new Blob([new Uint8Array([1, 0, 2])]))).toBeNull();
   });
 
   it('quotes only the cells that need it', () => {

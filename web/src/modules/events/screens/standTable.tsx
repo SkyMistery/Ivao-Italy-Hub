@@ -7,14 +7,14 @@ import { useTranslation } from 'react-i18next';
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
 import { SHEET_FILE_TYPES } from '../../../shared/files/sheet';
 import { SchemaForm, describeProblem } from '../../../shared/forms';
-import { Notice, PageShell } from '../../../shared/ui';
+import { Notice } from '../../../shared/ui';
 import { useLoadStands, useReadStandTable, type StandAirportDto } from '../api';
 import { STAND_COLUMNS, standLoadSchema, type StandLoadFormValues } from '../schemas';
 
 import { SheetProblems } from './SheetProblems';
 import { loadProblems } from './slotList';
-import { StandAirportChoice, StandAirportHead } from './standAirport';
-import { STANDS, about, useStandAirport } from './standPaths';
+import { StandAirportPage } from './standAirport';
+import { STANDS, about } from './standPaths';
 import { saveFile, sheetOf, textOfFile } from './standSheet';
 
 /**
@@ -23,28 +23,15 @@ import { saveFile, sheetOf, textOfFile } from './standSheet';
  */
 export function StandTablePage() {
   const { t } = useTranslation();
-  const { icao, airport } = useStandAirport();
-  const title = t('events:stands.table.title');
 
   return (
-    <PageShell
-      title={title}
+    <StandAirportPage
+      title={t('events:stands.table.title')}
       description={t('events:stands.table.description')}
-      breadcrumb={[
-        { label: t('events:nav.section') },
-        { label: t('events:stands.title'), to: about(STANDS, icao) },
-        { label: title },
-      ]}
     >
-      <div className="flex flex-col gap-6">
-        <StandAirportChoice icao={icao} />
-        {airport === undefined ? null : <StandAirportHead airport={airport} />}
-        {airport === undefined || !airport.canEdit ? null : (
-          // What was pasted for one airport is not pasted on another.
-          <StandTable key={airport.icao} airport={airport} />
-        )}
-      </div>
-    </PageShell>
+      {/* What was pasted for one airport is not pasted on another. */}
+      {(airport) => <StandTable key={airport.icao} airport={airport} />}
+    </StandAirportPage>
   );
 }
 
@@ -55,6 +42,8 @@ function StandTable({ airport }: { airport: StandAirportDto }) {
   const read = useReadStandTable(airport.icao);
   const load = useLoadStands(airport.icao);
   const [unreadable, setUnreadable] = useState(false);
+  // The table came and the sheet could not be made of it: the part of a download that is not a call.
+  const [notMade, setNotMade] = useState(false);
   const [drawn, setDrawn] = useState<{ key: number; values: StandLoadFormValues }>(() => ({
     key: 0,
     values: { text: '', addNew: false },
@@ -67,8 +56,18 @@ function StandTable({ airport }: { airport: StandAirportDto }) {
   const refusal = describeProblem(read.error ?? (problems === null ? load.error : null), t, i18n.language);
 
   const download = async () => {
-    const table = await read.mutateAsync();
-    saveFile(`stands-${airport.icao}.xlsx`, await sheetOf(table.columns, table.rows));
+    setNotMade(false);
+    const table = await read.mutateAsync().catch(() => null);
+    if (table === null) {
+      // The mutation holds the refusal, which is said below.
+      return;
+    }
+
+    try {
+      saveFile(`stands-${airport.icao}.xlsx`, await sheetOf(table.columns, table.rows));
+    } catch {
+      setNotMade(true);
+    }
   };
 
   const chooseFile = async (file: File | undefined) => {
@@ -87,14 +86,7 @@ function StandTable({ airport }: { airport: StandAirportDto }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-start gap-2">
-        <Button
-          variant="outline"
-          isLoading={read.isPending}
-          onClick={() => {
-            // A refusal is said above, by the mutation.
-            download().catch(() => undefined);
-          }}
-        >
+        <Button variant="outline" isLoading={read.isPending} onClick={() => void download()}>
           <Download aria-hidden className="mr-2 size-4" />
           {t('events:stands.table.download')}
         </Button>
@@ -123,10 +115,16 @@ function StandTable({ airport }: { airport: StandAirportDto }) {
           accept={SHEET_FILE_TYPES}
           className="w-full max-w-md"
           disabled={load.isPending}
-          onChange={(change) => void chooseFile(change.target.files?.[0])}
+          onChange={(change) => {
+            const file = change.target.files?.[0];
+            // Emptied, or the same file corrected and chosen again would be no change, and would not be read.
+            change.target.value = '';
+            void chooseFile(file);
+          }}
         />
       </div>
 
+      {notMade ? <Notice tone="error" title={t('events:stands.table.notMade')} /> : null}
       {unreadable ? <Notice tone="error" title={t('events:stands.table.unreadable')} /> : null}
       {refusal === null ? null : <Notice tone="error" title={refusal} />}
       {problems === null ? null : <SheetProblems errors={problems} columns={STAND_COLUMNS} />}

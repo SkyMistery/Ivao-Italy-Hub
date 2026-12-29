@@ -1829,6 +1829,7 @@
     "airportOfFir": "{{icao}}, {{name}} · FIR {{fir}}",
     "airportWithoutFir": "{{icao}}, {{name}} · nessun FIR",
     "noFir": "IVAO non dice a quale FIR appartiene {{icao}}: i suoi parcheggi li scrive il dipartimento eventi, non lo staff di un FIR.",
+    "movedFir": "IVAO ha spostato {{icao}} in un altro FIR, e i suoi parcheggi portano ancora quello di prima. Li porta a quello di adesso il dipartimento eventi, con un aggiornamento dal sector o con una tabella.",
     "otherFir": "{{icao}} è nel FIR {{fir}}: i suoi parcheggi li scrivono lo staff di quel FIR e il dipartimento eventi.",
     "source": {
       "open": "Aggiorna dal sector",
@@ -1900,6 +1901,7 @@
         "position": "latitude e longitude: N45.123456 ed E9.123456. Per un parcheggio che viene dal sector restano vuote."
       },
       "file": "Oppure scegli il file corretto (Excel, ODS o CSV)",
+      "notMade": "Il file non si è potuto preparare. Ricarica la pagina e riprova.",
       "unreadable": "Questo file non si legge. Copia le righe dal foglio di calcolo e incollale.",
       "submit": "Carica",
       "toList": "Torna ai parcheggi",

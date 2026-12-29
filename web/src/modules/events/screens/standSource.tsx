@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
 import { ApiError } from '../../../shared/api/problem';
 import { describeProblem } from '../../../shared/forms';
-import { Notice, PageShell } from '../../../shared/ui';
+import { Notice } from '../../../shared/ui';
 import { useConfirmStandSource, useReadStandSource, type StandAirportDto, type StandUpdateDto } from '../api';
 
-import { StandAirportChoice, StandAirportHead } from './standAirport';
-import { STANDS, about, useStandAirport } from './standPaths';
+import { StandAirportPage } from './standAirport';
+import { STANDS, about } from './standPaths';
 
 /**
  * «Update from the source» (design of phase 8, §2.3, 8.3): the airport, then what would change — read when somebody asks, since it calls
@@ -17,30 +17,21 @@ import { STANDS, about, useStandAirport } from './standPaths';
  */
 export function StandSourcePage() {
   const { t } = useTranslation();
-  const { icao, airport } = useStandAirport();
-  const title = t('events:stands.source.title');
 
   return (
-    <PageShell
-      title={title}
+    <StandAirportPage
+      title={t('events:stands.source.title')}
       description={t('events:stands.source.description')}
-      breadcrumb={[
-        { label: t('events:nav.section') },
-        { label: t('events:stands.title'), to: about(STANDS, icao) },
-        { label: title },
-      ]}
     >
-      <div className="flex flex-col gap-6">
-        <StandAirportChoice icao={icao} />
-        {airport === undefined ? null : <StandAirportHead airport={airport} />}
-        {airport === undefined || !airport.canEdit ? null : !airport.hasSource ? (
-          <Notice tone="info" title={t('events:stands.source.outcomes.NoSource')} />
-        ) : (
+      {(airport) =>
+        airport.hasSource ? (
           // One airport, one update: another airport starts again from the button.
           <StandSource key={airport.icao} airport={airport} />
-        )}
-      </div>
-    </PageShell>
+        ) : (
+          <Notice tone="info" title={t('events:stands.source.outcomes.NoSource')} />
+        )
+      }
+    </StandAirportPage>
   );
 }
 
