@@ -25,6 +25,10 @@ import { useTranslation } from 'react-i18next';
  * somebody writes. A second sidebar on a page — the gallery's sample — brings a provider of its own,
  * or its button would fold the real one.
  *
+ * On a phone the same panel is drawn **over** the page, inside a dialog that `StaffLayout` opens (note
+ * 2026-12-29-il-menu-dello-staff-sul-telefono): `onClose` says so. There is no strip there — the panel is open or it is
+ * not on the screen — so its one button closes it.
+ *
  * ⚠️ And what this is not: wrapping their `Sidebar` in a container of ours. That was tried once and
  * drew the whole back office inside a 288 pixel `aside` with two collapse buttons (HANDOFF §13).
  * This replaces the aside; it does not nest inside one.
@@ -88,6 +92,7 @@ export function StaffSidebar({
   asLink,
   isActiveCheck,
   top,
+  onClose,
 }: {
   groups: readonly StaffSidebarGroup[];
   asLink?: ComponentType<SidebarAsLinkProps> | undefined;
@@ -99,6 +104,12 @@ export function StaffSidebar({
    * collapsed, because what fits in 288 pixels does not fit in 68.
    */
   top?: ((collapsed: boolean) => ReactNode) | undefined;
+  /**
+   * The panel over the page, and how to close it: the button at the top does this instead of narrowing the panel to its
+   * strip, and the panel is as wide as what holds it. The caller mounts it in a `SidebarProvider` of its own, open, which
+   * is where every `SidebarItem` reads whether to draw its words.
+   */
+  onClose?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   const { isSidebarOpen, setIsSidebarOpen, toggleSidebar } = useSidebar();
@@ -122,15 +133,16 @@ export function StaffSidebar({
     setChosen({ onPage: current, title: open === title ? null : title });
   };
 
+  const over = onClose !== undefined;
   const label = isSidebarOpen ? t('nav.sidebar.collapse') : t('nav.sidebar.expand');
   const Icon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen;
 
   const collapse = (
     <button
       type="button"
-      onClick={toggleSidebar}
+      onClick={onClose ?? toggleSidebar}
       aria-label={label}
-      aria-expanded={isSidebarOpen}
+      aria-expanded={over ? undefined : isSidebarOpen}
       title={label}
       // ⚠️ Deliberately faint (Carmine, 10 September 2026: "less invasive"). It is a control of the
       // frame and not a place to go: findable, never the first thing the eye lands on.
@@ -147,8 +159,8 @@ export function StaffSidebar({
     // the content — which **defeats** the `items-stretch` of the row it sits in. Taking it away is
     // what lets the panel be as tall as whatever is beside it, down to the footer.
     <aside
-      className={`border-fuselage-200 bg-fuselage-50 dark:border-fuselage-700 dark:bg-fuselage-900 flex flex-col border-r ${
-        isSidebarOpen ? 'w-72' : 'box-content w-17'
+      className={`border-fuselage-200 bg-fuselage-50 dark:border-fuselage-700 dark:bg-fuselage-900 flex flex-col ${
+        over ? 'min-h-full w-full' : isSidebarOpen ? 'w-72 border-r' : 'box-content w-17 border-r'
       }`}
     >
       {/* The top of the panel: what the caller puts there — the search — and the collapse button

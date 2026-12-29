@@ -202,11 +202,14 @@ export function DataList<TRow, TKey extends readonly unknown[]>({
       )}
 
       {total === 0 ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Subtle>{t('list.total', { count: total })}</Subtle>
-          {paged ? (
-            <Pages count={pageCount} current={search.page} onChange={(page) => onSearchChange({ page })} />
-          ) : null}
+        // A container of its own: the pages measure the room the list has, not the window (`Pages`).
+        <div className="@container">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Subtle>{t('list.total', { count: total })}</Subtle>
+            {paged ? (
+              <Pages count={pageCount} current={search.page} onChange={(page) => onSearchChange({ page })} />
+            ) : null}
+          </div>
         </div>
       )}
     </div>
@@ -229,6 +232,15 @@ const SHOWN_PAGES = 3;
  * ⚠️ One difference from it, on purpose: a «…» is drawn only when the page it leads to is not
  * already a number on the line. Atmosphere draws one on the first and the last of three pages too,
  * where it leads to a number right beside it.
+ *
+ * ⚠️ On a phone the row asked for 403 pixels where the list has 327, and the whole document scrolled sideways. So where
+ * the **list** is narrower than 28 rem — measured on the list, which stands beside a panel or not — «Previous» and «Next»
+ * keep their chevrons and give their words to the screen reader alone, and the numbers lose some of their padding; under
+ * 20 rem the two «…» go as well. The current page, the one before and the one after are never what gives way. And a row
+ * still too long (page 1234, a language with longer words) wraps rather than pushing the page.
+ *
+ * ⚠️ `px-2!`, because the padding it shrinks is Atmosphere's: its stylesheet is read after ours, in the same layer, and a
+ * class inside a container query loses to its plain `.px-4`.
  */
 function Pages({
   count,
@@ -247,7 +259,7 @@ function Pages({
 
   return (
     <PaginationRoot aria-label={t('list.pages.label')}>
-      <PaginationContent>
+      <PaginationContent className="flex-wrap justify-center">
         <PaginationItem>
           <PaginationLink
             size="md"
@@ -256,12 +268,12 @@ function Pages({
             onClick={() => onChange(current - 1)}
           >
             <ChevronLeft aria-hidden className="size-4" />
-            <span>{t('list.pages.previous')}</span>
+            <span className="@max-md:sr-only">{t('list.pages.previous')}</span>
           </PaginationLink>
         </PaginationItem>
 
         {first > 1 ? (
-          <PaginationItem>
+          <PaginationItem className="@max-xs:hidden">
             <PaginationLink size="icon" aria-label={t('list.pages.first')} onClick={() => onChange(1)}>
               <Ellipsis aria-hidden className="size-4" />
             </PaginationLink>
@@ -270,14 +282,18 @@ function Pages({
 
         {numbers.map((page) => (
           <PaginationItem key={page}>
-            <PaginationLink isActive={page === current} onClick={() => onChange(page)}>
+            <PaginationLink
+              isActive={page === current}
+              className="@max-md:min-w-9 @max-md:px-2!"
+              onClick={() => onChange(page)}
+            >
               {page}
             </PaginationLink>
           </PaginationItem>
         ))}
 
         {last < count ? (
-          <PaginationItem>
+          <PaginationItem className="@max-xs:hidden">
             <PaginationLink size="icon" aria-label={t('list.pages.last')} onClick={() => onChange(count)}>
               <Ellipsis aria-hidden className="size-4" />
             </PaginationLink>
@@ -291,7 +307,7 @@ function Pages({
             disabled={current >= count}
             onClick={() => onChange(current + 1)}
           >
-            <span>{t('list.pages.next')}</span>
+            <span className="@max-md:sr-only">{t('list.pages.next')}</span>
             <ChevronRight aria-hidden className="size-4" />
           </PaginationLink>
         </PaginationItem>

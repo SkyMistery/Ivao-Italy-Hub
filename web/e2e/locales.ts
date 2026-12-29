@@ -16,7 +16,7 @@ interface CommonStrings {
     readonly staff: string;
     readonly modules: string;
     readonly menu: string;
-    readonly sidebar: { readonly collapse: string; readonly expand: string };
+    readonly sidebar: { readonly staff: string; readonly collapse: string; readonly expand: string };
   };
   readonly auth: { readonly login: string; readonly logout: string };
   readonly common: {
@@ -74,7 +74,11 @@ interface CommonStrings {
     readonly fields: { readonly awardId: string };
   };
   readonly dashboard: { readonly edit: string };
-  readonly list: { readonly file: string; readonly search: string };
+  readonly list: {
+    readonly file: string;
+    readonly search: string;
+    readonly pages: { readonly label: string; readonly previous: string; readonly next: string };
+  };
   readonly calendar: {
     readonly title: string;
     readonly create: string;
