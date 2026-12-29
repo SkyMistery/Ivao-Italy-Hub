@@ -1,3 +1,4 @@
+using IvaoHub.Core.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
 
@@ -21,7 +22,7 @@ public static class TranslationServiceCollectionExtensions
         // the safe methods, and every call of the translator is a POST, so nothing is ever sent twice (§4.2: a translation sent
         // again spends the quota again).
         services.AddHttpClient<AzureTranslator>()
-            .AddStandardResilienceHandler(resilience => resilience.Retry.DisableForUnsafeHttpMethods());
+            .AddOutboundResilience(resilience => resilience.Retry.DisableForUnsafeHttpMethods());
 
         services.AddTransient<ITranslator>(provider => provider.GetRequiredService<AzureTranslator>());
 
