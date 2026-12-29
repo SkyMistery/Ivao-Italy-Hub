@@ -6312,9 +6312,13 @@ Migrazione `AddStands`, additiva. Nessun file del nucleo, nessuna nota nuova.
      legge (8.4) la legge nei due versi**;
   12. **lo staff di un FIR non legge le dimensioni degli aerei**: la riga non ha un FIR, e la lista generata risponde 403. La seconda scheda
      non c'è per loro. Il tabellone (8.5) userà `AircraftSizing`, che non chiede permessi.
-- **Un endpoint in più del §6**: `GET /api/events/stand-airports` e `/{icao}`, le due letture che servono prima che ci sia un parcheggio (gli
+- **Due letture in più di quelle del §6**: `GET /api/events/stand-airports` e `/{icao}`, che servono prima che ci sia un parcheggio (gli
   aeroporti del filtro, se c'è una fonte, di chi sono i parcheggi). Con queste un aeroporto senza FIR **dice perché** non si scrive.
 - **Test di altre fasi toccati**, perché elencano i permessi e i grant uno per uno: `EventsArchitectureTests`, `EventsSettingsTests`,
   `EventsSkeletonTests`, `EventsAtcTests` (il capo di un FIR ha ora anche i parcheggi), `ErasureTests` (quattro colonne nuove).
 - **Visto e non toccato, del nucleo**: sul telefono la barra laterale del back office è aperta e prende metà schermo, e i numeri di pagina di
   `DataList` sporgono di 56 pixel. Vale per ogni lista dello staff.
+- **Visto e non toccato, nei test**: tre test di altre fasi dipendono dall'ordine delle classi, che cambia con la cartella.
+  `DataBlockEndToEndTests` semina LIRF senza coordinate e non lo toglie, e due di `EventsReportsTests` dopo di lei sono rossi (si ripete con
+  le due classi da sole); `ContactsAndNotificationsTests.NotificationRetriesThenGivesUp` è rosso se prima restano più di 50 notifiche in
+  coda. Da sole le classi sono verdi.
