@@ -77,8 +77,10 @@ public sealed class GateSaving(EventsDbContext database, EventChildren children,
     /// <summary>
     /// A gate written by the staff is confirmed: writing it is saying it. Refused when the flight is not there any more — it no longer calls at
     /// the airport, or the pilot of a private slot withdrew, or another booked it, while the gate was being chosen: that was another aircraft.
+    /// And refused the first time over a gate of the sheet its writer did not read: from then on the sheet's no longer counts, and whoever
+    /// wrote it a moment ago would not know. Two people on one gate already given are told by <c>row_version</c>.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, string[]>?> PrepareAsync(EventStandAssignment gate, CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, string[]>?> PrepareAsync(EventStandAssignment gate, bool isNew, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(gate);
 
@@ -113,6 +115,11 @@ public sealed class GateSaving(EventsDbContext database, EventChildren children,
         if (!GateInForce.Counts(gate, slot, booking, await AirportsAsync(gate.EventId, cancellationToken)))
         {
             return EventChildren.Refusal(StandField, "events:errors.gateFlightElsewhere");
+        }
+
+        if (isNew && !string.Equals(gate.SheetRead, GateInForce.OfTheSheet(slot, gate.AirportIcao), StringComparison.Ordinal))
+        {
+            return EventChildren.Refusal(StandField, "events:errors.gateSheetChanged");
         }
 
         gate.Stand = AirportGates.Named(gate.Stand, await StandsAsync(gate.AirportIcao, cancellationToken));

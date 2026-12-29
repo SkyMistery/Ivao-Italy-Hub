@@ -479,6 +479,7 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
             assignment.ToTable("evt_stand_assignments");
             assignment.HasKey(row => row.Id);
             assignment.Ignore(row => row.ResourceScope);
+            assignment.Ignore(row => row.SheetRead);
             assignment.Property(row => row.AirportIcao).HasMaxLength(4).IsRequired();
             assignment.Property(row => row.Fir).HasMaxLength(8);
             assignment.Property(row => row.Stand).HasMaxLength(EventSlot.MaxStandLength).IsRequired();

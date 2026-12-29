@@ -34,29 +34,60 @@ import {
 } from '../schemas';
 
 import { isClosed } from './atcPaths';
-import { GATES_SECTION, gatesHome } from './gatePaths';
+import { GATES_SECTION, gatesHome, unanswered } from './gatePaths';
 import { gateLines, offerText } from './gateWords';
 
-/** The event and the airport a form of the gates is about, from its address, and the way back to them. */
-function useGatesOf() {
+/** The event and the airport in the address of a form of the gates. */
+function useAsked() {
   // The routes of a module are registered from its manifest, so their parameters are not in the router's typed tree.
   const params: Readonly<Record<string, string | undefined>> = useParams({ strict: false });
-  const { bootstrap } = useRouteContext({ from: '/_staff' });
-  const eventId = Number(params.id);
-  const airport =
-    gatesSearchSchema
-      .parse(useSearch({ strict: false }))
-      .airport?.trim()
-      .toUpperCase() ?? '';
 
   return {
     params,
-    eventId,
-    airport,
+    eventId: Number(params.id),
+    airport:
+      gatesSearchSchema
+        .parse(useSearch({ strict: false }))
+        .airport?.trim()
+        .toUpperCase() ?? '',
+  };
+}
+
+/** The event a form of the gates is about, the way back to its airport, and what the server said when it is not the reader's to read. */
+function useGatesOf(eventId: number, airport: string) {
+  const { bootstrap } = useRouteContext({ from: '/_staff' });
+  const { data: event, error } = unanswered(useQuery(gateEventQuery(eventId)));
+
+  return {
+    event,
+    error,
     back: gatesHome(bootstrap, eventId, airport),
     division: { defaultLocale: bootstrap.division.defaultLocale, timezone: bootstrap.division.timezone },
-    event: useQuery(gateEventQuery(eventId)).data,
   };
+}
+
+/** Why a page of the gates has nothing to show: not the reader's to read, or not there any more; never a blank page. */
+export function GatesRefused({ error, gone, back }: { error: unknown; gone?: string; back: string }) {
+  const { t, i18n } = useTranslation();
+  const missing = gone !== undefined && error instanceof ApiError && error.status === 404;
+
+  return (
+    <PageShell
+      title={t('events:gates.title')}
+      breadcrumb={[{ label: t('events:nav.section') }, { label: t('events:gates.title'), to: GATES_SECTION }]}
+    >
+      <div className="flex max-w-3xl flex-col items-start gap-6">
+        <Notice
+          tone="warning"
+          className="w-full"
+          title={missing ? gone : (describeProblem(error, t, i18n.language) ?? t('events:gates.noAirport'))}
+        />
+        <Button asChild variant="outline">
+          <RouterAnchor href={back}>{t('events:gates.form.back')}</RouterAnchor>
+        </Button>
+      </div>
+    </PageShell>
+  );
 }
 
 function GatePage({
@@ -102,29 +133,21 @@ function GatePage({
  */
 export function GateForm() {
   const { t } = useTranslation();
-  const { params, eventId, airport, back, division, event } = useGatesOf();
+  const { params, eventId, airport } = useAsked();
+  const { event, error: refused, back, division } = useGatesOf(eventId, airport);
   const slotId = Number(params.slotId);
-  const { data: choice, error } = useQuery(gateFlightQuery(eventId, airport, slotId));
+  const { data: choice, error } = unanswered(useQuery(gateFlightQuery(eventId, airport, slotId)));
 
-  if (event === undefined) {
-    return null;
+  if (refused !== null) {
+    return <GatesRefused error={refused} back={GATES_SECTION} />;
   }
 
-  if (error instanceof ApiError && error.status === 404) {
-    // A flight that no longer calls here, or a private one whose pilot withdrew since the list was read.
-    return (
-      <GatePage event={event} airport={airport} back={back} title={t('events:gates.form.title')}>
-        <Notice tone="warning" title={t('events:gates.form.gone')} />
-        <div>
-          <Button asChild variant="outline">
-            <RouterAnchor href={back}>{t('events:gates.form.back')}</RouterAnchor>
-          </Button>
-        </div>
-      </GatePage>
-    );
+  if (error !== null) {
+    // A flight that no longer calls here, a private one whose pilot withdrew since the list was read, or an airport of another FIR.
+    return <GatesRefused error={error} gone={t('events:gates.form.gone')} back={back} />;
   }
 
-  return choice === undefined ? null : (
+  return event === undefined || choice === undefined ? null : (
     <GateOfFlight event={event} airport={airport} back={back} division={division} choice={choice} />
   );
 }
@@ -215,8 +238,8 @@ function GateOfFlight({
       )}
       {refusal === null ? null : <Notice tone="error" title={refusal} />}
       <SchemaForm<GateFormValues>
-        // Another booking or another save is another form: it opens with what the server now holds.
-        key={`${flight.bookingId ?? ''}-${flight.rowVersion ?? ''}`}
+        // Another booking, another save or another gate in the slot table is another form: it opens with what the server now holds.
+        key={[flight.bookingId, flight.rowVersion, flight.sheetGate].join('|')}
         schema={gateSchema(
           offers.map((offer) => ({ value: offer.stand, label: offerText(offer, t, moment) })),
         )}
@@ -247,12 +270,33 @@ function GateOfFlight({
 export function ClosureForm() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { params, eventId, airport, back, division, event } = useGatesOf();
-  const id = (params.closureId ?? 'new') === 'new' ? null : Number(params.closureId);
-  const closure = useQuery({ ...closureQuery(id ?? 0), enabled: id !== null }).data ?? null;
-  const stands = useQuery(gateStandsQuery(eventId, airport)).data;
+  const asked = useAsked();
+  const id = (asked.params.closureId ?? 'new') === 'new' ? null : Number(asked.params.closureId);
+  const { data: read, error: unread } = unanswered(
+    useQuery({ ...closureQuery(id ?? 0), enabled: id !== null }),
+  );
+  const closure = read ?? null;
+  // One that exists says itself where it is: the address may name another airport, and the page would offer that one's stands.
+  const eventId = closure?.eventId ?? asked.eventId;
+  const airport = closure?.airportIcao ?? asked.airport;
+  const settled = id === null || closure !== null;
+  const { event, error: refused, back, division } = useGatesOf(eventId, airport);
+  const { data: stands, error: noStands } = unanswered(
+    useQuery({
+      ...gateStandsQuery(eventId, airport),
+      enabled: settled,
+    }),
+  );
   const save = useSaveClosure(id);
   const remove = useDeleteClosure();
+
+  if (unread !== null) {
+    return <GatesRefused error={unread} gone={t('events:gates.closures.gone')} back={back} />;
+  }
+
+  if (refused !== null || noStands !== null) {
+    return <GatesRefused error={refused ?? noStands} back={GATES_SECTION} />;
+  }
 
   if (event === undefined || stands === undefined || (id !== null && closure === null)) {
     return null;

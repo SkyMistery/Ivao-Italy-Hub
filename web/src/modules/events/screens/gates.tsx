@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
+import { describeProblem } from '../../../shared/forms';
 import { useLocalized } from '../../../shared/i18n/useLocalized';
 import { useMoment } from '../../../shared/i18n/useMoment';
 import {
@@ -30,7 +31,8 @@ import {
 import { GATE_VIEWS, gatesSearchSchema, type GatesSearch } from '../schemas';
 
 import { isClosed } from './atcPaths';
-import { GATES_SECTION, closureHref, gateHref, gatesHome } from './gatePaths';
+import { GatesRefused } from './gateForms';
+import { GATES_SECTION, closureHref, gateHref, gatesHome, unanswered } from './gatePaths';
 import { closureHours, gateLines } from './gateWords';
 
 /**
@@ -91,7 +93,11 @@ export function GateEventPage() {
   const read = useLocalized();
   const id = Number(useParams({ strict: false }).id);
   const search = gatesSearchSchema.parse(useSearch({ strict: false }));
-  const event = useQuery(gateEventQuery(id)).data;
+  const { data: event, error } = unanswered(useQuery(gateEventQuery(id)));
+
+  if (error !== null) {
+    return <GatesRefused error={error} back={GATES_SECTION} />;
+  }
 
   if (event === undefined) {
     return null;
@@ -136,7 +142,12 @@ export function GatesPanel({ eventId, search }: { eventId: number; search: Gates
   const moment = useMoment();
   const { bootstrap } = useRouteContext({ from: '/_staff' });
   const navigate = useNavigate();
-  const event = useQuery(gateEventQuery(eventId)).data;
+  const { data: event, error } = unanswered(useQuery(gateEventQuery(eventId)));
+  const refusal = describeProblem(error, t, i18n.language);
+
+  if (refusal !== null) {
+    return <Notice tone="warning" title={refusal} />;
+  }
 
   if (event === undefined) {
     return null;

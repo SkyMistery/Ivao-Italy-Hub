@@ -159,6 +159,10 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
 
         Assert.Equal([Ours, Theirs, Nobodys], await ListedAsync(coordinator, GateEndpoints.AssignmentsPattern, id, token));
 
+        // One flight between two airports is one flight of the event, and one at each of them; and only the airports read are counted.
+        Assert.Equal((2, 0), await NumbersAsync(coordinator, id, token));
+        Assert.Equal((1, 0), await NumbersAsync(chief, id, token));
+
         // The section: the airports each reads, and whether they write there.
         Assert.Equal([(Ours, true)], await AirportsAsync(chief, id, token));
         Assert.Equal([(Ours, true), (Theirs, true), (Nobodys, true)], await AirportsAsync(coordinator, id, token));
@@ -322,6 +326,7 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
         await ProposeAsync(id, written, "S2", token);
         await ProposeAsync(id, bare, "S3", token);
         await SaidAsync(["S1", null], ["S1", null]);
+        await WrittenAsync(null, null);
         var section = (await OkAsync(await coordinator.GetAsync(Board(id, Ours), token), token)).GetProperty("flights").EnumerateArray().ToList();
         Assert.Equal([("S2", "Proposed", "S1"), ("S3", "Proposed", null)], section.Select(row => (Text(row, "gate")!, Text(row, "origin")!, Text(row, "sheetGate"))));
 
@@ -338,6 +343,16 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
         }
 
         await SaidAsync(staff: ["S2", "S3"], pilots: ["S2", null]);
+        await WrittenAsync("S2", "S3");
+
+        // Who writes the slots: the sheet as they wrote it, and beside it the gate everybody reads in its place.
+        async Task WrittenAsync(params string?[] confirmed)
+        {
+            var list = (await OkAsync(await coordinator.GetAsync($"{EventSlotEndpoints.Pattern}?filter[eventId]={id}", token), token)).GetProperty("items");
+            Assert.Equal(["S1", null], Column(list, "stand"));
+            Assert.Equal(confirmed, Column(list, "confirmedGate"));
+            Assert.Equal(confirmed[0], Text(await OkAsync(await coordinator.GetAsync($"{EventSlotEndpoints.Pattern}/{written}", token), token), "confirmedGate"));
+        }
 
         async Task SaidAsync(string?[] staff, string?[] pilots)
         {
@@ -403,6 +418,16 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
         await CreatedAsync(await GiveAsync(chief, first, Ours, "B1", token, again), token);
         Assert.Equal(again, Assert.Single(await GatesAsync(id, token), gate => gate.SlotId == first).BookingId);
 
+        // One the network's old FIR of the airport was written on holds the place too, and is not our chief's to take away: they are told whose it is.
+        await ChangeGateAsync(first, gate => (gate.Fir, gate.BookingId) = (OtherFir, booking), token);
+        Assert.Equal(["events:errors.gateOfAnotherFir"], (await RefusedAsync(await GiveAsync(chief, first, Ours, "B1", token, again), token))["stand"]);
+        using (var coordinator = await SignedInAsync(CoordinatorVid, token))
+        {
+            await CreatedAsync(await GiveAsync(coordinator, first, Ours, "B1", token, again), token);
+        }
+
+        Assert.Equal((Fir, again), Assert.Single((await GatesAsync(id, token)).Where(gate => gate.SlotId == first).Select(gate => (gate.Fir, gate.BookingId!.Value))));
+
         // And one left behind goes with the next save of any gate of the event.
         using (var withdrawn = await pilot.DeleteAsync($"{BookingEndpoints.MinePattern}/{kept}", token))
         {
@@ -427,7 +452,13 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
         await StandAsync(Ours, "B1", token);
         using var coordinator = await SignedInAsync(CoordinatorVid, token);
         using var chief = await SignedInAsync(ChiefVid, token);
-        await CreatedAsync(await GiveAsync(coordinator, slot, Ours, "B1", token), token);
+        // Over a gate of the sheet only by who read it: one who read another, or none, is told.
+        foreach (var read in new[] { null, "S0" })
+        {
+            Assert.Equal(["events:errors.gateSheetChanged"], (await RefusedAsync(await GiveAsync(coordinator, slot, Ours, "B1", token, sheet: read), token))["stand"]);
+        }
+
+        await CreatedAsync(await GiveAsync(coordinator, slot, Ours, "B1", token, sheet: "S1"), token);
         await CreatedAsync(await GiveAsync(coordinator, slot, Theirs, "C1", token), token);
         await CreatedAsync(await GiveAsync(coordinator, other, Ours, "B1", token), token);
         await CreatedAsync(await coordinator.PostAsJsonAsync(GateEndpoints.ClosuresPattern, Closure(id, Ours, "B1"), token), token);
@@ -508,6 +539,7 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
                      (Board(few, Ours), Board(many, Ours)),
                      (Choice(few, Ours, fewFirst), Choice(many, Ours, manyFirst)),
                      ($"{GateEndpoints.EventsPattern}/{few}", $"{GateEndpoints.EventsPattern}/{many}"),
+                     ($"{GateEndpoints.EventsPattern}?q={Slug("few")}", $"{GateEndpoints.EventsPattern}?q={Slug("many")}"),
                  })
         {
             Assert.Equal(await QueriesAsync(small), await QueriesAsync(large));
@@ -567,6 +599,13 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
         async Task<IReadOnlyDictionary<string, string[]>> NotClosed(EventStandClosureWriteDto closure) =>
             await RefusedAsync(await chief.PostAsJsonAsync(GateEndpoints.ClosuresPattern, closure, token), token);
         Assert.Equal(["events:errors.closureStandUnknown"], (await NotClosed(Closure(id, Ours, "Z9")))["stand"]);
+        using (var coordinator = await SignedInAsync(CoordinatorVid, token))
+        {
+            Assert.Equal(
+                ["events:errors.closureElsewhere"],
+                (await RefusedAsync(await coordinator.PostAsJsonAsync(GateEndpoints.ClosuresPattern, Closure(id, Theirs, "B1"), token), token))["stand"]);
+        }
+
         Assert.Equal(["events:errors.closureOutside"], (await NotClosed(Closure(id, Ours, "B1") with { FromUtc = Start.AddDays(1) }))["fromUtc"]);
         Assert.Equal(
             ["events:errors.closureEndsBeforeItStarts"],
@@ -583,10 +622,14 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
             var given = Assert.Single(await GatesAsync(id, token), gate => gate.SlotId == jet);
             Assert.Equal([key], (await RefusedAsync(await chief.PutAsJsonAsync($"{GateEndpoints.AssignmentsPattern}/{given.Id}", Gate(jet, Ours, "B2"), token), token))["stand"]);
             Assert.Equal([key], (await NotClosed(Closure(id, Ours, "B2")))["stand"]);
-            using (var kept = await chief.DeleteAsync($"{GateEndpoints.AssignmentsPattern}/{given.Id}", token))
+            var closure = Assert.Single(await ClosuresAsync(id, token));
+            foreach (var address in new[] { $"{GateEndpoints.AssignmentsPattern}/{given.Id}", $"{GateEndpoints.ClosuresPattern}/{closure.Id}" })
             {
-                Assert.False(kept.IsSuccessStatusCode);
+                Assert.Equal([key], (await RefusedAsync(await chief.DeleteAsync(address, token), token))["id"]);
             }
+
+            Assert.Equal(2, (await GatesAsync(id, token)).Count);
+            Assert.Single(await ClosuresAsync(id, token));
 
             Assert.All((await FlightsAsync(chief, id, token)).EnumerateArray(), row => Assert.False(row.GetProperty("editable").GetBoolean()));
             Assert.Equal([(Ours, false)], await AirportsAsync(chief, id, token));
@@ -601,12 +644,13 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
 
     private static string Slug(string name) => $"{SlugStem}-{name}";
 
-    private static EventStandAssignmentWriteDto Gate(long slotId, string icao, string stand, long? bookingId = null) => new(slotId, icao, bookingId, stand, default);
+    private static EventStandAssignmentWriteDto Gate(long slotId, string icao, string stand, long? bookingId = null, string? sheet = null) =>
+        new(slotId, icao, bookingId, sheet, stand, default);
 
     private static EventStandClosureWriteDto Closure(long eventId, string icao, string stand) => new(eventId, icao, stand, FromUtc: null, ToUtc: null, Note: null, default);
 
-    private static Task<HttpResponseMessage> GiveAsync(HttpClient client, long slotId, string icao, string stand, CancellationToken cancellationToken, long? bookingId = null) =>
-        client.PostAsJsonAsync(GateEndpoints.AssignmentsPattern, Gate(slotId, icao, stand, bookingId), cancellationToken);
+    private static Task<HttpResponseMessage> GiveAsync(HttpClient client, long slotId, string icao, string stand, CancellationToken cancellationToken, long? bookingId = null, string? sheet = null) =>
+        client.PostAsJsonAsync(GateEndpoints.AssignmentsPattern, Gate(slotId, icao, stand, bookingId, sheet), cancellationToken);
 
     private static string? Text(JsonElement row, string property) => row.GetProperty(property).GetString();
 
@@ -631,6 +675,12 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
             .. (await OkAsync(await client.GetAsync($"{GateEndpoints.EventsPattern}/{eventId}", cancellationToken), cancellationToken))
                 .GetProperty("airports").EnumerateArray().Select(airport => (Text(airport, "icao")!, airport.GetProperty("canEdit").GetBoolean())),
         ];
+
+    private static async Task<(int Flights, int WithoutGate)> NumbersAsync(HttpClient client, long eventId, CancellationToken cancellationToken)
+    {
+        var head = await OkAsync(await client.GetAsync($"{GateEndpoints.EventsPattern}/{eventId}", cancellationToken), cancellationToken);
+        return (head.GetProperty("flights").GetInt32(), head.GetProperty("withoutGate").GetInt32());
+    }
 
     /// <summary>The gates of the export, in its order, read by a program with a token of the coordinator's.</summary>
     private async Task<string?[]> ExportedAsync(HttpClient coordinator, string name, CancellationToken cancellationToken)
@@ -912,6 +962,14 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
         await using var scope = _factory.Services.CreateAsyncScope();
         var database = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
         change(await database.Slots.SingleAsync(slot => slot.Id == slotId, cancellationToken));
+        await database.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task ChangeGateAsync(long slotId, Action<EventStandAssignment> change, CancellationToken cancellationToken)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+        change(await database.StandAssignments.SingleAsync(gate => gate.SlotId == slotId, cancellationToken));
         await database.SaveChangesAsync(cancellationToken);
     }
 

@@ -24,7 +24,7 @@ export function gateLines(
 ): Omit<GateFlightRow, keyof GateFlightDto> {
   return {
     at: moment(flight.atUtc, {
-      date: moment(flight.atUtc, { time: false }) !== moment(startsAtUtc, { time: false }),
+      date: dayOf(flight.atUtc, moment) !== dayOf(startsAtUtc, moment),
     }),
     flight: callsignOf(flight.callsign, t),
     // The sign beside the gate: on a phone the warnings themselves are further along the row.
@@ -88,10 +88,26 @@ export function warningText(warning: GateWarningDto, t: TFunction, moment: Momen
     case 'AircraftTooLarge':
       return t(warning.estimated ? `${words}Estimated` : words, values);
     case 'StandClosedThen':
-      return t(`${words}.${bounds(warning.fromUtc ?? null, warning.toUtc ?? null)}`, values);
+      return closedText(warning.fromUtc ?? null, warning.toUtc ?? null, t, moment);
     default:
       return t(words, values);
   }
+}
+
+/** The two hours of a closure without their day when it is the same one; with it otherwise, and when there is only one of the two. */
+function closedText(from: string | null, to: string | null, t: TFunction, moment: MomentFormat): string {
+  const sameDay = from !== null && to !== null && dayOf(from, moment) === dayOf(to, moment);
+  const at = (hour: string | null) => (hour === null ? '' : moment(hour, { date: !sameDay }));
+  const which = bounds(from, to);
+
+  return t(`events:gates.warnings.StandClosedThen.${which === 'both' && !sameDay ? 'days' : which}`, {
+    from: at(from),
+    to: at(to),
+  });
+}
+
+function dayOf(hour: string, moment: MomentFormat): string {
+  return moment(hour, { time: false });
 }
 
 /** When a stand is closed: the days too, since an event may go past midnight; no hours is all of it. */

@@ -47,6 +47,9 @@ public sealed class EventStandAssignment : IEventChild, IAuditable, IHasResource
 
     public StandAssignmentState State { get; set; }
 
+    /// <summary>The gate of the sheet its writer read, while a new one is being written: not a column, see <c>GateSaving</c>.</summary>
+    public string? SheetRead { get; set; }
+
     public Department OwnerDepartment { get; set; }
 
     public int OwnerDepartmentMask { get; set; }

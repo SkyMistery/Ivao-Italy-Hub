@@ -6965,7 +6965,10 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description A slot of an event as its list and its form show it (design M4 §1.5). */
+        /**
+         * @description A slot of an event as its list and its form show it (design M4 §1.5). `Stand` is the gate of the sheet, which this form writes;
+         *     `ConfirmedGate` the one the staff of the gates confirmed (8.4), which everybody is told in its place — none, and the sheet's counts.
+         */
         EventSlotDto: {
             /** Format: int64 */
             id: number;
@@ -6985,6 +6988,7 @@ export interface components {
             /** Format: date-time */
             onBlockUtc: null | string;
             stand: null | string;
+            confirmedGate: null | string;
             rotationCode: null | string;
             /** Format: int32 */
             rotationLeg: null | number;
@@ -7043,7 +7047,8 @@ export interface components {
         };
         /**
          * @description What a client may set on a gate: the stand. The flight, the airport and — for a private slot — the booking the gate was chosen for are said
-         *     when it is created and never change; the event, the FIR and the state are the server's.
+         *     when it is created and never change; the event, the FIR and the state are the server's. `SheetGate` is the gate of the sheet as it was
+         *     read, asked of a new one alone.
          */
         EventStandAssignmentWriteDto: {
             /** Format: int64 */
@@ -7051,6 +7056,7 @@ export interface components {
             airportIcao: string;
             /** Format: int64 */
             bookingId: null | number;
+            sheetGate: null | string;
             stand: string;
             /** Format: date-time */
             rowVersion: string;
@@ -7373,7 +7379,8 @@ export interface components {
         };
         /**
          * @description The head of an event with slots as the staff of the gates read it — who may not read the event —, with the airports whose gates the reader
-         *     reads, in the order the event has them.
+         *     reads, in the order the event has them. Its three numbers are of flights: one between two of those airports is one flight here, and one
+         *     at each of them (GateAirportDto).
          */
         GateEventDto: {
             /** Format: int64 */

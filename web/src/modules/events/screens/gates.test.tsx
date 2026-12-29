@@ -28,9 +28,11 @@ import englishEvents from '../locales/en/events.json';
 import italianEvents from '../locales/it/events.json';
 
 import { ClosureForm, GateForm } from './gateForms';
+import { atcHome } from './atcPaths';
 import { gatesHome } from './gatePaths';
 import { closureHours, gateLines, offerText, warningText } from './gateWords';
 import { GateEventPage } from './gates';
+import { SlotForm } from './slots';
 
 /**
  * The gates of an event in the back office (8.4): every warning and every stay in the words of both languages, an estimate said to be one;
@@ -249,6 +251,16 @@ describe('the words', () => {
     expect(said[0]).toContain('TST901');
     expect(said[0]).toContain('17:30 – 18:15');
     expect(said[2]).not.toBe(said[3]);
+
+    // A closure of one evening says its hours, and one past midnight its days too, or it would end before it starts.
+    const closed = (fromUtc: string | null, toUtc: string | null) =>
+      warningText({ kind: 'StandClosedThen', fromUtc, toUtc, estimated: false }, i18n.t, moment);
+    expect(closed('2099-01-16T18:00:00Z', '2099-01-16T21:00:00Z')).not.toContain('2099');
+    expect(closed('2099-01-16T20:00:00Z', '2099-01-17T19:00:00Z')).toMatch(
+      /16\/01\/2099 20:00.*17\/01\/2099 19:00/,
+    );
+    expect(closed(null, '2099-01-17T19:00:00Z')).toContain('17/01/2099 19:00');
+    expect(closed(null, null)).not.toMatch(/gates\.|\d/);
   });
 
   test('say the same pilot, the estimate, and what nobody knows', () => {
@@ -282,9 +294,18 @@ describe('the words', () => {
 });
 
 test('whoever reads the event has its gates in the tab of its page, and whoever does not on their own', () => {
-  const reader = { permissions: [{ name: 'Events.View' }] } as unknown as Bootstrap;
+  const holding = (resourceScope: string | null) =>
+    ({ permissions: [{ name: 'Events.View', resourceScope }] }) as unknown as Bootstrap;
+  const reader = holding(null);
   expect(gatesHome(bootstrap, 7, 'XXA1')).toBe('/staff/events/gates/7?airport=XXA1');
   expect(gatesHome(reader, 7, 'XXA1')).toBe('/staff/events/7?tab=gates&airport=XXA1');
+
+  // Granted on one event: that one's page, and never another's, which would refuse them.
+  const ofOne = holding('events:event:7');
+  expect(gatesHome(ofOne, 7, 'XXA1')).toBe('/staff/events/7?tab=gates&airport=XXA1');
+  expect(gatesHome(ofOne, 8, 'XXA1')).toBe('/staff/events/gates/8?airport=XXA1');
+  expect(atcHome(ofOne, 7)).toBe('/staff/events/7?tab=atc');
+  expect(atcHome(ofOne, 8)).toBe('/staff/events/atc/8');
 });
 
 describe('the gates of an airport', () => {
@@ -335,6 +356,36 @@ describe('the gates of an airport', () => {
     expect(screen.queryByRole('link', { name: 'Close a stand' })).toBeNull();
   });
 
+  test('are another airport’s once it is chosen, in the address and in what is asked', async () => {
+    const router = await gates();
+    await screen.findByText('TST101');
+
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText('Airport'));
+    await user.click(await screen.findByRole('option', { name: 'XXA2' }));
+
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ airport: 'XXA2' }));
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(BOARD, { params: { path: { id: 7, icao: 'XXA2' } } }),
+    );
+    expect(screen.getByRole('link', { name: 'Close a stand' })).toHaveAttribute(
+      'href',
+      '/staff/events/gates/7/closures/new?airport=XXA2',
+    );
+  });
+
+  test('of an event that is not the reader’s say so, and are never a blank page', async () => {
+    await open('/staff/events/gates/7', '/staff/events/gates/$id', GateEventPage, {
+      [HEAD]: new ApiError(403, { status: 403, title: 'Not yours' }),
+    });
+
+    expect(await screen.findByText('You are not allowed to do that')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to the flights' })).toHaveAttribute(
+      'href',
+      '/staff/events/gates',
+    );
+  });
+
   test('of no airport of the reader are a sentence', async () => {
     await open('/staff/events/gates/7', '/staff/events/gates/$id', GateEventPage, {
       [HEAD]: { ...event, airports: [] },
@@ -369,6 +420,7 @@ describe('the gate of a flight', () => {
         slotId: 21,
         airportIcao: 'XXA1',
         bookingId: 55,
+        sheetGate: 'B1',
         stand: 'Apron 3',
       }) as unknown,
     });
@@ -395,6 +447,30 @@ describe('the gate of a flight', () => {
       params: { path: { id: '9' } },
       body: expect.objectContaining({ stand: 'B3', rowVersion: '2027-01-10T09:00:00Z' }) as unknown,
     });
+  });
+
+  test('says why at an airport that is not the reader’s', async () => {
+    await open(PATH, PATTERN, GateForm, {
+      [HEAD]: event,
+      [CHOICE]: new ApiError(403, { status: 403, title: 'Not yours' }),
+    });
+
+    expect(await screen.findByText('You are not allowed to do that')).toBeVisible();
+  });
+
+  test('opens again when the slot table changed under it', async () => {
+    const router = await open(PATH, PATTERN, GateForm, { [HEAD]: event, [CHOICE]: choice });
+    expect(await screen.findByLabelText('Gate')).toHaveValue('B1');
+
+    api.get.mockImplementation((route: string) =>
+      Promise.resolve({
+        data: route === CHOICE ? { ...choice, flight: { ...flight, gate: 'B2', sheetGate: 'B2' } } : event,
+        response: new Response(null),
+      }),
+    );
+    await act(() => router.options.context.queryClient.invalidateQueries());
+
+    await waitFor(() => expect(screen.getByLabelText('Gate')).toHaveValue('B2'));
   });
 
   test('says when the flight is not there any more', async () => {
@@ -428,4 +504,60 @@ test('a stand is closed for the whole event when no hour is written', async () =
     params: { path: { id: '4' } },
     body: expect.objectContaining({ stand: 'B2', fromUtc: null, toUtc: null, note: 'works' }) as unknown,
   });
+});
+
+describe('a closure that exists', () => {
+  const PATTERN = '/staff/events/gates/$id/closures/$closureId';
+
+  test('is at its own airport, whatever the address says', async () => {
+    await open('/staff/events/gates/7/closures/4?airport=XXA2', PATTERN, ClosureForm, {
+      [HEAD]: event,
+      [BOARD]: board,
+      '/api/events/gates/closures/{id}': closure,
+    });
+
+    expect(await screen.findByLabelText('Stand')).toHaveValue('B2');
+    expect(screen.getByText('Test evening · XXA1')).toBeVisible();
+    const asked = api.get.mock.calls
+      .filter(([route]) => route === BOARD)
+      .map(([, options]) => (options as { params: { path: { icao: string } } }).params.path.icao);
+    expect(asked).toEqual(['XXA1']);
+  });
+
+  test('and was deleted meanwhile says so', async () => {
+    await open('/staff/events/gates/7/closures/4?airport=XXA1', PATTERN, ClosureForm, {
+      [HEAD]: event,
+      '/api/events/gates/closures/{id}': new ApiError(404, { status: 404, title: 'Not found' }),
+    });
+
+    expect(await screen.findByText(/This closure is not there any more/)).toBeVisible();
+  });
+});
+
+test('a slot whose gate the staff confirmed says that what is written in it does not count', async () => {
+  const slot = {
+    id: 21,
+    eventId: 7,
+    kind: 'Public',
+    eventAirportIcao: 'XXA1',
+    callsign: 'TST101',
+    flightNumber: null,
+    aircraftTypes: ['XE1J'],
+    departureIcao: 'XXA1',
+    arrivalIcao: 'XXZ1',
+    offBlockUtc: '2099-01-16T18:00:00Z',
+    onBlockUtc: '2099-01-16T19:00:00Z',
+    stand: 'B1',
+    confirmedGate: 'B3',
+    rotationCode: null,
+    rotationLeg: null,
+    rowVersion: '2027-01-10T09:00:00Z',
+  };
+  await open('/staff/events/7/slots/21', '/staff/events/$id/slots/$slotId', SlotForm, {
+    '/api/events/events/{id}': { id: 7, title: { en: 'Test evening' }, actions: { canWriteBookings: true } },
+    '/api/events/slots/{id}': slot,
+  });
+
+  expect(await screen.findByText(/The staff confirmed B3 as the gate of this flight at XXA1/)).toBeVisible();
+  expect(screen.getByLabelText('Stand')).toHaveValue('B1');
 });

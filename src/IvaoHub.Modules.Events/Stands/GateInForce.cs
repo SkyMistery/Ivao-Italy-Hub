@@ -1,3 +1,4 @@
+using IvaoHub.Core.Data.Crud;
 using IvaoHub.Modules.Events.Bookings;
 using IvaoHub.Modules.Events.Data;
 using Microsoft.EntityFrameworkCore;
@@ -98,11 +99,24 @@ public static class GateInForce
             return null;
         }
 
+        return Confirmed(slot, booking, airportIcao, assignments, eventAirports) ?? sheet;
+    }
+
+    /// <summary>The confirmed gate of a flight at an airport, which counts in place of the sheet's; none while the sheet's is the one.</summary>
+    public static string? Confirmed(
+        EventSlot slot,
+        EventBooking? booking,
+        string airportIcao,
+        IEnumerable<EventStandAssignment> assignments,
+        IReadOnlySet<string> eventAirports)
+    {
+        ArgumentNullException.ThrowIfNull(assignments);
+
         return assignments
             .FirstOrDefault(assignment => assignment.State == StandAssignmentState.Confirmed
                 && string.Equals(assignment.AirportIcao, airportIcao, StringComparison.Ordinal)
                 && Counts(assignment, slot, booking, eventAirports))
-            ?.Stand ?? sheet;
+            ?.Stand;
     }
 }
 
@@ -115,6 +129,36 @@ public sealed class SlotGates(EventsDbContext database)
     public async Task<Func<EventSlot, EventBooking?, string?>> ReadAsync(
         IReadOnlyCollection<EventSlot> slots,
         GateReader reader,
+        CancellationToken cancellationToken)
+    {
+        var (given, airportsOf) = await RowsAsync(slots, cancellationToken);
+        return (slot, booking) => GateInForce.Of(slot, booking, slot.EventAirportIcao, given[slot.Id], airportsOf(slot), reader);
+    }
+
+    /// <summary>
+    /// The confirmed gates alone, by slot: what the staff who write the sheet are told of, since where there is one the sheet's no longer
+    /// counts. The bookings are read here: a private slot's gate counts for one of them.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<long, string>> ConfirmedAsync(IReadOnlyCollection<EventSlot> slots, CancellationToken cancellationToken)
+    {
+        var (given, airportsOf) = await RowsAsync(slots, cancellationToken);
+        var withOne = slots.Where(slot => given.Contains(slot.Id)).ToList();
+        var ofBookings = withOne.Where(slot => slot.Kind == SlotKind.Private).Select(slot => slot.Id).ToList();
+        var bookings = ofBookings.Count == 0
+            ? []
+            : await CrudSource.BackOffice<EventBooking>(database).AsNoTracking()
+                .Where(booking => ofBookings.Contains(booking.SlotId))
+                .ToDictionaryAsync(booking => booking.SlotId, cancellationToken);
+
+        return withOne
+            .Select(slot => (slot.Id, Gate: GateInForce.Confirmed(slot, bookings.GetValueOrDefault(slot.Id), slot.EventAirportIcao, given[slot.Id], airportsOf(slot))))
+            .Where(slot => slot.Gate is not null)
+            .ToDictionary(slot => slot.Id, slot => slot.Gate!);
+    }
+
+    /// <summary>The confirmed rows of these slots, and the airports of their events.</summary>
+    private async Task<(ILookup<long, EventStandAssignment> Given, Func<EventSlot, IReadOnlySet<string>> AirportsOf)> RowsAsync(
+        IReadOnlyCollection<EventSlot> slots,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(slots);
@@ -136,15 +180,8 @@ public sealed class SlotGates(EventsDbContext database)
                     .ToListAsync(cancellationToken))
                 .GroupBy(airport => airport.EventId)
                 .ToDictionary(own => own.Key, own => (IReadOnlySet<string>)own.Select(airport => airport.Icao).ToHashSet(StringComparer.Ordinal));
-        var bySlot = given.ToLookup(assignment => assignment.SlotId);
         var none = new HashSet<string>(StringComparer.Ordinal);
 
-        return (slot, booking) => GateInForce.Of(
-            slot,
-            booking,
-            slot.EventAirportIcao,
-            bySlot[slot.Id],
-            airports.GetValueOrDefault(slot.EventId) ?? none,
-            reader);
+        return (given.ToLookup(assignment => assignment.SlotId), slot => airports.GetValueOrDefault(slot.EventId) ?? none);
     }
 }

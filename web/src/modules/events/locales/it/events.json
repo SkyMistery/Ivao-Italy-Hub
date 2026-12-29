@@ -229,6 +229,7 @@
       "arrivalIcao": "A",
       "onBlockUtc": "On block",
       "stand": "Stand",
+      "confirmedGate": "Gate confermato",
       "rotationCode": "Rotazione",
       "rotationLeg": "Tratta",
       "kind": "Slot",
@@ -248,18 +249,18 @@
       "arrivalIcao": "Il codice ICAO di un aeroporto che l'hub conosce.",
       "offBlockUtc": "L'orario stimato di off block, in UTC.",
       "onBlockUtc": "L'orario stimato di on block, in UTC.",
-      "stand": "Lascialo vuoto finché lo stand non è deciso.",
+      "stand": "Il gate che leggono tutti finché lo staff non ne conferma uno in «Gate degli eventi». Lascialo vuoto finché non è deciso.",
       "rotationCode": "Un codice qualunque: le tratte di una stessa rotazione lo condividono. Lascialo vuoto per uno slot da solo.",
       "rotationLeg": "Il posto della tratta nella sua rotazione, da 1. Lasciato vuoto, la prima tratta di una rotazione nuova è la prima."
     },
     "delete": {
       "title": "Eliminare questo slot?",
-      "description": "Lo slot esce dall'evento e dalla sua pagina. Uno slot prenotato non si elimina: prima togli la sua prenotazione."
+      "description": "Lo slot esce dall'evento e dalla sua pagina. Uno slot prenotato non si elimina: prima togli la sua prenotazione. Va via anche il gate che gli è stato dato."
     },
     "deleteFree": {
       "trigger": "Elimina i liberi",
       "title": "Eliminare tutti gli slot liberi?",
-      "description": "Si eliminano tutti gli slot di questo evento che nessuno ha prenotato, pubblici e privati. Uno prenotato resta.",
+      "description": "Si eliminano tutti gli slot di questo evento che nessuno ha prenotato, pubblici e privati. Uno prenotato resta. Vanno via anche i gate dati a quei voli, chiunque li abbia dati.",
       "confirm": "Eliminali",
       "done": "Slot liberi eliminati: {{count}}."
     },
@@ -286,7 +287,7 @@
       },
       "hints": {
         "text": "Le righe copiate dal foglio di calcolo, prima l'intestazione, o il testo del file CSV scelto sopra.",
-        "mode": "Uno slot prenotato non si sostituisce mai."
+        "mode": "Uno slot prenotato non si sostituisce mai. Sostituire i liberi toglie anche i gate dati a loro, chiunque li abbia dati."
       },
       "options": {
         "mode": {
@@ -294,7 +295,8 @@
           "ReplaceFree": "Sostituisci i liberi con questi"
         }
       }
-    }
+    },
+    "gateConfirmed": "Lo staff ha confermato {{gate}} come gate di questo volo a {{airport}}, ed è quello che leggono tutti: lo stand scritto qui non conta. Il gate si cambia in «Gate degli eventi»."
   },
   "public": {
     "title": "Eventi",
@@ -1144,7 +1146,8 @@
     "closureElsewhere": "Questo aeroporto non è fra quelli dell'evento.",
     "closureStandUnknown": "Questo aeroporto non ha questo parcheggio.",
     "closureOutside": "È più di sei ore prima dell'inizio dell'evento o dopo la sua fine.",
-    "closureEndsBeforeItStarts": "La chiusura finisce prima di cominciare."
+    "closureEndsBeforeItStarts": "La chiusura finisce prima di cominciare.",
+    "gateSheetChanged": "Nel frattempo il gate nella tabella degli slot è cambiato. Riapri il volo dall'elenco."
   },
   "questions": {
     "title": "Domande",
@@ -2043,9 +2046,10 @@
       "StandClosed": "Il parcheggio è chiuso",
       "StandClosedThen": {
         "all": "Il parcheggio è chiuso per questo evento",
-        "from": "Il parcheggio è chiuso dalle {{from}}",
-        "to": "Il parcheggio è chiuso fino alle {{to}}",
-        "both": "Il parcheggio è chiuso dalle {{from}} alle {{to}}"
+        "from": "Il parcheggio è chiuso dal {{from}}",
+        "to": "Il parcheggio è chiuso fino al {{to}}",
+        "both": "Il parcheggio è chiuso dalle {{from}} alle {{to}}",
+        "days": "Il parcheggio è chiuso dal {{from}} al {{to}}"
       },
       "StandUnknown": "L'aeroporto non ha un parcheggio {{stand}}"
     },
@@ -2097,7 +2101,8 @@
       "delete": {
         "title": "Eliminare questa chiusura?",
         "description": "{{stand}} torna aperto per questo evento."
-      }
+      },
+      "gone": "Questa chiusura non c'è più: qualcuno l'ha eliminata."
     }
   }
 }

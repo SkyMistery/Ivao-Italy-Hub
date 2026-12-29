@@ -1149,6 +1149,7 @@ export function gateSchema(stands: readonly Suggestion[]) {
     slotId: z.number().int().meta({ hidden: true }),
     airportIcao: z.string().meta({ hidden: true }),
     bookingId: z.number().int().nullable().meta({ hidden: true }),
+    sheetGate: z.string().nullable().meta({ hidden: true }),
     stand: z.string().meta({ suggestions: stands }),
     rowVersion: z.string().meta({ hidden: true }),
   });

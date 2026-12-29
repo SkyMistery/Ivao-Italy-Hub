@@ -38,9 +38,11 @@ public sealed record AirportBoard(
     IReadOnlyList<EventStandClosure> Closures,
     AirportGates Gates)
 {
-    public int WithoutGate => Flights.Count(flight => flight.Gate is null);
+    /// <summary>The flights without a gate here, by slot.</summary>
+    public IReadOnlyList<long> WithoutGate { get; } = [.. Flights.Where(flight => flight.Gate is null).Select(flight => flight.Slot.Id)];
 
-    public int WithWarnings => Flights.Count(flight => Gates.Of(flight.Slot.Id).Count > 0);
+    /// <summary>The flights something is wrong with here, by slot.</summary>
+    public IReadOnlyList<long> WithWarnings { get; } = [.. Flights.Where(flight => Gates.Of(flight.Slot.Id).Count > 0).Select(flight => flight.Slot.Id)];
 }
 
 /// <summary>

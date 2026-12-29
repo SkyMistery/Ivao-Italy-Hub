@@ -230,6 +230,7 @@
       "arrivalIcao": "To",
       "onBlockUtc": "On block",
       "stand": "Stand",
+      "confirmedGate": "Confirmed gate",
       "rotationCode": "Rotation",
       "rotationLeg": "Leg",
       "kind": "Slot",
@@ -249,18 +250,18 @@
       "arrivalIcao": "The ICAO code of an airport the hub knows.",
       "offBlockUtc": "The estimated off block time, in UTC.",
       "onBlockUtc": "The estimated in block time, in UTC.",
-      "stand": "Leave it empty while the stand is not decided.",
+      "stand": "The gate everybody reads until the staff confirm one in «Events gates». Leave it empty while it is not decided.",
       "rotationCode": "Any code: the legs of one rotation share it. Leave it empty for a slot alone.",
       "rotationLeg": "The place of the leg in its rotation, from 1. Left empty, the first leg of a new rotation is the first."
     },
     "delete": {
       "title": "Delete this slot?",
-      "description": "The slot is taken out of the event and off its page. A booked slot is not deleted: take its booking away first."
+      "description": "The slot is taken out of the event and off its page. A booked slot is not deleted: take its booking away first. The gate given to it goes too."
     },
     "deleteFree": {
       "trigger": "Delete the free ones",
       "title": "Delete every free slot?",
-      "description": "Every slot of this event that nobody booked is deleted, public and private. A booked one stays.",
+      "description": "Every slot of this event that nobody booked is deleted, public and private. A booked one stays. The gates given to those flights go too, whoever gave them.",
       "confirm": "Delete them",
       "done": "Free slots deleted: {{count}}."
     },
@@ -287,7 +288,7 @@
       },
       "hints": {
         "text": "The rows copied from the spreadsheet, the header first, or the text of the CSV file chosen above.",
-        "mode": "A booked slot is never replaced."
+        "mode": "A booked slot is never replaced. Replacing the free ones takes away the gates given to them too, whoever gave them."
       },
       "options": {
         "mode": {
@@ -295,7 +296,8 @@
           "ReplaceFree": "Replace the free ones with these"
         }
       }
-    }
+    },
+    "gateConfirmed": "The staff confirmed {{gate}} as the gate of this flight at {{airport}}, and that is what everybody reads: the stand written here does not count. The gate is changed in «Events gates»."
   },
   "public": {
     "title": "Events",
@@ -1145,7 +1147,8 @@
     "closureElsewhere": "This airport is not one of the event.",
     "closureStandUnknown": "This airport has no such stand.",
     "closureOutside": "This is more than six hours before the event starts or after it ends.",
-    "closureEndsBeforeItStarts": "The closure ends before it starts."
+    "closureEndsBeforeItStarts": "The closure ends before it starts.",
+    "gateSheetChanged": "Meanwhile the gate in the slot table changed. Open the flight again from the list."
   },
   "questions": {
     "title": "Questions",
@@ -2046,7 +2049,8 @@
         "all": "The stand is closed for this event",
         "from": "The stand is closed from {{from}}",
         "to": "The stand is closed until {{to}}",
-        "both": "The stand is closed from {{from}} to {{to}}"
+        "both": "The stand is closed from {{from}} to {{to}}",
+        "days": "The stand is closed from {{from}} to {{to}}"
       },
       "StandUnknown": "The airport has no stand {{stand}}"
     },
@@ -2098,7 +2102,8 @@
       "delete": {
         "title": "Delete this closure?",
         "description": "{{stand}} is open again for this event."
-      }
+      },
+      "gone": "This closure is not there any more: somebody deleted it."
     }
   }
 }

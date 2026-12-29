@@ -201,6 +201,7 @@ const slot: EventSlotDto = {
   stand: null,
   rotationCode: null,
   rotationLeg: null,
+  confirmedGate: null,
   generated: false,
   ...STAMPS,
 };

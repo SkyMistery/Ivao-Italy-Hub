@@ -2483,6 +2483,7 @@ export function gateToFormValues(flight: GateFlightDto, airportIcao: string): Ga
     slotId: flight.slotId,
     airportIcao,
     bookingId: flight.bookingId,
+    sheetGate: flight.sheetGate,
     stand: flight.gate ?? '',
     rowVersion: flight.rowVersion ?? NEW_ROW_VERSION,
   };
@@ -2490,10 +2491,13 @@ export function gateToFormValues(flight: GateFlightDto, airportIcao: string): Ga
 
 /**
  * A gate moves the numbers of its event and the warnings of the other flights; and the gate that counts is on the page of the event, on the
- * pilot's and on the staff's list of the bookings.
+ * pilot's, in the block of their flights and on the staff's list of the bookings.
  */
 async function gatesChanged(queryClient: ReturnType<typeof useQueryClient>): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: ['events'] });
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['events'] }),
+    queryClient.invalidateQueries({ queryKey: [...blockDataKey, MY_EVENTS_BLOCK] }),
+  ]);
 }
 
 /** Gives a flight its gate, or changes the one it was given. */

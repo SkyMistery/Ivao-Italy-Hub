@@ -1,5 +1,5 @@
-import { holdsPermissionAnywhere, type Bootstrap } from '../../../shared/api/bootstrap';
-import { EVENTS_VIEW } from '../permissions';
+import type { Bootstrap } from '../../../shared/api/bootstrap';
+import { readsEvent } from '../permissions';
 
 /** The section of the back office where the gates of the events live for whoever does not read the events (8.4). */
 export const GATES_SECTION = '/staff/events/gates';
@@ -11,7 +11,7 @@ export const GATES_SECTION = '/staff/events/gates';
 export function gatesHome(bootstrap: Bootstrap, eventId: number, airport: string): string {
   const at = `airport=${encodeURIComponent(airport)}`;
 
-  return holdsPermissionAnywhere(bootstrap, EVENTS_VIEW)
+  return readsEvent(bootstrap, eventId)
     ? `/staff/events/${eventId}?tab=gates&${at}`
     : `${GATES_SECTION}/${eventId}?${at}`;
 }
@@ -23,4 +23,12 @@ export function gateHref(eventId: number, slotId: number, airport: string): stri
 
 export function closureHref(eventId: number, closureId: number | 'new', airport: string): string {
   return `${GATES_SECTION}/${eventId}/closures/${closureId}?airport=${encodeURIComponent(airport)}`;
+}
+
+/**
+ * A query whose error counts only while it has nothing to show: a form somebody is writing in does not go away because reading it again, in
+ * the background, failed.
+ */
+export function unanswered<T>({ data, error }: { data: T | undefined; error: Error | null }) {
+  return { data, error: data === undefined ? error : null };
 }

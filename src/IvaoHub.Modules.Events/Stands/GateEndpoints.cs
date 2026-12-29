@@ -30,9 +30,10 @@ public sealed record EventStandAssignmentDto(
 
 /// <summary>
 /// What a client may set on a gate: the stand. The flight, the airport and — for a private slot — the booking the gate was chosen for are said
-/// when it is created and never change; the event, the FIR and the state are the server's.
+/// when it is created and never change; the event, the FIR and the state are the server's. <c>SheetGate</c> is the gate of the sheet as it was
+/// read, asked of a new one alone.
 /// </summary>
-public sealed record EventStandAssignmentWriteDto(long SlotId, string AirportIcao, long? BookingId, string Stand, DateTime RowVersion);
+public sealed record EventStandAssignmentWriteDto(long SlotId, string AirportIcao, long? BookingId, string? SheetGate, string Stand, DateTime RowVersion);
 
 /// <summary>A stand closed for an event, or for some of its hours, and whether the reader may write it.</summary>
 public sealed record EventStandClosureDto(
@@ -76,7 +77,8 @@ public sealed record GateAirportDto(
 
 /// <summary>
 /// The head of an event with slots as the staff of the gates read it — who may not read the event —, with the airports whose gates the reader
-/// reads, in the order the event has them.
+/// reads, in the order the event has them. Its three numbers are of flights: one between two of those airports is one flight here, and one
+/// at each of them (<see cref="GateAirportDto"/>).
 /// </summary>
 public sealed record GateEventDto(
     long Id,
@@ -217,7 +219,7 @@ public static class GateEndpoints
             options.ToDetail = GateMapper.ToDto;
             options.Apply = GateMapper.Apply;
             options.BeforeAuthorize = (gate, saving) => Saving(saving.Services).AdoptAsync(gate, saving.IsNew, saving.CancellationToken);
-            options.BeforeSave = (gate, saving) => Saving(saving.Services).PrepareAsync(gate, saving.CancellationToken);
+            options.BeforeSave = (gate, saving) => Saving(saving.Services).PrepareAsync(gate, saving.IsNew, saving.CancellationToken);
             options.Delete = (gate, services, cancellationToken) => Saving(services).DeleteAsync(gate, cancellationToken);
         });
 
@@ -464,6 +466,7 @@ internal static class GateMapper
             gate.SlotId = payload.SlotId;
             gate.AirportIcao = StandValues.Name(payload.AirportIcao);
             gate.BookingId = payload.BookingId;
+            gate.SheetRead = payload.SheetGate;
         }
 
         gate.Stand = StandValues.Name(payload.Stand);
@@ -558,11 +561,15 @@ public sealed class GateReading(EventsDbContext database, StandAccess access, Ga
         foreach (var row in rows)
         {
             var airports = new List<GateAirportDto>();
+            var (flights, withoutGate, withWarnings) = (new HashSet<long>(), new HashSet<long>(), new HashSet<long>());
             foreach (var board in read[row.Id])
             {
                 if (await AirportHeadAsync(row, board, known.GetValueOrDefault(board.Icao), now) is { } airport)
                 {
                     airports.Add(airport);
+                    flights.UnionWith(board.Flights.Select(flight => flight.Slot.Id));
+                    withoutGate.UnionWith(board.WithoutGate);
+                    withWarnings.UnionWith(board.WithWarnings);
                 }
             }
 
@@ -573,9 +580,9 @@ public sealed class GateReading(EventsDbContext database, StandAccess access, Ga
                 EventState.Of(row, now),
                 row.StartsAtUtc,
                 row.EndsAtUtc,
-                airports.Sum(airport => airport.Flights),
-                airports.Sum(airport => airport.WithoutGate),
-                airports.Sum(airport => airport.WithWarnings),
+                flights.Count,
+                withoutGate.Count,
+                withWarnings.Count,
                 airports));
         }
 
@@ -651,8 +658,8 @@ public sealed class GateReading(EventsDbContext database, StandAccess access, Ga
                 known?.Name,
                 known?.Fir,
                 board.Flights.Count,
-                board.WithoutGate,
-                board.WithWarnings,
+                board.WithoutGate.Count,
+                board.WithWarnings.Count,
                 board.Stands.Count,
                 GateSaving.ClosedKey(row, now) is null && await access.OnEventAsync(row, known?.Fir, EventsPermissions.GatesEdit))
             : null;
