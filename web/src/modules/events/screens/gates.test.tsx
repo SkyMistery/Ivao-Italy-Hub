@@ -292,7 +292,7 @@ describe('the gates of an airport', () => {
     await gates();
 
     const row = (await screen.findByText('TST101')).closest('tr')!;
-    expect(within(row).getByRole('cell', { name: '⚠ B1' })).toBeVisible();
+    expect(within(row).getByRole('cell', { name: '⚠\u00a0B1' })).toBeVisible();
     expect(row).toHaveTextContent('TST901 is on B1 too (17:30 – 18:15)');
     expect(within(row).getByRole('link', { name: 'Change' })).toHaveAttribute(
       'href',

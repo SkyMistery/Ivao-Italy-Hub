@@ -28,7 +28,7 @@ export function gateLines(
     }),
     flight: callsignOf(flight.callsign, t),
     // The sign beside the gate: on a phone the warnings themselves are further along the row.
-    place: `${flight.warnings.length > 0 ? '⚠ ' : ''}${flight.gate ?? ''}`,
+    place: `${flight.warnings.length > 0 ? '⚠\u00a0' : ''}${flight.gate ?? ''}`,
     movement: t(flight.isArrival ? 'events:gates.words.from' : 'events:gates.words.to', {
       icao: flight.otherIcao ?? '—',
     }),
