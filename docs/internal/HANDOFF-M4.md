@@ -432,6 +432,10 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
   - il numero in `events.staffQueue` si conta dove `StandAccess.OnEventAsync` dà `EventGates.Edit`.
 - **Che cosa serve alla 8.7**: l'ora in cui il pilota vede un gate si aggiunge in `GateInForce.Of`, nel ramo `GateReader.Pilot`, e
   `gatesVisibleHours` alle impostazioni. L'esportazione dà ancora `null` per gli slot privati (`BookingsExport.Flight`).
+  - ⚠️ Fino ad allora il pilota legge una correzione solo **sopra un gate del foglio**: se dopo la correzione qualcuno svuota lo stand nella
+    tabella, chi leggeva B14 non legge più niente. Con l'ora della 8.7 la condizione sul foglio cade.
+- **Lo slot sa del gate confermato**: `EventSlotDto.ConfirmedGate`, da `SlotGates.ConfirmedAsync`. Un gate nuovo rimanda `sheetGate`, quello del
+  foglio che chi scrive ha letto: la 8.6 scrive dal server, e non ne ha bisogno se legge e scrive nella stessa transazione.
 - ⚠️ **Chi ha solo `EventGates` non deve leggere chi ha prenotato**: `BoardFlight` ha la prenotazione intera e resta nel server; quello che esce è
   `GateFlightDto`. Un campo nuovo si aggiunge lì, e il test che cerca il VID nel JSON lo guarda.
 - ⚠️ Un volo fra due scali dell'evento sta su **due** elenchi, e il gate del foglio è solo quello dello scalo dello slot, la partenza.

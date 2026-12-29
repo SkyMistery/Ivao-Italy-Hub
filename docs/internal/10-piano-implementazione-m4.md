@@ -6397,3 +6397,20 @@ additiva. Nessun file del nucleo.
   `EventsActionsTests` (`canReadGates`), `EventsAtcTests` (il menu del capo di un FIR), `ErasureTests` (quattro colonne), `EventsRetentionTests` (i gate dati a una prenotazione).
 - **Visto e non toccato**: `OutboundLimitTests.ABodyThatHangsIsNoAnswer(AzureTranslator)` è rosso ogni tanto (due volte su cinque, atteso 1, avuto
   0), quando la macchina è carica; da solo è verde. La barra laterale sul telefono è di un'altra sessione (`fix/staff-on-a-phone`).
+- **Dopo la lettura del master** (29 dicembre 2026, `main` unito a `9de837c9`, con la #604):
+  1. **lo slot dice quando il suo stand non conta più**: la riga dello slot porta `confirmedGate`, dal server (`SlotGates.ConfirmedAsync`), una
+     colonna accanto allo stand e un avviso sopra il form. Prima chi scriveva B15 nella tabella non sapeva che tutti leggevano B14;
+  2. **il primo gate dato sopra uno del foglio dice quale ha letto** (`sheetGate`): se nel frattempo il foglio è cambiato, il salvataggio è
+     rifiutato (`events:errors.gateSheetChanged`), perché da lì in poi quello del foglio non conta. Due persone sullo stesso gate le ferma
+     già `row_version`. Il form si riapre se il foglio letto di nuovo è diverso;
+  3. **una chiusura sta al suo scalo**, qualunque cosa dica l'indirizzo;
+  4. **chi legge un evento solo** (un grant su una riga) è mandato alla pagina di quell'evento, e per gli altri alla sezione: `readsEvent`,
+     usato anche da `atcHome`, che aveva lo stesso difetto da prima;
+  5. **i numeri di un evento contano i voli**: uno fra due scali dell'evento è uno, e uno a ciascuno dei due scali;
+  6. **un rifiuto si legge**: una chiusura eliminata, uno scalo di un altro FIR e un evento non leggibile erano pagine bianche;
+  7. **una chiusura a cavallo della mezzanotte** dice i giorni anche nell'avviso;
+  8. **dopo un salvataggio** si rilegge anche il blocco `events.myEvents`;
+  9. **le parole che si confermano** prima di eliminare o sostituire gli slot liberi dicono che vanno via anche i gate, chiunque li abbia dati;
+  10. **i test che mancavano**: `gateOfAnotherFir`, `closureElsewhere`, il rifiuto preciso (e niente di cambiato) di un'eliminazione su un evento
+      annullato o finito, le query dell'elenco degli eventi, lo scalo cambiato dalla tendina, la chiusura con un altro scalo nell'indirizzo.
+- **Non coperto**: chi cambia lo stand nella tabella mentre un gate confermato c'è già lo scrive, e l'avviso lo dice; non è fermato.
