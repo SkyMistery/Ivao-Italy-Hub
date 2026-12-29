@@ -3,7 +3,7 @@ using IvaoHub.Core.Auth.Permissions;
 namespace IvaoHub.Modules.Events;
 
 /// <summary>
-/// The permissions of the events (design M4 §6.1, note 2026-09-29-chi-lavora-sugli-eventi): five areas, because every piece of
+/// The permissions of the events (design M4 §6.1, note 2026-09-29-chi-lavora-sugli-eventi): six areas, because every piece of
 /// the work that another department does is a row of its own, with an area of its own. All of them are held on a department —
 /// the base department of the module, which every event has — and who holds them is <c>division.json → positionGrants</c>
 /// (§6.2), never this file.
@@ -29,6 +29,12 @@ public static class EventsPermissions
 
     /// <summary>The reports of support of the members who took part.</summary>
     public const string ReportsArea = "EventReports";
+
+    /// <summary>
+    /// The stands of the airports, and who gets which at an event (design of phase 8, §4): an area of its own, because whoever assigns the
+    /// gates does not write the slots nor read who booked them. Its rows say their FIR, so the staff of a FIR hold it on their airports.
+    /// </summary>
+    public const string GatesArea = "EventGates";
 
     /// <summary>The events in the back office, drafts and past ones included, and their statistics.</summary>
     public const string View = "Events.View";
@@ -68,6 +74,12 @@ public static class EventsPermissions
     /// <summary>Validating a report of support: never one's own.</summary>
     public const string ReportsEdit = "EventReports.Edit";
 
+    /// <summary>The stands of the airports with their rules, and the sizes of the aircraft.</summary>
+    public const string GatesView = "EventGates.View";
+
+    /// <summary>Writing the stands and their rules, by hand, from a table or from their source; the sizes of the aircraft.</summary>
+    public const string GatesEdit = "EventGates.Edit";
+
     public static readonly IReadOnlyList<PermissionDescriptor> All =
     [
         new(View, IsGlobal: false),
@@ -82,5 +94,7 @@ public static class EventsPermissions
         new(AtcEdit, IsGlobal: false, DeniedToStakeholder: true),
         new(ReportsView, IsGlobal: false),
         new(ReportsEdit, IsGlobal: false, DeniedToStakeholder: true),
+        new(GatesView, IsGlobal: false),
+        new(GatesEdit, IsGlobal: false),
     ];
 }

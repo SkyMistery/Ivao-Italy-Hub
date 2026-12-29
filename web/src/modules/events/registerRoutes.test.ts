@@ -55,3 +55,24 @@ test('the page of an event still opens to a grant on that event', () => {
   expect(page).toBeDefined();
   expect(opensStaffRoute(holding(held('Events.View', 'events:event:42')), page!)).toBe(true);
 });
+
+test('the stands of the airports open to no grant on one event (8.3)', () => {
+  const stands = registry.routes.filter((route) => route.path.startsWith('/staff/events/stands'));
+
+  expect(stands.map((route) => route.path)).toEqual([
+    '/staff/events/stands',
+    '/staff/events/stands/source',
+    '/staff/events/stands/table',
+    '/staff/events/stands/aircraft/$id',
+    '/staff/events/stands/$id',
+  ]);
+  const oneEvent = holding(
+    held('EventGates.View', 'events:event:42'),
+    held('EventGates.Edit', 'events:event:42'),
+  );
+  const everywhere = holding(held('EventGates.View'), held('EventGates.Edit'));
+  for (const route of stands) {
+    expect(opensStaffRoute(oneEvent, route)).toBe(false);
+    expect(opensStaffRoute(everywhere, route)).toBe(true);
+  }
+});

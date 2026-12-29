@@ -19,6 +19,7 @@ using IvaoHub.Modules.Events.Registrations;
 using IvaoHub.Modules.Events.Reports;
 using IvaoHub.Modules.Events.Settings;
 using IvaoHub.Modules.Events.Staff;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +31,7 @@ namespace IvaoHub.Modules.Events;
 /// <summary>
 /// The events of the division (M4): the section "Events" of the site and of the back office, which takes over from the booking
 /// system of today and is designed in <c>docs/internal/09-design-m4.md</c>. E2 is its skeleton: the context with the event whole
-/// and its airports, the catalogue of the five areas, the settings of M4a and the section of the back office that holds them;
+/// and its airports, the catalogue of its areas, the settings of M4a and the section of the back office that holds them;
 /// E3a the event in the staff's back office: its list with the views of its state, its page — the generated form with the
 /// switches its kind presets, the description, the banner — its airports with their capacity, and cancelling and deleting it;
 /// E3b its life: publishing it, its calendar entry, its line in the search and its files, and the job that projects it again when
@@ -51,7 +52,8 @@ namespace IvaoHub.Modules.Events;
 /// activities, and the short retention of the registrations, <c>events-retention</c>; E13a the checks after an event — <c>events-after</c>
 /// finds the bookings flown, the shifts attended or a no-show to propose, and counts who flew without booking — and its statistics, with
 /// «Recalculate» for the staff; E13b the staff's decisions on the no-shows, the registers of the controllers and of the pilots, the limits of
-/// whoever books and does not fly, and the block of the staff's queue.
+/// whoever books and does not fly, and the block of the staff's queue; 8.3 the stands of the airports, which the staff of a FIR write on their
+/// FIR — updated from their source, or from a table —, and the sizes of the aircraft.
 /// <para>It does not belong to a department (note 2026-09-13-moduli-non-subordinati-ai-dipartimenti): every event has a base
 /// department, <c>division.json → modules.events.baseDepartment</c>, and who does what is the grants of <c>positionGrants</c>,
 /// never a rule written here. Nor does it know the network, the kinds of event of a division or its airports: the kinds are
@@ -67,7 +69,7 @@ public sealed class EventsModule : ModuleBase
 
     /// <summary>
     /// The staff's side: the events (E3a), the ATC of the events with a roster (E11a) — for whoever writes the positions without reading
-    /// the events, the staff of a FIR —, the registers of the controllers and of the pilots (E13b), and the settings (E2).
+    /// the events, the staff of a FIR —, the registers of the controllers and of the pilots (E13b), the stands of the airports (8.3), and the settings (E2).
     /// </summary>
     public override IReadOnlyList<NavItemDescriptor> StaffNavigation =>
     [
@@ -76,6 +78,8 @@ public sealed class EventsModule : ModuleBase
         // The registers count the whole division: offered only to whoever holds their permission without a resource scope (E10u, #283).
         new NavItemDescriptor("events:nav.controllers", "/staff/events/controllers", EventsPermissions.AtcView, Unscoped: true),
         new NavItemDescriptor("events:nav.pilots", "/staff/events/pilots", EventsPermissions.BookingsView, Unscoped: true),
+        // The stands are of the airports and not of an event: a grant on one event does not reach them (design of phase 8, §4).
+        new NavItemDescriptor("events:nav.stands", "/staff/events/stands", EventsPermissions.GatesView, Unscoped: true),
         new NavItemDescriptor("events:nav.settings", "/staff/events/settings", EventsPermissions.ManageSettings),
     ];
 
@@ -251,6 +255,12 @@ public sealed class EventsModule : ModuleBase
         services.AddScoped<ReportDecisions>();
         services.AddScoped<ReportAwards>();
 
+        // The stands of the airports (8.3): who writes which, the update from their source, the table, and how large an aircraft is.
+        services.AddScoped<StandAccess>();
+        services.AddScoped<StandUpdating>();
+        services.AddScoped<StandLoading>();
+        services.AddScoped<AircraftSizing>();
+
         // The digest of the reports waiting (E14b): events-digest once a day at 07:15 in the division's zone, the morning of whoever reads it,
         // which the trigger says.
         services.AddScoped<ReportsDigestJob>();
@@ -289,5 +299,7 @@ public sealed class EventsModule : ModuleBase
         endpoints.MapStatsEndpoints();
         endpoints.MapRegisterEndpoints();
         endpoints.MapReportEndpoints();
+        endpoints.MapStandEndpoints();
+        endpoints.MapAircraftSizeEndpoints();
     }
 }

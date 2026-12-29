@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { NEW_ROW_VERSION } from '../../shared/api/rowVersion';
-import { localized, type ChoiceOption } from '../../shared/forms';
+import { localized, type ChoiceOption, type Suggestion } from '../../shared/forms';
 import { listSearchSchema } from '../../shared/list';
 import { CALENDAR_SCREEN_VIEWS } from '../../shared/ui';
 
@@ -1005,3 +1005,110 @@ export function reportDecisionSchema(allowed: readonly ReportDecisionValue[]) {
 }
 
 export type ReportDecisionFormValues = z.output<ReturnType<typeof reportDecisionSchema>>;
+
+// ---- the stands of the airports (8.3) ----------------------------------------------------------------
+
+/** The sizes of a stand and of an aircraft (`StandSize`): the code letters of aerodromes, by wingspan. */
+export const STAND_SIZES = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+
+/** What a stand is used for (`StandUse`). */
+export const STAND_USES = ['Airline', 'Cargo', 'GeneralAviation', 'Other'] as const;
+
+/** The value of the size filter for the stands nobody gave a size (`StandEndpoints.NoSize`). */
+export const NO_SIZE = 'none';
+
+/** The columns of the table of the stands (`StandColumns`), in the order the downloaded table has them; only the name is required. */
+export const STAND_COLUMNS = [
+  'name',
+  'size',
+  'use',
+  'airlines',
+  'excludes',
+  'closed',
+  'note',
+  'latitude',
+  'longitude',
+] as const;
+
+/** The page of the stands: the five of every list, the airport and the size as filters, and the tab of the aircraft. */
+export const standsSearchSchema = listSearchSchema.extend({
+  tab: z.enum(['stands', 'aircraft']).optional().catch(undefined),
+  airport: z.string().optional().catch(undefined),
+  size: z
+    .enum([NO_SIZE, ...STAND_SIZES])
+    .optional()
+    .catch(undefined),
+});
+
+export type StandsSearch = z.output<typeof standsSearchSchema>;
+
+/** The pages about the stands of one airport carry it in their address. */
+export const standAirportSearchSchema = z.object({ airport: z.string().optional().catch(undefined) });
+
+/** The airport a page is about, chosen among the ones the hub knows; the page follows it as it is chosen. */
+export function standAirportSchema(airports: readonly Suggestion[]) {
+  return z.object({ airport: z.string().meta({ suggestions: airports, suggestionsOnly: true }) });
+}
+
+/**
+ * A stand, mirroring `AirportStandWriteDto`. The airport and the name are chosen once: on a stand that exists they are drawn and not
+ * written in. The position of a stand of the source is the source's, drawn the same way. The two lists are written as the table writes
+ * them. Every rule is the server's.
+ */
+export function standSchema(
+  airports: readonly Suggestion[],
+  { isNew, fromSource }: { isNew: boolean; fromSource: boolean },
+) {
+  return z.object({
+    airportIcao: isNew
+      ? z.string().meta({ suggestions: airports, suggestionsOnly: true })
+      : z.string().meta({ disabled: true }),
+    name: z.string().meta({ disabled: !isNew }),
+    size: z.enum(STAND_SIZES).optional(),
+    use: z.enum(STAND_USES).optional(),
+    airlines: z.string(),
+    excludes: z.string(),
+    closed: z.boolean(),
+    note: z.string().meta({ multiline: true }),
+    latitude: z.number().optional().meta({ disabled: fromSource }),
+    longitude: z.number().optional().meta({ disabled: fromSource }),
+    rowVersion: z.string().meta({ hidden: true }),
+  });
+}
+
+export type StandFormValues = z.output<ReturnType<typeof standSchema>>;
+
+export function emptyStand(airportIcao: string): StandFormValues {
+  return {
+    airportIcao,
+    name: '',
+    airlines: '',
+    excludes: '',
+    closed: false,
+    note: '',
+    rowVersion: NEW_ROW_VERSION,
+  };
+}
+
+/** The table of the stands pasted back, and whether a name the airport does not have is a new stand or a mistake. */
+export const standLoadSchema = z.object({
+  text: z.string().meta({ multiline: true }),
+  addNew: z.boolean(),
+});
+
+export type StandLoadFormValues = z.output<typeof standLoadSchema>;
+
+/** The size of an aircraft type, where the estimate is wrong, mirroring `AircraftSizeWriteDto`. */
+export function aircraftSizeSchema(types: readonly Suggestion[]) {
+  return z.object({
+    aircraftIcao: z.string().meta({ suggestions: types, suggestionsOnly: true }),
+    size: z.enum(STAND_SIZES).optional(),
+    rowVersion: z.string().meta({ hidden: true }),
+  });
+}
+
+export type AircraftSizeFormValues = z.output<ReturnType<typeof aircraftSizeSchema>>;
+
+export function emptyAircraftSize(): AircraftSizeFormValues {
+  return { aircraftIcao: '', rowVersion: NEW_ROW_VERSION };
+}

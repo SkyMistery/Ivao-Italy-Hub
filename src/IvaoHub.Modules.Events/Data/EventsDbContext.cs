@@ -71,6 +71,12 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
     /// <summary>The seats the members took in the activities' turns (E17).</summary>
     public DbSet<EventActivitySeat> Seats => Set<EventActivitySeat>();
 
+    /// <summary>The stands of the airports (phase 8.3).</summary>
+    public DbSet<AirportStand> Stands => Set<AirportStand>();
+
+    /// <summary>The sizes of the aircraft the estimate gets wrong (phase 8.3).</summary>
+    public DbSet<AircraftSize> AircraftSizes => Set<AircraftSize>();
+
     /// <summary>The enums of the events are stored as text, like the core's: readable without the code next to them.</summary>
     protected override void ConfigureModuleConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -87,6 +93,8 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
         configurationBuilder.Properties<ReportState>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<ReportVerification>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<AwardCriterion>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<StandSize>().HaveConversion<string>().HaveMaxLength(1);
+        configurationBuilder.Properties<StandUse>().HaveConversion<string>().HaveMaxLength(16);
     }
 
     protected override void ConfigureModel(ModelBuilder modelBuilder)
@@ -427,6 +435,36 @@ public sealed class EventsDbContext(DbContextOptions<EventsDbContext> options, I
 
             // A member's seats of every event: their own page.
             seat.HasIndex(row => row.Vid);
+        });
+
+        modelBuilder.Entity<AirportStand>(stand =>
+        {
+            stand.ToTable("evt_stands");
+            stand.HasKey(row => row.Id);
+            stand.Ignore(row => row.Airlines);
+            stand.Ignore(row => row.Excludes);
+            stand.Property(row => row.AirportIcao).HasMaxLength(4).IsRequired();
+            stand.Property(row => row.Name).HasMaxLength(AirportStand.MaxNameLength).IsRequired();
+            stand.Property(row => row.Fir).HasMaxLength(8);
+            stand.Property(row => row.AirlinesJson).HasColumnType("json").IsRequired();
+            stand.Property(row => row.ExcludesJson).HasColumnType("json").IsRequired();
+            stand.Property(row => row.Note).HasMaxLength(AirportStand.MaxNoteLength);
+            stand.HasRowVersion(row => row.RowVersion);
+
+            // A name is in an airport once: two updates of the same airport in the same moment meet here, and the second is told to look
+            // again. It is also the index the list reads the stands of an airport by.
+            stand.HasIndex(row => new { row.AirportIcao, row.Name }).IsUnique();
+        });
+
+        modelBuilder.Entity<AircraftSize>(size =>
+        {
+            size.ToTable("evt_aircraft_sizes");
+            size.HasKey(row => row.Id);
+            size.Property(row => row.AircraftIcao).HasMaxLength(4).IsRequired();
+            size.HasRowVersion(row => row.RowVersion);
+
+            // One size per type.
+            size.HasIndex(row => row.AircraftIcao).IsUnique();
         });
     }
 }

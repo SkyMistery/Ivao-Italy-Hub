@@ -6,7 +6,11 @@
 > ottiene una decisione — sono in `CLAUDE.md` §0 e in `10-piano-implementazione-m4.md`, «Regole di tutte le fasi», e non si
 > ripetono qui.
 
-**Ultimo aggiornamento:** 26 dicembre 2026 — **fase 8.1**, l'elenco degli eventi (design `15-design-fase-8.md` §7), sul branch
+**Ultimo aggiornamento:** 28 dicembre 2026 — **fase 8.3**, i parcheggi degli aeroporti (design `15-design-fase-8.md` §2–§4, §6), sul branch
+`m4/8.3-stands` da `main` a `19c96edb`. Migrazione `AddStands`; nessuna nota nuova, nessun file del nucleo; `config/division.json` cambia, e
+una consegna deve portarlo («Che cosa ha lasciato la 8.3», sotto).
+
+**L'aggiornamento della 8.1:** 26 dicembre 2026 — **fase 8.1**, l'elenco degli eventi (design `15-design-fase-8.md` §7), sul branch
 `m4/8.1-events-list` da `main` a `7333da6b`. Nessuna nota nuova, nessuna migrazione, nessun file del nucleo («Che cosa ha lasciato la 8.1»,
 sotto).
 
@@ -397,6 +401,29 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
 ## Lo stato
 
 *(Qui, in cima, il paragrafo «Che cosa ha lasciato <fase>» di ogni fase chiusa, la più recente per prima.)*
+
+### Che cosa ha lasciato la 8.3 (28 dicembre 2026, branch `m4/8.3-stands`)
+
+- **Che cosa c'è** (il dettaglio in `10`, «La fase 8», 8.3):
+  - **l'area `EventGates`** (`View`, `Edit`), con i suoi quattro grant in `division.json`: l'ED ovunque, lo staff di un FIR sugli aeroporti del
+    suo. ⚠️ Una consegna senza il `division.json` nuovo dà la pagina solo a chi ha tutto;
+  - **`evt_stands`** (`AirportStand`, `IHasFir`) ed **`evt_aircraft_sizes`** (`AircraftSize`), migrazione `AddStands`;
+  - **`/staff/events/stands`**: l'elenco, un parcheggio, «Aggiorna dal sector», la tabella, le dimensioni degli aerei;
+  - **gli endpoint** `/api/events/stands`, `/api/events/aircraft-sizes` (dal motore) e `/api/events/stand-airports` (gli aeroporti, la fonte, la
+    tabella).
+- **Che cosa deve sapere la 8.4**:
+  - **la dimensione di un aereo** si chiede ad `AircraftSizing.OfAsync`, che dice anche se è una stima: chi la mostra lo dice. Un tipo senza
+    categoria di scia non c'è nella risposta. `StandSize` è in ordine: un aereo ci sta se la sua lettera non supera quella del parcheggio;
+  - **`Excludes` si legge nei due versi**: lo staff lo scrive su uno solo;
+  - **un parcheggio senza dimensione** ha `Size` nullo, e non si propone mai; uno sparito dalla fonte ha `SourceMissingSince` e resta usabile;
+    `Closed` è «chiuso sempre», non la chiusura di una serata;
+  - **il nome** è al più 32 caratteri, come `evt_slots.stand`; l'ordine in cui si leggono è `StandValues.InOrder` (2 prima di 10);
+  - **un permesso su un aeroporto prima della riga** si chiede a `StandAccess`, che interroga l'unico handler; nessuna regola scritta a mano;
+  - **una tabella incollata** si legge con `Staff/PastedTable`, e i suoi rifiuti si disegnano con `screens/SheetProblems`.
+- ⚠️ **Nessun test chiama la fonte vera**: `config/division.json` ha l'indirizzo su GitHub e il banco lo usa. I test d'integrazione hanno una
+  fonte inventata (`IStandSource` sostituito); una spec del banco che preme «Aggiorna» risponde lei alle due chiamate, con `page.route`.
+- ⚠️ `EventStand…` sono i nomi delle rotte nel contratto, `AirportStand` l'entità: non è figlia di un evento, e un grant su un evento non la
+  raggiunge.
 
 ### Che cosa ha lasciato la 8.1 (26 dicembre 2026, branch `m4/8.1-events-list`)
 
