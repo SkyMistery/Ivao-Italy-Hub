@@ -130,11 +130,15 @@ public sealed class EventsSettingsTests
     }
 
     [Fact]
-    public void FiveAreasAndThreePermissionsDeniedToWhoeverARowIsAbout()
+    public void SixAreasAndThreePermissionsDeniedToWhoeverARowIsAbout()
     {
-        Assert.Equal(12, EventsPermissions.All.DistinctBy(permission => permission.Name).Count());
+        Assert.Equal(14, EventsPermissions.All.DistinctBy(permission => permission.Name).Count());
 
-        string[] areas = [EventsPermissions.Area, EventsPermissions.RoutesArea, EventsPermissions.BookingsArea, EventsPermissions.AtcArea, EventsPermissions.ReportsArea];
+        string[] areas =
+        [
+            EventsPermissions.Area, EventsPermissions.RoutesArea, EventsPermissions.BookingsArea, EventsPermissions.AtcArea,
+            EventsPermissions.ReportsArea, EventsPermissions.GatesArea,
+        ];
         Assert.All(EventsPermissions.All, permission =>
         {
             Assert.Contains(permission.Name[..permission.Name.IndexOf('.', StringComparison.Ordinal)], areas);

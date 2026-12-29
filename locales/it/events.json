@@ -6,7 +6,8 @@
     "settings": "Impostazioni degli eventi",
     "atc": "ATC degli eventi",
     "controllers": "Registro dei controllori",
-    "pilots": "Registro dei piloti"
+    "pilots": "Registro dei piloti",
+    "stands": "Parcheggi degli aeroporti"
   },
   "search": {
     "kinds": {
@@ -1109,7 +1110,24 @@
     "awardRulesTooMany": "Un evento ha al più 50 regole di award.",
     "awardRuleInPerson": "Un evento in presenza non prende PIREP di supporto, quindi nemmeno regole di award.",
     "awardRulePositionType": "La divisione non ha postazioni di questo tipo.",
-    "reportAwardAssigned": "Da questo PIREP è stato assegnato un award: la sua decisione non cambia più."
+    "reportAwardAssigned": "Da questo PIREP è stato assegnato un award: la sua decisione non cambia più.",
+    "standNameFormat": "Un nome di parcheggio ha lettere, cifre e segni semplici, senza accenti, virgole, punti e virgola o barre verticali.",
+    "standTwice": "Questo aeroporto ha già un parcheggio con questo nome.",
+    "standNotThere": "L'aeroporto non ha questo parcheggio. Se è nuovo, accendi «Aggiungi i parcheggi che non ci sono».",
+    "standTwiceInTable": "La tabella ha già una riga per questo parcheggio.",
+    "standSize": "La dimensione è una lettera da A a F.",
+    "standUse": "L'uso è airline, cargo, general_aviation o other.",
+    "standAirlines": "Una compagnia è il suo codice ICAO di tre lettere.",
+    "standAirlinesTooMany": "Al massimo cinquanta compagnie.",
+    "standExcludesItself": "Un parcheggio non è incompatibile con sé stesso.",
+    "standExcludesUnknown": "Uno di questi parcheggi non c'è in questo aeroporto.",
+    "standExcludesTooMany": "Al massimo venti parcheggi incompatibili.",
+    "standClosed": "Scrivi yes o no, o lascia vuoto.",
+    "standPosition": "Questa non è una posizione. In gradi decimali: N45.123456 per la latitudine, E9.123456 per la longitudine.",
+    "standHalfPosition": "Una posizione ha sia la latitudine sia la longitudine.",
+    "standPositionOfSource": "La posizione di questo parcheggio viene dal sector: lascia vuota la cella.",
+    "standSourceChanged": "Dal momento della lettura qualcosa è cambiato: leggi di nuovo il sector.",
+    "aircraftSizeTwice": "Questo tipo di aereo ha già la sua dimensione."
   },
   "questions": {
     "title": "Domande",
@@ -1727,5 +1745,204 @@
   },
   "awards": {
     "ruleMet": "{{event}}: {{criterion}}"
+  },
+  "stands": {
+    "title": "Parcheggi degli aeroporti",
+    "description": "I parcheggi di ogni aeroporto, con la dimensione e le regole che servono per assegnare i gate degli eventi.",
+    "tabs": {
+      "stands": "Parcheggi",
+      "aircraft": "Dimensioni degli aerei"
+    },
+    "create": "Nuovo parcheggio",
+    "view": "Vedi",
+    "empty": "Qui compariranno i parcheggi: scegli «Aggiorna dal sector» per prendere quelli di un aeroporto.",
+    "emptyNoSource": "Qui compariranno i parcheggi: si incollano da una tabella o si creano uno per uno.",
+    "emptyHere": "Nessun parcheggio con questi filtri.",
+    "filters": {
+      "airport": "Aeroporto",
+      "anyAirport": "Tutti gli aeroporti",
+      "airportOption": "{{icao}} · {{name}} ({{stands}})",
+      "airportOptionNoSize": "{{icao}} · {{name}} ({{stands}}, {{withoutSize}} senza dimensione)",
+      "size": "Dimensione",
+      "anySize": "Tutte",
+      "noSize": "Senza dimensione"
+    },
+    "fields": {
+      "airport": "Aeroporto",
+      "airportIcao": "Aeroporto",
+      "name": "Parcheggio",
+      "size": "Dimensione",
+      "use": "Uso",
+      "airlines": "Compagnie",
+      "excludes": "Incompatibile con",
+      "state": "Stato",
+      "origin": "Origine",
+      "fir": "FIR",
+      "closed": "Chiuso",
+      "note": "Nota per lo staff",
+      "latitude": "Latitudine",
+      "longitude": "Longitudine"
+    },
+    "options": {
+      "size": {
+        "A": "A · apertura alare sotto i 15 m",
+        "B": "B · sotto i 24 m",
+        "C": "C · sotto i 36 m",
+        "D": "D · sotto i 52 m",
+        "E": "E · sotto i 65 m",
+        "F": "F · sotto gli 80 m"
+      },
+      "use": {
+        "Airline": "Linea",
+        "Cargo": "Cargo",
+        "GeneralAviation": "Aviazione generale",
+        "Other": "Altro"
+      },
+      "state": {
+        "Open": "Aperto",
+        "Closed": "Chiuso"
+      },
+      "origin": {
+        "Source": "Sector",
+        "SourceGone": "Non più nel sector",
+        "ByHand": "A mano"
+      }
+    },
+    "hints": {
+      "airport": "Il codice ICAO, o una parte del nome.",
+      "airportIcao": "Il codice ICAO, o una parte del nome. Dopo la creazione non si cambia.",
+      "name": "Com'è scritto sulle carte: 101, B12. Dopo la creazione non si cambia.",
+      "size": "L'aereo più grande che ci sta, per apertura alare. Un parcheggio senza dimensione non sarà mai proposto.",
+      "airlines": "I codici ICAO di tre lettere delle compagnie che lo usano di solito, separati da virgole.",
+      "excludes": "I parcheggi dello stesso aeroporto che non si usano insieme a questo, separati da virgole. Basta scriverlo su uno dei due.",
+      "closed": "Chiuso sempre, non per una sola serata.",
+      "latitude": "In gradi decimali, il nord positivo.",
+      "longitude": "In gradi decimali, l'est positivo."
+    },
+    "delete": {
+      "title": "Eliminare questo parcheggio?",
+      "description": "Il parcheggio e le sue regole vanno via, anche dalle incompatibilità degli altri.",
+      "fromSource": "Il parcheggio e le sue regole vanno via. Il sector ce l'ha ancora: il prossimo aggiornamento lo rimette, senza regole. Per non usarlo più, segnalo come chiuso."
+    },
+    "fromSource": "Questo parcheggio viene dal sector: la sua posizione non si scrive a mano.",
+    "goneFromSource": "Il sector non ha più questo parcheggio. Resta qui con le sue regole finché qualcuno non lo elimina.",
+    "airportOfFir": "{{icao}}, {{name}} · FIR {{fir}}",
+    "airportWithoutFir": "{{icao}}, {{name}} · nessun FIR",
+    "noFir": "IVAO non dice a quale FIR appartiene {{icao}}: i suoi parcheggi li scrive il dipartimento eventi, non lo staff di un FIR.",
+    "movedFir": "IVAO ha spostato {{icao}} in un altro FIR, e i suoi parcheggi portano ancora quello di prima. Li porta a quello di adesso il dipartimento eventi, con un aggiornamento dal sector o con una tabella.",
+    "otherFir": "{{icao}} è nel FIR {{fir}}: i suoi parcheggi li scrivono lo staff di quel FIR e il dipartimento eventi.",
+    "source": {
+      "open": "Aggiorna dal sector",
+      "title": "Aggiorna dal sector",
+      "description": "Prende i parcheggi di un aeroporto dal sector della divisione. Prima vedi che cosa cambierebbe, poi confermi.",
+      "read": "Leggi il sector",
+      "readAgain": "Leggi di nuovo",
+      "confirm": "Conferma l'aggiornamento",
+      "keeps": "Cambiano solo le posizioni e i segni del sector. Dimensioni, uso, compagnie, incompatibilità, chiusure e note restano come sono.",
+      "upToDate": "Niente da aggiornare: i parcheggi sono già quelli del sector.",
+      "nothingUsable": "Il file c'è, ma nessuna riga dà un parcheggio: non cambia niente.",
+      "changed": "Dal momento della lettura qualcosa è cambiato, e non è stato scritto niente. Leggi di nuovo il sector.",
+      "done": "I parcheggi di {{icao}} sono aggiornati.",
+      "doneNext": "Quelli nuovi non hanno ancora una dimensione.",
+      "toList": "Vai ai parcheggi",
+      "movedBy": "{{name}} ({{metres}} m)",
+      "unchanged_one": "Uno resta com'è.",
+      "unchanged_other": "{{count}} restano come sono.",
+      "alreadyGone_one": "Uno era già segnato come non più nel sector.",
+      "alreadyGone_other": "{{count}} erano già segnati come non più nel sector.",
+      "firChanged_one": "Uno passa al FIR che l'aeroporto ha adesso.",
+      "firChanged_other": "{{count}} passano al FIR che l'aeroporto ha adesso.",
+      "groups": {
+        "added": "Nuovi: {{count}}",
+        "addedHint": "Entrano senza dimensione e senza regole.",
+        "recognised": "Scritti a mano, e presenti nel sector: {{count}}",
+        "recognisedHint": "Prendono la posizione del sector e tengono le loro regole.",
+        "returned": "Di nuovo nel sector: {{count}}",
+        "returnedHint": "Non sono più segnati come mancanti.",
+        "moved": "Spostati: {{count}}",
+        "movedHint": "Cambia la posizione, di quanto dice il numero fra parentesi.",
+        "gone": "Non più nel sector: {{count}}",
+        "goneHint": "Restano con le loro regole, segnati."
+      },
+      "leftOut_one": "Una riga lasciata fuori",
+      "leftOut_other": "Righe lasciate fuori: {{count}}",
+      "leftOutHint": "Si correggono nel sector, non qui.",
+      "line": "Riga {{line}}:",
+      "reasons": {
+        "NotAStand": "non è la riga di un parcheggio.",
+        "NoName": "il nome è vuoto.",
+        "OtherAirport": "porta il codice di un altro aeroporto.",
+        "BadPosition": "la posizione non si legge.",
+        "RepeatedName": "il nome c'è già in una riga più su.",
+        "NameTooLong": "il nome è più lungo di 32 caratteri.",
+        "NameNotUsable": "il nome ha un segno che l'hub non accetta."
+      },
+      "outcomes": {
+        "Empty": "Il sector ha il file di questo aeroporto, ma è vuoto. Non cambia niente.",
+        "NoFile": "Il sector non ha un file per questo aeroporto. I parcheggi si scrivono a mano o da una tabella.",
+        "NotReachable": "Il sector non risponde. Non cambia niente: riprova fra poco.",
+        "TooLarge": "Il file di questo aeroporto è troppo grande per essere un elenco di parcheggi, e non è stato letto.",
+        "NoSource": "La divisione non ha indicato un sector. I parcheggi si scrivono a mano o da una tabella.",
+        "NotAnAirport": "Questo non è il codice di un aeroporto."
+      }
+    },
+    "table": {
+      "open": "Tabella",
+      "title": "La tabella dei parcheggi",
+      "description": "Molti parcheggi insieme: scarica la tabella di un aeroporto, correggila in un foglio di calcolo e incollala qui. Tutto, o niente.",
+      "download": "Scarica la tabella",
+      "downloadHint": "Scaricala poco prima di correggerla: quello che incolli prende il posto di quello che c'è.",
+      "help": "La prima riga è l'intestazione, con questi nomi, in qualunque ordine. Serve solo name: una colonna lasciata fuori non cambia niente, una cella vuota svuota. Un parcheggio che non è nella tabella resta com'è.",
+      "cells": {
+        "size": "size: una lettera da A a F.",
+        "use": "use: airline, cargo, general_aviation o other.",
+        "lists": "airlines ed excludes: i codici delle compagnie e i nomi dei parcheggi incompatibili, separati da | o da virgole.",
+        "closed": "closed: yes, no o vuoto.",
+        "position": "latitude e longitude: N45.123456 ed E9.123456. Per un parcheggio che viene dal sector restano vuote."
+      },
+      "file": "Oppure scegli il file corretto (Excel, ODS o CSV)",
+      "notMade": "Il file non si è potuto preparare. Ricarica la pagina e riprova.",
+      "unreadable": "Questo file non si legge. Copia le righe dal foglio di calcolo e incollale.",
+      "submit": "Carica",
+      "toList": "Torna ai parcheggi",
+      "done": "Tabella caricata. Aggiunti: {{added}}; cambiati: {{changed}}; già così: {{unchanged}}.",
+      "fields": {
+        "text": "La tabella",
+        "addNew": "Aggiungi i parcheggi che non ci sono"
+      },
+      "hints": {
+        "text": "Le righe copiate dal foglio di calcolo, prima l'intestazione.",
+        "addNew": "Se è spento, un nome che l'aeroporto non ha è un errore sulla sua riga."
+      }
+    }
+  },
+  "aircraftSizes": {
+    "create": "Nuova dimensione",
+    "estimated": "L'hub non conosce l'apertura alare degli aerei: stima la dimensione dalla categoria di scia (L → B, M → C, H → E, J → F). Qui si correggono i tipi per cui la stima è sbagliata; per tutti gli altri vale la stima.",
+    "empty": "Nessuna correzione: per ogni tipo vale la stima.",
+    "wouldBe": "Senza questa riga la dimensione stimata sarebbe {{size}}.",
+    "fields": {
+      "aircraftIcao": "Tipo di aereo",
+      "size": "Dimensione",
+      "estimate": "Stima dalla scia"
+    },
+    "options": {
+      "size": {
+        "A": "A · apertura alare sotto i 15 m",
+        "B": "B · sotto i 24 m",
+        "C": "C · sotto i 36 m",
+        "D": "D · sotto i 52 m",
+        "E": "E · sotto i 65 m",
+        "F": "F · sotto gli 80 m"
+      }
+    },
+    "hints": {
+      "aircraftIcao": "Il codice ICAO, o una parte del nome.",
+      "size": "Per apertura alare."
+    },
+    "delete": {
+      "title": "Eliminare questa dimensione?",
+      "description": "Per questo tipo torna a valere la stima dalla categoria di scia."
+    }
   }
 }

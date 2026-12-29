@@ -6273,3 +6273,68 @@ nucleo, nessuna nota nuova.
   `schemas.test.ts` e la smoke `events-public.spec.ts` (le due schede, il link di prima, il telefono a 375 pixel). I comandi con i loro numeri
   stanno nella PR.
 - **Visto e non toccato**: col tema scuro l'interruttore spento di Atmosphere si vede appena, qui come negli altri form.
+
+### 8.3 — I parcheggi degli aeroporti
+
+Design 15 §2.2–§2.4, §3 (solo `evt_stands` ed `evt_aircraft_sizes`), §4, §6 (solo `/staff/events/stands`), §8–§11; note
+`2026-12-26-i-parcheggi-dal-sector-file` e `2026-12-26-chi-assegna-i-gate-e-dove-stanno`. Branch `m4/8.3-stands`, da `main` a `19c96edb`.
+Migrazione `AddStands`, additiva. Nessun file del nucleo, nessuna nota nuova.
+
+**Com'è andata** (28 dicembre 2026):
+
+- **Il server** (`src/IvaoHub.Modules.Events/Stands/`): `AirportStand` e `AircraftSize` dal motore CRUD; `StandUpdating` (l'aggiornamento
+  dalla fonte), `StandLoading` (la tabella), `StandAccess` (che cosa può chi legge su un aeroporto, chiesto all'unico handler su un parcheggio
+  come sarebbe), `AircraftSizing` (la dimensione di un aereo: quella dello staff, o la stima, e dice quale). Il lettore della tabella
+  incollata è diventato uno per slot e parcheggi, `Staff/PastedTable.cs`; `SlotSheet` ne è un involucro e i suoi test non cambiano.
+- **La schermata** (`screens/stands.tsx`, `standSource.tsx`, `standTable.tsx`, `aircraftSizes.tsx`): l'elenco con i filtri, e tre pagine su un
+  aeroporto solo, che sta nell'indirizzo.
+- **Le lettere A–F**, che il design lasciava da ricontrollare (§13): lette in **EASA CS-ADR-DSN Issue 7** (ED Decision 2025/004/R), CS
+  ADR-DSN.A.005, tabella A-1: sotto i 15, 24, 36, 52, 65 e 80 m. La lettera dipende **solo dall'apertura alare**; nell'Issue 4 contava anche
+  la carreggiata del carrello. La pagina di SKYbrary ha risposto 403.
+- **Le scelte che il design non diceva**, della sessione:
+  1. **Il nome** ha al più 32 caratteri, quanti ne tiene `evt_slots.stand`, ed è ASCII senza `, ; |`, i segni degli elenchi. Un nome della
+     fonte che non ci sta è **lasciato fuori con il suo motivo**, come ogni altra riga; il più lungo oggi ne ha nove;
+  2. **la conferma rimanda l'impronta** di quello che si è visto. Il server rilegge la fonte: se è cambiata, o se qualcuno ha già
+     confermato, risponde 409 e non scrive niente;
+  3. **una fonte che non dà neanche un parcheggio non cambia niente**: un file tutto sbagliato segnerebbe come sparito un aeroporto intero;
+  4. **un parcheggio scritto a mano che la fonte ha** diventa suo: prende la posizione e tiene le regole. Sono un gruppo a parte;
+  5. **«spostato» vuol dire di almeno un decimo di metro** (sei decimali di grado), e la pagina dice di quanti metri;
+  6. **la tabella si scarica in XLSX e non in CSV**, con le celle di testo: un foglio di calcolo italiano fa di `12.345678` dodici
+     milioni, e di `01` fa `1` (26 nomi veri cominciano con zero). Il server dice le celle, il browser fa il foglio con SheetJS, che c'era già.
+     La posizione è scritta `N12.345678`; quella di un parcheggio della fonte è vuota, e scriverla è un errore sulla riga;
+  7. **gli elenchi si separano con `|`** (o con le virgole), non con la `/` degli slot: due nomi veri la contengono;
+  8. **`1` trova `01`** se è l'unico, e mai se è ambiguo;
+  9. **un nome che non c'è è un errore**, salvo accendere «Aggiungi i parcheggi che non ci sono»: un refuso non crea un parcheggio. Una
+     colonna lasciata fuori non cambia niente, e una tabella non elimina mai;
+  10. **il FIR** lo copia il server alla creazione. Se la rete sposta l'aeroporto, la correzione di un parcheggio tiene il FIR che c'è;
+     l'aggiornamento e la tabella, che li scrivono tutti, li portano a quello nuovo, e chiedono il permesso su tutti e due;
+  11. **eliminare un parcheggio** lo toglie anche dalle incompatibilità degli altri. L'incompatibilità si scrive su uno dei due, e **chi la
+     legge (8.4) la legge nei due versi**;
+  12. **lo staff di un FIR non legge le dimensioni degli aerei**: la riga non ha un FIR, e la lista generata risponde 403. La seconda scheda
+     non c'è per loro. Il tabellone (8.5) userà `AircraftSizing`, che non chiede permessi.
+- **L'aspetto** l'ha approvato Carmine il 29 dicembre, in chat («Vanno bene»), sulle schermate mandate il 28: largo e telefono, duecento
+  parcheggi inventati, l'API finta.
+- **Che cosa ha cambiato la revisione del master** (29 dicembre, sulla #600), tutto nel modulo:
+  - **il campo dell'aeroporto e la pagina dicono sempre lo stesso** (`useAirportField`, `standPaths.ts`). Il form dice che cosa è scritto 150 ms
+    dopo l'ultimo tasto, la domanda al server parte dopo 300 e la risposta arriva dopo ancora: scrivendo un codice e uscendo col Tab, il
+    campo diceva un aeroporto e la tabella andava all'altro. Ora vale l'ultimo codice intero **offerto dal server**, confrontato a ogni
+    disegno, e finché il campo dice altro quello che sta sotto è nascosto, senza perdere ciò che ci si era incollato;
+  - **in «Nuovo parcheggio» un pezzo di codice è una ricerca**: non si offre più da solo e non si chiede più al server che aeroporto è;
+  - **un CSV va al server com'è**: SheetJS indovina il separatore dal segno più frequente, il server lo legge dall'intestazione, e una nota
+    con due virgole spezzava una tabella di punti e virgola. SheetJS legge solo le cartelle di lavoro;
+  - **lo stesso file corretto si può scegliere di nuovo**: il campo del file si svuota a ogni scelta;
+  - **un aeroporto spostato di FIR** lo dice (`StandAirportDto.MovedFir`), e il capo del FIR nuovo può già aggiungere un parcheggio
+    (`CanAdd`): prima leggeva che i parcheggi li scrive lo staff del suo FIR, senza un tasto;
+  - **un aeroporto sconosciuto, una lettura fallita e un file che non si può preparare** si dicono.
+- **Da portare nel nucleo un giorno**, una PR a sé: le due letture di aeroporti e tipi di aereo mentre si scrive, uguali a quelle di
+  `flightops/api.ts`, e `saveFile`, uguale a quella di `features/content/ClaudeDownload.tsx`. Il loro posto è `web/src/shared`.
+- **Due letture in più di quelle del §6**: `GET /api/events/stand-airports` e `/{icao}`, che servono prima che ci sia un parcheggio (gli
+  aeroporti del filtro, se c'è una fonte, di chi sono i parcheggi). Con queste un aeroporto senza FIR **dice perché** non si scrive.
+- **Test di altre fasi toccati**, perché elencano i permessi e i grant uno per uno: `EventsArchitectureTests`, `EventsSettingsTests`,
+  `EventsSkeletonTests`, `EventsAtcTests` (il capo di un FIR ha ora anche i parcheggi), `ErasureTests` (quattro colonne nuove).
+- **Visto e non toccato, del nucleo**: sul telefono la barra laterale del back office è aperta e prende metà schermo, e i numeri di pagina di
+  `DataList` sporgono di 56 pixel. Vale per ogni lista dello staff.
+- **Visto e non toccato, nei test**: tre test di altre fasi dipendono dall'ordine delle classi, che cambia con la cartella.
+  `DataBlockEndToEndTests` semina LIRF senza coordinate e non lo toglie, e due di `EventsReportsTests` dopo di lei sono rossi (si ripete con
+  le due classi da sole); `ContactsAndNotificationsTests.NotificationRetriesThenGivesUp` è rosso se prima restano più di 50 notifiche in
+  coda. Da sole le classi sono verdi.

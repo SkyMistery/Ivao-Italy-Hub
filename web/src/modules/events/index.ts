@@ -8,6 +8,8 @@ import {
   EVENT_ATC_VIEW,
   EVENT_BOOKINGS_EDIT,
   EVENT_BOOKINGS_VIEW,
+  EVENT_GATES_EDIT,
+  EVENT_GATES_VIEW,
   EVENT_ROUTES_EDIT,
 } from './permissions';
 import {
@@ -16,8 +18,11 @@ import {
   eventsPublicSearchSchema,
   eventsSearchSchema,
   shiftSearchSchema,
+  standAirportSearchSchema,
+  standsSearchSchema,
 } from './schemas';
 import { ActivityForm } from './screens/activities';
+import { AircraftSizeForm } from './screens/aircraftSizes';
 import { AirportForm } from './screens/airports';
 import { AtcEventPage, AtcEventsPage, AtcPositionForm } from './screens/atc';
 import { ShiftForm } from './screens/roster';
@@ -36,6 +41,9 @@ import { AwardRuleForm } from './screens/awardRules';
 import { RouteForm } from './screens/routes';
 import { EventsSettingsPage } from './screens/settings';
 import { SlotForm, SlotLoadPage } from './screens/slots';
+import { StandSourcePage } from './screens/standSource';
+import { StandTablePage } from './screens/standTable';
+import { StandForm, StandsPage } from './screens/stands';
 
 /**
  * The events (M4), as the front end knows them: `IvaoHub.Modules.Events` on the other side. E2 is the skeleton — the
@@ -53,7 +61,8 @@ import { SlotForm, SlotLoadPage } from './screens/slots';
  * seats, an activity on a page of its own, the turns with their free seats on the event's page, where a registered member takes and gives
  * back a seat; E13b the registers of the controllers and of the pilots, each with a page per person where the staff decide how a shift went
  * and take a booking not flown out of a record, the outcomes of the shifts under the ATC of an event over, a member's own registers on
- * `/events/mine`, and the block of the staff's queue. */
+ * `/events/mine`, and the block of the staff's queue; 8.3 the stands of the
+ * airports, updated from their source or from a table, and the sizes of the aircraft. */
 export const eventsManifest: ModuleManifest = {
   key: 'events',
   blocks: [eventListBlock, myEventsBlock, atcCoverageBlock, staffQueueBlock],
@@ -157,6 +166,47 @@ export const eventsManifest: ModuleManifest = {
       permission: EVENT_BOOKINGS_VIEW,
       unscoped: true,
       component: PilotRegisterPage,
+    },
+    // The stands of the airports (8.3), above `/staff/events/$id` too, and the pages about one airport above the page of a stand. They are of
+    // the airports and not of an event: held without a row scope, like the registers.
+    {
+      area: 'staff',
+      path: '/staff/events/stands',
+      permission: EVENT_GATES_VIEW,
+      unscoped: true,
+      validateSearch: standsSearchSchema,
+      component: StandsPage,
+    },
+    {
+      area: 'staff',
+      path: '/staff/events/stands/source',
+      permission: EVENT_GATES_EDIT,
+      unscoped: true,
+      validateSearch: standAirportSearchSchema,
+      component: StandSourcePage,
+    },
+    {
+      area: 'staff',
+      path: '/staff/events/stands/table',
+      permission: EVENT_GATES_EDIT,
+      unscoped: true,
+      validateSearch: standAirportSearchSchema,
+      component: StandTablePage,
+    },
+    {
+      area: 'staff',
+      path: '/staff/events/stands/aircraft/$id',
+      permission: EVENT_GATES_VIEW,
+      unscoped: true,
+      component: AircraftSizeForm,
+    },
+    {
+      area: 'staff',
+      path: '/staff/events/stands/$id',
+      permission: EVENT_GATES_VIEW,
+      unscoped: true,
+      validateSearch: standAirportSearchSchema,
+      component: StandForm,
     },
     {
       area: 'staff',

@@ -220,8 +220,10 @@ core:
   the sector file before you point the hub at it**, and ask whoever writes it when it declares none.
 
   Without `standData` — the example file has none — there is no source, nothing is called, and everything
-  else works the same: the stands are written by hand. No page uses the source yet: it is there for the
-  stands of the events module.
+  else works the same: the stands are written by hand, or pasted from a table. The page that uses it is
+  `/staff/events/stands` of the events module: whoever holds `EventGates.Edit` there reads the file of one
+  airport, sees what would change, and confirms. An update writes the positions and never the sizes and
+  the rules the staff wrote; a stand the file no longer has stays, marked.
 
 ## Adding a module
 
@@ -587,6 +589,7 @@ advisors —, and `positionGrants` in the example file gives them what the modul
 | `EventBookings.Edit` | load and correct the slots, generate the private ones, write the activities, take a booking or a registration away | ✓ | ✓ |
 | `EventAtc.View`, `.Edit` | the ATC of an event: its positions, who is available, the roster and the bookings on IVAO beside it, correcting it, handing a shift over, how each shift went; the register of the controllers | ✓ | ✓ |
 | `EventReports.View` | the reports of support | ✓ | ✓ |
+| `EventGates.View`, `.Edit` | the stands of the airports with their sizes and their rules, and the sizes of the aircraft; of the airports and not of an event, so a grant on one event does not reach them | ✓ | ✓ |
 
 `EventBookings.View` opens the register of the pilots, and `EventAtc.View` the one of the controllers, only when
 it is held on the department and not on one event alone. `EventReports.Edit` — validating a report — the
@@ -601,7 +604,7 @@ an event nor read the rest of what the department keeps:
 | The ATC operations (`AOD`) | `Events.View`, `EventAtc.View`, `EventAtc.Edit` |
 | The flight operations (`FOD`) | `Events.View`, `EventRoutes.View`, `EventRoutes.Edit`: they write the routes |
 | The membership (`MD`) | `Events.View`, `EventReports.View`, `EventReports.Edit`: they validate the reports of support |
-| The team of each FIR (`"firTeam": true`) | `EventAtc.View`, `EventAtc.Edit` on the positions of their own FIR, once the events have ATC positions |
+| The team of each FIR (`"firTeam": true`) | `EventAtc.View`, `EventAtc.Edit` on the positions of their own FIR, once the events have ATC positions; `EventGates.View`, `EventGates.Edit` on the stands of the airports of their own FIR. IVAO gives some airports no FIR: their stands are the events department's |
 
 Change the levels in the file, not in code; a division whose departments are organised otherwise moves the
 rows. A member outside these positions is given a permission by name on the permissions screen.

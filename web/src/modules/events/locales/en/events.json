@@ -5,7 +5,8 @@
     "settings": "Events settings",
     "atc": "Events ATC",
     "controllers": "Controllers' register",
-    "pilots": "Pilots' register"
+    "pilots": "Pilots' register",
+    "stands": "Airport stands"
   },
   "search": {
     "kinds": {
@@ -1108,7 +1109,24 @@
     "awardRulesTooMany": "An event has at most 50 rules of award.",
     "awardRuleInPerson": "An event in person takes no report of support, so no rule of award.",
     "awardRulePositionType": "The division has no position of this kind.",
-    "reportAwardAssigned": "An award has been assigned from this report: its decision no longer changes."
+    "reportAwardAssigned": "An award has been assigned from this report: its decision no longer changes.",
+    "standNameFormat": "The name of a stand has letters, digits and plain signs, with no accents, commas, semicolons or vertical bars.",
+    "standTwice": "This airport already has a stand with this name.",
+    "standNotThere": "The airport has no such stand. If it is new, switch on \"Add the stands that are not there\".",
+    "standTwiceInTable": "The table already has a row for this stand.",
+    "standSize": "The size is a letter from A to F.",
+    "standUse": "The use is airline, cargo, general_aviation or other.",
+    "standAirlines": "An airline is its ICAO code of three letters.",
+    "standAirlinesTooMany": "At most fifty airlines.",
+    "standExcludesItself": "A stand is not incompatible with itself.",
+    "standExcludesUnknown": "One of these stands is not at this airport.",
+    "standExcludesTooMany": "At most twenty incompatible stands.",
+    "standClosed": "Write yes or no, or leave it empty.",
+    "standPosition": "This is not a position. In decimal degrees: N45.123456 for the latitude, E9.123456 for the longitude.",
+    "standHalfPosition": "A position has both the latitude and the longitude.",
+    "standPositionOfSource": "The position of this stand comes from the sector file: leave the cell empty.",
+    "standSourceChanged": "Something changed since it was read: read the sector file again.",
+    "aircraftSizeTwice": "This aircraft type already has its size."
   },
   "questions": {
     "title": "Questions",
@@ -1726,5 +1744,204 @@
   },
   "awards": {
     "ruleMet": "{{event}}: {{criterion}}"
+  },
+  "stands": {
+    "title": "Airport stands",
+    "description": "The stands of every airport, with the size and the rules needed to assign the gates of the events.",
+    "tabs": {
+      "stands": "Stands",
+      "aircraft": "Aircraft sizes"
+    },
+    "create": "New stand",
+    "view": "View",
+    "empty": "The stands will appear here: choose \"Update from the sector file\" to take the ones of an airport.",
+    "emptyNoSource": "The stands will appear here: they are pasted from a table or created one by one.",
+    "emptyHere": "No stand with these filters.",
+    "filters": {
+      "airport": "Airport",
+      "anyAirport": "Every airport",
+      "airportOption": "{{icao}} · {{name}} ({{stands}})",
+      "airportOptionNoSize": "{{icao}} · {{name}} ({{stands}}, {{withoutSize}} without a size)",
+      "size": "Size",
+      "anySize": "Any",
+      "noSize": "Without a size"
+    },
+    "fields": {
+      "airport": "Airport",
+      "airportIcao": "Airport",
+      "name": "Stand",
+      "size": "Size",
+      "use": "Use",
+      "airlines": "Airlines",
+      "excludes": "Incompatible with",
+      "state": "State",
+      "origin": "Origin",
+      "fir": "FIR",
+      "closed": "Closed",
+      "note": "Note for the staff",
+      "latitude": "Latitude",
+      "longitude": "Longitude"
+    },
+    "options": {
+      "size": {
+        "A": "A · wingspan under 15 m",
+        "B": "B · under 24 m",
+        "C": "C · under 36 m",
+        "D": "D · under 52 m",
+        "E": "E · under 65 m",
+        "F": "F · under 80 m"
+      },
+      "use": {
+        "Airline": "Airline",
+        "Cargo": "Cargo",
+        "GeneralAviation": "General aviation",
+        "Other": "Other"
+      },
+      "state": {
+        "Open": "Open",
+        "Closed": "Closed"
+      },
+      "origin": {
+        "Source": "Sector file",
+        "SourceGone": "No longer in the sector file",
+        "ByHand": "By hand"
+      }
+    },
+    "hints": {
+      "airport": "The ICAO code, or a part of the name.",
+      "airportIcao": "The ICAO code, or a part of the name. It does not change once created.",
+      "name": "As the charts write it: 101, B12. It does not change once created.",
+      "size": "The largest aircraft it takes, by wingspan. A stand without a size will never be proposed.",
+      "airlines": "The three letter ICAO codes of the airlines that usually have it, separated by commas.",
+      "excludes": "The stands of the same airport that are not used together with this one, separated by commas. Writing it on one of the two is enough.",
+      "closed": "Closed always, not for one evening.",
+      "latitude": "In decimal degrees, north positive.",
+      "longitude": "In decimal degrees, east positive."
+    },
+    "delete": {
+      "title": "Delete this stand?",
+      "description": "The stand and its rules go, from the incompatible stands of the others too.",
+      "fromSource": "The stand and its rules go. The sector file still has it: the next update puts it back, without rules. To stop using it, mark it as closed."
+    },
+    "fromSource": "This stand comes from the sector file: its position is not written by hand.",
+    "goneFromSource": "The sector file no longer has this stand. It stays here with its rules until somebody deletes it.",
+    "airportOfFir": "{{icao}}, {{name}} · FIR {{fir}}",
+    "airportWithoutFir": "{{icao}}, {{name}} · no FIR",
+    "noFir": "IVAO does not say which FIR {{icao}} belongs to: its stands are written by the events department, not by the staff of a FIR.",
+    "movedFir": "IVAO moved {{icao}} to another FIR, and its stands still carry the one of before. The events department brings them to the one of now, with an update from the sector file or with a table.",
+    "otherFir": "{{icao}} is in the FIR {{fir}}: its stands are written by the staff of that FIR and by the events department.",
+    "source": {
+      "open": "Update from the sector file",
+      "title": "Update from the sector file",
+      "description": "Takes the stands of an airport from the sector file of the division. First you see what would change, then you confirm.",
+      "read": "Read the sector file",
+      "readAgain": "Read again",
+      "confirm": "Confirm the update",
+      "keeps": "Only the positions and the marks of the sector file change. Sizes, use, airlines, incompatible stands, closures and notes stay as they are.",
+      "upToDate": "Nothing to update: the stands are already the ones of the sector file.",
+      "nothingUsable": "The file is there, but no line of it gives a stand: nothing changes.",
+      "changed": "Something changed since it was read, and nothing was written. Read the sector file again.",
+      "done": "The stands of {{icao}} are up to date.",
+      "doneNext": "The new ones have no size yet.",
+      "toList": "Go to the stands",
+      "movedBy": "{{name}} ({{metres}} m)",
+      "unchanged_one": "One stays as it is.",
+      "unchanged_other": "{{count}} stay as they are.",
+      "alreadyGone_one": "One was already marked as no longer in the sector file.",
+      "alreadyGone_other": "{{count}} were already marked as no longer in the sector file.",
+      "firChanged_one": "One moves to the FIR the airport has now.",
+      "firChanged_other": "{{count}} move to the FIR the airport has now.",
+      "groups": {
+        "added": "New: {{count}}",
+        "addedHint": "They come in without a size and without rules.",
+        "recognised": "Written by hand, and in the sector file: {{count}}",
+        "recognisedHint": "They take the position of the sector file and keep their rules.",
+        "returned": "In the sector file again: {{count}}",
+        "returnedHint": "They are no longer marked as missing.",
+        "moved": "Moved: {{count}}",
+        "movedHint": "Their position changes, by the number in brackets.",
+        "gone": "No longer in the sector file: {{count}}",
+        "goneHint": "They stay with their rules, marked."
+      },
+      "leftOut_one": "One line left out",
+      "leftOut_other": "Lines left out: {{count}}",
+      "leftOutHint": "They are corrected in the sector file, not here.",
+      "line": "Line {{line}}:",
+      "reasons": {
+        "NotAStand": "it is not the line of a stand.",
+        "NoName": "the name is empty.",
+        "OtherAirport": "it carries the code of another airport.",
+        "BadPosition": "the position cannot be read.",
+        "RepeatedName": "the name is already in a line above.",
+        "NameTooLong": "the name is longer than 32 characters.",
+        "NameNotUsable": "the name has a sign the hub does not accept."
+      },
+      "outcomes": {
+        "Empty": "The sector file of this airport is there, but it is empty. Nothing changes.",
+        "NoFile": "The sector has no file for this airport. Its stands are written by hand or from a table.",
+        "NotReachable": "The sector file does not answer. Nothing changes: try again shortly.",
+        "TooLarge": "The file of this airport is too large to be a list of stands, and it was not read.",
+        "NoSource": "The division names no sector file. The stands are written by hand or from a table.",
+        "NotAnAirport": "This is not the code of an airport."
+      }
+    },
+    "table": {
+      "open": "Table",
+      "title": "The table of the stands",
+      "description": "Many stands at once: download the table of an airport, correct it in a spreadsheet and paste it here. All of it, or nothing.",
+      "download": "Download the table",
+      "downloadHint": "Download it just before you correct it: what you paste takes the place of what is there.",
+      "help": "The first row is the header, with these names, in any order. Only name is needed: a column left out changes nothing, an empty cell empties. A stand that is not in the table stays as it is.",
+      "cells": {
+        "size": "size: a letter from A to F.",
+        "use": "use: airline, cargo, general_aviation or other.",
+        "lists": "airlines and excludes: the codes of the airlines and the names of the incompatible stands, separated by | or by commas.",
+        "closed": "closed: yes, no or empty.",
+        "position": "latitude and longitude: N45.123456 and E9.123456. For a stand that comes from the sector file they stay empty."
+      },
+      "file": "Or choose the corrected file (Excel, ODS or CSV)",
+      "notMade": "The file could not be made. Reload the page and try again.",
+      "unreadable": "This file cannot be read. Copy the rows from the spreadsheet and paste them.",
+      "submit": "Load",
+      "toList": "Back to the stands",
+      "done": "Table loaded. Added: {{added}}; changed: {{changed}}; already so: {{unchanged}}.",
+      "fields": {
+        "text": "The table",
+        "addNew": "Add the stands that are not there"
+      },
+      "hints": {
+        "text": "The rows copied from the spreadsheet, the header first.",
+        "addNew": "When it is off, a name the airport does not have is a mistake on its row."
+      }
+    }
+  },
+  "aircraftSizes": {
+    "create": "New size",
+    "estimated": "The hub does not know the wingspan of an aircraft: it estimates the size from the wake category (L → B, M → C, H → E, J → F). Here the types the estimate gets wrong are corrected; for every other type the estimate holds.",
+    "empty": "No corrections: the estimate holds for every type.",
+    "wouldBe": "Without this row the estimated size would be {{size}}.",
+    "fields": {
+      "aircraftIcao": "Aircraft type",
+      "size": "Size",
+      "estimate": "Estimate from the wake"
+    },
+    "options": {
+      "size": {
+        "A": "A · wingspan under 15 m",
+        "B": "B · under 24 m",
+        "C": "C · under 36 m",
+        "D": "D · under 52 m",
+        "E": "E · under 65 m",
+        "F": "F · under 80 m"
+      }
+    },
+    "hints": {
+      "aircraftIcao": "The ICAO code, or a part of the name.",
+      "size": "By wingspan."
+    },
+    "delete": {
+      "title": "Delete this size?",
+      "description": "For this type the estimate from the wake category holds again."
+    }
   }
 }

@@ -24,3 +24,10 @@ export const EVENT_ATC_EDIT = 'EventAtc.Edit';
 
 /** The reports of support of the members who took part (§5.3, E14a): read by the events' staff, validated by the members' department. */
 export const EVENT_REPORTS_VIEW = 'EventReports.View';
+
+/**
+ * The stands of the airports and the sizes of the aircraft (8.3): read and written by the events department at every airport and by the staff
+ * of a FIR at the airports of theirs — which, the server says.
+ */
+export const EVENT_GATES_VIEW = 'EventGates.View';
+export const EVENT_GATES_EDIT = 'EventGates.Edit';

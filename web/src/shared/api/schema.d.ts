@@ -2623,6 +2623,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/stands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventStandsList"];
+        put?: never;
+        post: operations["EventStandsCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/stands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventStandsGet"];
+        put: operations["EventStandsUpdate"];
+        post?: never;
+        delete: operations["EventStandsDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/stand-airports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsStandAirports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/stand-airports/{icao}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsStandAirport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/stand-airports/{icao}/table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsStandTable"];
+        put?: never;
+        post: operations["EventsStandTableLoad"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/stand-airports/{icao}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsStandSource"];
+        put?: never;
+        post: operations["EventsStandSourceConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/aircraft-sizes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventAircraftSizesList"];
+        put?: never;
+        post: operations["EventAircraftSizesCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/aircraft-sizes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventAircraftSizesGet"];
+        put: operations["EventAircraftSizesUpdate"];
+        post?: never;
+        delete: operations["EventAircraftSizesDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flightops/aircraft-profiles": {
         parameters: {
             query?: never;
@@ -4303,6 +4431,26 @@ export interface components {
             /** Format: date-time */
             rowVersion: string;
         };
+        /** @description The size of a type as its list and its form show it, with what the hub would estimate without it. */
+        AircraftSizeDto: {
+            /** Format: int64 */
+            id: number;
+            ownerDepartment: components["schemas"]["Department"];
+            aircraftIcao: string;
+            size: components["schemas"]["StandSize"];
+            estimate: null | components["schemas"]["StandSize"];
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            rowVersion: string;
+        };
+        /** @description What a client may set on the size of a type. */
+        AircraftSizeWriteDto: {
+            aircraftIcao: string;
+            size: null | components["schemas"]["StandSize"];
+            /** Format: date-time */
+            rowVersion: string;
+        };
         /** @description One aircraft type, as a field offers it. */
         AircraftTypeDto: {
             icaoCode: string;
@@ -4328,6 +4476,53 @@ export interface components {
             /** Format: int32 */
             elevationFeet: null | number;
             fir?: null | string;
+        };
+        /** @description A stand as its list and its form show it, and whether the reader may write it, as the one handler answers. */
+        AirportStandDto: {
+            /** Format: int64 */
+            id: number;
+            ownerDepartment: components["schemas"]["Department"];
+            airportIcao: string;
+            name: string;
+            fir: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            size: null | components["schemas"]["StandSize"];
+            use: null | components["schemas"]["StandUse"];
+            airlines: string[];
+            excludes: string[];
+            closed: boolean;
+            note: null | string;
+            origin: components["schemas"]["StandOrigin"];
+            /** Format: date-time */
+            sourceMissingSince: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            rowVersion: string;
+            editable: boolean;
+        };
+        /**
+         * @description What a client may set on a stand. The airport and the name are chosen when it is created and never change; the FIR is the server's; the
+         *     position of a stand of the source is the source's, whatever is sent. The two lists are written as the table writes them.
+         */
+        AirportStandWriteDto: {
+            airportIcao: string;
+            name: string;
+            size: null | components["schemas"]["StandSize"];
+            use: null | components["schemas"]["StandUse"];
+            airlines: null | string;
+            excludes: null | string;
+            closed: boolean;
+            note: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            /** Format: date-time */
+            rowVersion: string;
         };
         /**
          * @description The aircraft a tour admits: types and groups of types, nothing else (Carmine, 16 September 2026 — IVAO's
@@ -8044,6 +8239,52 @@ export interface components {
          * @description One page of a list, in the shape every list of the hub answers with. Paging is decided in the
          *     CRUD engine and nowhere else, so a screen never invents its own envelope (design M0 section 3.9).
          */
+        PagedResultOfAircraftSizeDto: {
+            /** @description The rows of this page, already mapped to their list shape. */
+            items: components["schemas"]["AircraftSizeDto"][];
+            /**
+             * Format: int32
+             * @description One based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description How many rows a page holds.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description How many rows the whole filtered set holds.
+             */
+            total: number;
+        };
+        /**
+         * @description One page of a list, in the shape every list of the hub answers with. Paging is decided in the
+         *     CRUD engine and nowhere else, so a screen never invents its own envelope (design M0 section 3.9).
+         */
+        PagedResultOfAirportStandDto: {
+            /** @description The rows of this page, already mapped to their list shape. */
+            items: components["schemas"]["AirportStandDto"][];
+            /**
+             * Format: int32
+             * @description One based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description How many rows a page holds.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description How many rows the whole filtered set holds.
+             */
+            total: number;
+        };
+        /**
+         * @description One page of a list, in the shape every list of the hub answers with. Paging is decided in the
+         *     CRUD engine and nowhere else, so a screen never invents its own envelope (design M0 section 3.9).
+         */
         PagedResultOfAtcCandidateDto: {
             /** @description The rows of this page, already mapped to their list shape. */
             items: components["schemas"]["AtcCandidateDto"][];
@@ -11031,6 +11272,123 @@ export interface components {
             scheduledStartUtc: null | string;
             held: boolean;
         };
+        /**
+         * @description One airport as the pages that write its stands show it: its name, its FIR — none when the network gives it none, and then only who is
+         *     not held to a FIR writes its stands —, whether the reader may add one, and whether they may write them all at once, by an update or a
+         *     table. The two part when the network has moved the airport (`MovedFir`): its stands carry the FIR of before until somebody who
+         *     writes both brings them to the one of now.
+         */
+        StandAirportDto: {
+            icao: string;
+            name: string;
+            fir: null | string;
+            hasSource: boolean;
+            canAdd: boolean;
+            canEdit: boolean;
+            movedFir: boolean;
+        };
+        /** @description An airport with stands, in the choice of the list: how many it has, and how many nobody gave a size. */
+        StandAirportRowDto: {
+            icao: string;
+            name: null | string;
+            /** Format: int32 */
+            stands: number;
+            /** Format: int32 */
+            withoutSize: number;
+        };
+        /**
+         * @description Something of the source that gave no stand: what it says, and why. The number is its line, none when the line was read and its name is
+         *     what the hub cannot keep.
+         */
+        StandLeftOutDto: {
+            /** Format: int32 */
+            line: null | number;
+            text: string;
+            reason: components["schemas"]["StandLeftOutReason"];
+        };
+        /**
+         * @description Why something the source says gave no stand: the source's own reasons, and the two of the hub's names.
+         * @enum {unknown}
+         */
+        StandLeftOutReason: "NotAStand" | "NoName" | "OtherAirport" | "BadPosition" | "RepeatedName" | "NameTooLong" | "NameNotUsable";
+        /** @description The table, and whether a name the airport does not have is a new stand or a mistake. */
+        StandLoadRequest: {
+            text: null | string;
+            addNew: boolean;
+        };
+        /** @description What a table did: the stands it added, the ones it changed, and the ones it left as they were. */
+        StandLoadResultDto: {
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            changed: number;
+            /** Format: int32 */
+            unchanged: number;
+        };
+        /** @description A stand the source has somewhere else: how far, in metres; none for one that had no position. */
+        StandMovedDto: {
+            name: string;
+            /** Format: int32 */
+            metres: null | number;
+        };
+        /**
+         * @description Where a stand comes from.
+         * @enum {unknown}
+         */
+        StandOrigin: "Source" | "SourceGone" | "ByHand";
+        /** @enum {unknown} */
+        StandSize: "A" | "B" | "C" | "D" | "E" | "F" | null;
+        /**
+         * @description What came of asking the source. A value and not a sentence: whoever shows it has the words.
+         * @enum {unknown}
+         */
+        StandSourceOutcome: "Read" | "Empty" | "NoFile" | "NotReachable" | "TooLarge" | "NoSource" | "NotAnAirport";
+        /**
+         * @description What the page of the stands needs before anything is chosen: the airports with stands the reader reads, whether the division has a
+         *     source, whether the reader writes the stands of some airport, and whether they read and write the sizes of the aircraft.
+         */
+        StandsOverviewDto: {
+            hasSource: boolean;
+            canEdit: boolean;
+            canViewSizes: boolean;
+            canEditSizes: boolean;
+            airports: components["schemas"]["StandAirportRowDto"][];
+        };
+        /**
+         * @description The stands of an airport as the table that is downloaded, corrected and pasted back: the columns, and a row of cells per stand. The
+         *     browser makes a sheet of it, and what the cells say is written and read here alone.
+         */
+        StandTableDto: {
+            columns: string[];
+            rows: string[][];
+        };
+        /**
+         * @description What an update of the stands of an airport from their source would change (design of phase 8, §2.3): the stands that are new, the ones
+         *     written by hand that the source has too, the ones it has again, the ones that moved, the ones it no longer has — they stay, marked —,
+         *     and the lines left out. `Fingerprint` is what the confirmation sends back: none when there is nothing to confirm.
+         */
+        StandUpdateDto: {
+            outcome: components["schemas"]["StandSourceOutcome"];
+            fingerprint: null | string;
+            added: string[];
+            recognised: string[];
+            returned: string[];
+            moved: components["schemas"]["StandMovedDto"][];
+            gone: string[];
+            /** Format: int32 */
+            unchanged: number;
+            /** Format: int32 */
+            alreadyGone: number;
+            /** Format: int32 */
+            firChanged: number;
+            leftOut: components["schemas"]["StandLeftOutDto"][];
+        };
+        /** @description «Confirm»: the update that was shown, by its fingerprint. */
+        StandUpdateRequest: {
+            fingerprint: null | string;
+        };
+        /** @enum {unknown} */
+        StandUse: "Airline" | "Cargo" | "GeneralAviation" | "Other" | null;
         /** @description A tour the pilot started, with the measure of PilotProgress and the next leg while it is not done. */
         StartedTourDto: {
             /** Format: int64 */
@@ -19333,6 +19691,551 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventStandsList: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                dir?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfAirportStandDto"];
+                };
+            };
+        };
+    };
+    EventStandsCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AirportStandWriteDto"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AirportStandDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    EventStandsGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AirportStandDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventStandsUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AirportStandWriteDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AirportStandDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventStandsDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsStandAirports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandsOverviewDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsStandAirport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandAirportDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsStandTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandTableDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsStandTableLoad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandLoadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandLoadResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsStandSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandUpdateDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsStandSourceConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StandUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandUpdateDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventAircraftSizesList: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                dir?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfAircraftSizeDto"];
+                };
+            };
+        };
+    };
+    EventAircraftSizesCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AircraftSizeWriteDto"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AircraftSizeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    EventAircraftSizesGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AircraftSizeDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventAircraftSizesUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AircraftSizeWriteDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AircraftSizeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventAircraftSizesDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

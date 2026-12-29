@@ -107,9 +107,9 @@ public sealed class EventsSkeletonTests(MariaDbFixture mariaDb) : IAsyncLifetime
                 events.Where(grant => grant.PositionDepartment == Department.ED).Select(grant => grant.Value).Order(StringComparer.Ordinal));
 
             // The grants to the team of a FIR waited for the first row of the ATC that says its FIR; with the positions (E11a) the
-            // start applies them, once each, and remembers them.
+            // start applies them, once each, and remembers them. With the stands (8.3) the ones on the gates too.
             Assert.Equal(
-                [EventsPermissions.AtcEdit, EventsPermissions.AtcView],
+                [EventsPermissions.AtcEdit, EventsPermissions.AtcView, EventsPermissions.GatesEdit, EventsPermissions.GatesView],
                 events.Where(grant => grant.PositionFirTeam).Select(grant => grant.Value).Order(StringComparer.Ordinal));
 
             var remembered = await database.DivisionSettings.AsNoTracking()
@@ -131,7 +131,7 @@ public sealed class EventsSkeletonTests(MariaDbFixture mariaDb) : IAsyncLifetime
         [
             EventsPermissions.View, EventsPermissions.Edit, EventsPermissions.RoutesView, EventsPermissions.RoutesEdit,
             EventsPermissions.BookingsView, EventsPermissions.BookingsEdit, EventsPermissions.AtcView, EventsPermissions.AtcEdit,
-            EventsPermissions.ReportsView,
+            EventsPermissions.ReportsView, EventsPermissions.GatesView, EventsPermissions.GatesEdit,
         ];
         var heads = advisors.Append(EventsPermissions.Delete).Append(EventsPermissions.ManageSettings).Order(StringComparer.Ordinal).ToArray();
 

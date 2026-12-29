@@ -51,6 +51,8 @@
     { "department": "ED", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventAtc.View", "scope": "ED" },
     { "department": "ED", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventAtc.Edit", "scope": "ED" },
     { "department": "ED", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventReports.View", "scope": "ED" },
+    { "department": "ED", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventGates.View", "scope": "ED" },
+    { "department": "ED", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventGates.Edit", "scope": "ED" },
     { "department": "AOD", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "Events.View", "scope": "ED" },
     { "department": "AOD", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventAtc.View", "scope": "ED" },
     { "department": "AOD", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventAtc.Edit", "scope": "ED" },
@@ -61,7 +63,9 @@
     { "department": "MD", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventReports.View", "scope": "ED" },
     { "department": "MD", "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventReports.Edit", "scope": "ED" },
     { "firTeam": true, "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventAtc.View", "scope": "ED" },
-    { "firTeam": true, "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventAtc.Edit", "scope": "ED" }
+    { "firTeam": true, "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventAtc.Edit", "scope": "ED" },
+    { "firTeam": true, "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventGates.View", "scope": "ED" },
+    { "firTeam": true, "levels": ["Coordinator", "Assistant", "Advisor"], "permission": "EventGates.Edit", "scope": "ED" }
   ],
   "superAdmins": [704798],
   "firStaffScope": "own",
