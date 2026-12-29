@@ -425,7 +425,7 @@ describe('the airport typed, and not clicked', () => {
     const router = await open(`${TABLE}?airport=XXA1`, TABLE, StandTablePage, {}, aServerOfAirports);
     expect(await screen.findByText(/^XXA1, Test one/)).toBeInTheDocument();
 
-    await act(() => router.navigate({ to: TABLE, search: { airport: 'XXB1' } as never }));
+    await act(() => router.navigate({ to: TABLE as never, search: { airport: 'XXB1' } as never }));
     expect(await screen.findByText(/^XXB1, Test one/)).toBeInTheDocument();
     expect(screen.getByLabelText('Airport')).toHaveValue('XXB1');
     expect(router.state.location.search).toEqual({ airport: 'XXB1' });
