@@ -16,20 +16,21 @@ public static class WeatherServiceCollectionExtensions
 
         // Their policy asks for a user agent of our own and for at most a hundred calls a minute;
         // the standard resilience handler carries the retries and the circuit breaker, as it does
-        // for IVAO. Its total timeout of thirty seconds is the only one: the handler leaves the client's own timeout
-        // infinite, so the sixty and fifteen seconds once written here were waits nobody got (measured on 21 October 2026,
-        // issue #325 item 1). What it throws when it gives up, the clients read as "could not be reached" (OutboundFailure).
+        // for IVAO. How long a call may take is OutboundClient's to say, never a line here: the handler sets the client's own
+        // timeout to infinite, so the sixty and fifteen seconds once written here were waits nobody got (measured on 21
+        // October 2026, issue #325 item 1). What a call given up throws, the clients read as "could not be reached"
+        // (OutboundFailure).
         services.AddHttpClient<NoaaWeatherClient>(client =>
         {
             client.BaseAddress = new Uri("https://aviationweather.gov");
             client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
-        }).AddStandardResilienceHandler();
+        }).AddOutboundResilience();
 
         services.AddHttpClient<VatsimMetarClient>(client =>
         {
             client.BaseAddress = new Uri("https://metar.vatsim.net");
             client.DefaultRequestHeaders.UserAgent.ParseAdd(OutboundClient.UserAgent);
-        }).AddStandardResilienceHandler();
+        }).AddOutboundResilience();
 
         services.AddScoped<IWeatherSource, WeatherSource>();
 

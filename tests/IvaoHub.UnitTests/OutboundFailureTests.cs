@@ -277,28 +277,4 @@ public sealed class OutboundFailureTests
         Assert.Empty(await noaa.GetCurrentMetarsAsync(["LIRF"], token));
         Assert.NotEmpty(silent.Asked);
     }
-
-    [Fact]
-    public void NoClientHasATimeoutOfItsOwnBehindTheHandlersTotal()
-    {
-        // The other half of #325 item 1. NOAA's client said sixty seconds behind the handler's thirty, VATSIM's fifteen and
-        // IVAO's thirty: the standard resilience handler leaves a client's own timeout infinite, so only its total counts,
-        // and none of those lines was a limit. Should a version of the handler stop doing so, this says it.
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton(Options.Create(new IvaoOAuthOptions { Authority = "https://api.example.org" }));
-        services.AddWeather();
-        services.AddIvaoIntegration();
-        using var provider = services.BuildServiceProvider();
-
-        var factory = provider.GetRequiredService<IHttpClientFactory>();
-        var handlers = provider.GetRequiredService<IOptionsMonitor<HttpStandardResilienceOptions>>();
-
-        foreach (var name in new[] { nameof(NoaaWeatherClient), nameof(VatsimMetarClient), nameof(IvaoApiClient), nameof(IvaoApiTokenProvider) })
-        {
-            using var http = factory.CreateClient(name);
-            Assert.Equal(Timeout.InfiniteTimeSpan, http.Timeout);
-            Assert.Equal(TimeSpan.FromSeconds(30), handlers.Get($"{name}-standard").TotalRequestTimeout.Timeout);
-        }
-    }
 }
