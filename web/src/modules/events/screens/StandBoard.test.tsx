@@ -168,6 +168,17 @@ describe('the board', () => {
     expect(rows[1]!.items).toMatchObject([{ from: ms(day('20:00')), to }]);
   });
 
+  test('has room for the word of a closure that starts in its last minutes', () => {
+    const last = closure({ fromUtc: day('21:50'), toUtc: day('22:00') });
+    const { to, rows } = layoutBoard(board({ closures: [last] }), event);
+
+    expect(to).toBe(ms(day('23:00')));
+    expect(rows[0]!.items).toMatchObject([{ from: ms(day('21:50')), to: ms(day('22:00')) }]);
+    // One of after the event does not make the board longer.
+    const after = closure({ fromUtc: day('22:30'), toUtc: null });
+    expect(layoutBoard(board({ closures: [after] }), event).to).toBe(ms(day('22:00')));
+  });
+
   test('puts a gate on the stand it means, however the sheet writes it', () => {
     const [one, other] = [flight('b1', day('18:00'), day('18:30')), flight('B1', day('18:10'), day('18:40'))];
     const { rows } = layoutBoard(board({ flights: [{ ...one, stand: 'B1' }, other] }), event);

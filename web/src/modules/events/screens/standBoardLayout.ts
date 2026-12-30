@@ -72,7 +72,12 @@ export function layoutBoard(
 
   // The whole event, and whatever holds a stand before it starts or after it ends: in whole hours.
   const from = floor(Math.min(at(event.startsAtUtc), ...stays.map((stay) => stay.from)));
-  const to = Math.max(from + HOUR, ceil(Math.max(at(event.endsAtUtc), ...stays.map(drawnTo))));
+  const end = Math.max(from + HOUR, at(event.endsAtUtc), ...stays.map(drawnTo));
+  // A closure ends with the board, but one that starts in its last minutes still takes the room of its word.
+  const starts = closures.map((closure) => (closure.fromUtc === null ? from : at(closure.fromUtc)));
+  const to = ceil(
+    Math.max(end, ...starts.filter((start) => start < end).map((start) => start + LEAST_MINUTES * 60_000)),
+  );
 
   const byStand = new Map<string, Unplaced[]>(stands.map((stand) => [stand.name, []]));
   const put = (name: string, item: Unplaced) => {
