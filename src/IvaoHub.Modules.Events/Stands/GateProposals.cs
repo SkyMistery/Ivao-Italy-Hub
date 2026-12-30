@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using IvaoHub.Core.Data;
 using IvaoHub.Core.Data.Crud;
+using IvaoHub.Core.Ivao;
 using IvaoHub.Core.Modules;
 using IvaoHub.Core.Services;
 using IvaoHub.Modules.Events.Data;
@@ -224,9 +225,9 @@ public sealed class GateProposals(EventsDbContext database, StandAccess access, 
 /// <summary>
 /// The gates waiting for a confirmation of the reader's, by event, for the block of the staff's queue: the proposals of events neither
 /// cancelled nor over that still say something of their flight, at the airports whose gates the reader writes. One query when there is no
-/// proposal, four otherwise.
+/// proposal; otherwise three more and the airports' FIRs, whatever the number of them.
 /// </summary>
-public sealed class GatesToConfirm(EventsDbContext database, StandAccess access)
+public sealed class GatesToConfirm(EventsDbContext database, StandAccess access, IAirportDirectory directory)
 {
     /// <summary>How many of each event, and the airport of the first one.</summary>
     public async Task<IReadOnlyDictionary<long, (int Count, string Airport)>> ReadAsync(DateTime now, int most, CancellationToken cancellationToken)
@@ -240,10 +241,17 @@ public sealed class GatesToConfirm(EventsDbContext database, StandAccess access)
             .Take(most)
             .ToListAsync(cancellationToken);
 
+        // Two FIRs, as «Confirm all» asks them: the airport's of today, which opens its page, and the one the gate was given with. They differ only
+        // when the network moved the airport since.
+        var known = proposed.Count == 0
+            ? new Dictionary<string, AirportDto>()
+            : await directory.FindAsync([.. proposed.Select(found => found.Gate.AirportIcao).Distinct(StringComparer.Ordinal)], cancellationToken);
         var mine = new List<EventStandAssignment>();
-        foreach (var place in proposed.GroupBy(found => (found.Event.Id, found.Gate.Fir)))
+        foreach (var place in proposed.GroupBy(found => (found.Event.Id, found.Gate.AirportIcao, found.Gate.Fir)))
         {
-            if (await access.OnEventAsync(place.First().Event, place.Key.Fir, EventsPermissions.GatesEdit))
+            var row = place.First().Event;
+            if (await access.OnEventAsync(row, known.GetValueOrDefault(place.Key.AirportIcao)?.Fir, EventsPermissions.GatesEdit)
+                && await access.OnEventAsync(row, place.Key.Fir, EventsPermissions.GatesEdit))
             {
                 mine.AddRange(place.Select(found => found.Gate));
             }
@@ -272,6 +280,6 @@ public sealed class GatesToConfirm(EventsDbContext database, StandAccess access)
                 && GateInForce.OfTheSheet(slot, gate.AirportIcao) is null
                 && GateInForce.Counts(gate, slot, bookings.GetValueOrDefault(slot.Id), airports[gate.EventId].ToHashSet(StringComparer.Ordinal)))
             .GroupBy(gate => gate.EventId)
-            .ToDictionary(gates => gates.Key, gates => (gates.Count(), gates.First().AirportIcao));
+            .ToDictionary(gates => gates.Key, gates => (gates.Count(), gates.MinBy(gate => gate.Id)!.AirportIcao));
     }
 }

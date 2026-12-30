@@ -7503,7 +7503,7 @@ export interface components {
          * @description Why the proposal left a flight without a gate (design of phase 8, §5.3, point 5).
          * @enum {unknown}
          */
-        GateLeftOutReason: "AircraftSizeUnknown" | "StandsTooSmall" | "StandsForOthers" | "StandsClosed" | "StandsTaken" | "SameAircraftElsewhere" | "GateOfAnotherFir";
+        GateLeftOutReason: "AircraftSizeUnknown" | "StandsTooSmall" | "StandsForOthers" | "StandsClosed" | "StandsTaken" | "SameAircraftElsewhere" | "SameAircraftUnchecked" | "GateOfAnotherFir";
         /** @description A stand offered to a flight, with what would be wrong with it there. */
         GateOfferDto: {
             stand: string;

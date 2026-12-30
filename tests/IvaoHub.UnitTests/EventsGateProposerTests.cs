@@ -144,10 +144,14 @@ public sealed class EventsGateProposerTests
         // Whatever the stand is for: whoever wrote it knew.
         Proposes([.. flights[..2]], [Stand("1", StandSize.C, StandUse.Cargo)], given: [(2, "1")]);
 
-        foreach (var stand in new[] { Stand("1", null), Stand("1", StandSize.B), Stand("1", StandSize.C, closed: true) })
+        foreach (var stand in new[] { Stand("1", StandSize.B), Stand("1", StandSize.C, closed: true) })
         {
             Proposes([.. flights[..2]], [stand, Stand("2", StandSize.C)], left: [(2, GateLeftOutReason.SameAircraftElsewhere)]);
         }
+
+        // Nobody wrote the size of the stand, or it is a name of the staff's own: nothing says that it does not work, nor that it does.
+        Proposes([.. flights[..2]], [Stand("1", null), Stand("2", StandSize.C)], left: [(2, GateLeftOutReason.SameAircraftUnchecked)]);
+        Proposes([.. flights[..2]], [Stand("2", StandSize.C)], left: [(2, GateLeftOutReason.SameAircraftUnchecked)]);
 
         // Somebody else is on it in between.
         flights[2] = Flight(3, Evening.AddHours(1), gate: "1");

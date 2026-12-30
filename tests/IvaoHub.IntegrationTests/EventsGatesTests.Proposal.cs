@@ -5,6 +5,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using IvaoHub.Core.Auth;
+using IvaoHub.Core.Data;
+using IvaoHub.Core.Division;
 using IvaoHub.Modules.Events;
 using IvaoHub.Modules.Events.Data;
 using IvaoHub.Modules.Events.Registers;
@@ -112,10 +115,18 @@ public sealed partial class EventsGatesTests
         }
 
         await GrantAsync(OneEventVid, Event.ScopeOf(id), token);
+        await GrantViewAsync(OneEventVid, Event.ScopeOf(other), token);
+        await GrantViewAsync(PilotVid, Event.ScopeOf(id), token);
         using var chief = await SignedInAsync(ChiefVid, token);
         using var coordinator = await SignedInAsync(CoordinatorVid, token);
         using var oneEvent = await SignedInAsync(OneEventVid, token);
         using var pilot = await SignedInAsync(PilotVid, token);
+
+        // Who holds the view alone reads the airport and presses neither, here or on the one event of the two they may not write.
+        foreach (var (client, eventId) in new[] { (pilot, id), (oneEvent, other) })
+        {
+            Assert.Equal(JsonValueKind.Null, (await OkAsync(await client.GetAsync(Board(eventId, Ours), token), token)).GetProperty("proposalFingerprint").ValueKind);
+        }
 
         foreach (var (client, eventId, icao, expected) in new[]
                  {
@@ -144,6 +155,13 @@ public sealed partial class EventsGatesTests
         Assert.Equal(("TST904", "GateOfAnotherFir"), answer.GetProperty("left").EnumerateArray().Select(row => (Text(row, "callsign"), Text(row, "reason"))).Single());
         Assert.Equal(before, (await GatesAsync(id, token)).Select(gate => (gate.Id, gate.RowVersion)));
         Assert.Null(await FingerprintAsync(chief, id, token));
+
+        // Nor does the queue send anybody there: the chief of today's FIR writes the airport and not those gates, the other's the reverse.
+        Assert.Null(await QueueAsync(chief, id, token));
+        using (var assistant = await SignedInAsync(AssistantChiefVid, token))
+        {
+            Assert.Equal((1, Theirs), await QueueAsync(assistant, id, token));
+        }
 
         // Who writes both takes it away.
         await OkAsync(await coordinator.PostAsync(ProposePath(id, Ours), content: null, token), token);
@@ -438,6 +456,23 @@ public sealed partial class EventsGatesTests
         return row.ValueKind == JsonValueKind.Undefined || row.GetProperty("gates").GetInt32() == 0
             ? null
             : (row.GetProperty("gates").GetInt32(), Text(row, "gatesAirport")!);
+    }
+
+    /// <summary>The view of the gates of one event, and not the edit.</summary>
+    private async Task GrantViewAsync(int vid, string scope, CancellationToken cancellationToken)
+    {
+        await using var services = _factory.Services.CreateAsyncScope();
+        var database = services.ServiceProvider.GetRequiredService<HubDbContext>();
+        database.UserGrants.Add(new UserGrant
+        {
+            Vid = vid,
+            Kind = GrantKind.Permission,
+            Value = EventsPermissions.GatesView,
+            Department = Department.ED,
+            ResourceScope = scope,
+            Reason = GrantReason,
+        });
+        await database.SaveChangesAsync(cancellationToken);
     }
 
     private async Task WithdrawAsync(long slotId, CancellationToken cancellationToken)

@@ -2,6 +2,7 @@ import { Button, Subtle } from '@ivao/atmosphere-react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouteContext } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { RouterAnchor } from '../../../app/layouts/RouterAnchor';
@@ -53,13 +54,22 @@ function Proposal({ eventId, icao, board }: { eventId: number; icao: string; boa
   const readsStands = holdsPermissionUnscoped(bootstrap, EVENT_GATES_VIEW);
   const propose = useProposeGates(eventId, icao);
   const confirm = useConfirmGates(eventId, icao);
+  // A second click while the dialog closes would send the same proposals again, and be told that nothing was confirmed.
+  const confirming = useRef(false);
   const conflict = (error: unknown) => error instanceof ApiError && error.status === 409;
 
   const proposed = board.flights.filter(waits);
   const warned = proposed.filter((flight) => flight.warnings.length > 0).length;
   const noSize = board.stands.filter((stand) => stand.size === null).length;
   const cannot = noSize === board.stands.length;
-  const nothing = proposed.length === 0 && board.flights.every((flight) => flight.gate !== null);
+  // A proposal that does not wait — over a gate written in the sheet since — is the next one's to take away.
+  const nothing = !board.flights.some(
+    (flight) => flight.gate === null || (flight.origin === 'Proposed' && flight.editable),
+  );
+  // What the last press left out, less the flights somebody gave a gate since.
+  const left = (propose.data?.left ?? []).filter((out) =>
+    board.flights.some((flight) => flight.slotId === out.slotId && flight.gate === null),
+  );
   const refusal = conflict(propose.error)
     ? t('events:gates.proposal.busy')
     : conflict(confirm.error)
@@ -92,7 +102,13 @@ function Proposal({ eventId, icao, board }: { eventId: number; icao: string; boa
             confirmText={t('events:gates.proposal.confirm.action')}
             confirmVariant="primary"
             disabled={confirm.isPending || propose.isPending}
+            confirmDisabled={confirm.isPending}
             onConfirm={() => {
+              if (confirming.current) {
+                return;
+              }
+
+              confirming.current = true;
               propose.reset();
               confirm.mutate(board.proposalFingerprint, {
                 onSuccess: ({ confirmed }) =>
@@ -100,6 +116,9 @@ function Proposal({ eventId, icao, board }: { eventId: number; icao: string; boa
                     tone: 'success',
                     title: t('events:gates.proposal.confirm.done', { count: confirmed }),
                   }),
+                onSettled: () => {
+                  confirming.current = false;
+                },
               });
             }}
           />
@@ -114,7 +133,13 @@ function Proposal({ eventId, icao, board }: { eventId: number; icao: string; boa
         )}
       </div>
       <Subtle className="max-w-3xl text-sm">
-        {t(nothing ? 'events:gates.proposal.nothing' : 'events:gates.proposal.about')}
+        {t(
+          board.flights.length === 0
+            ? 'events:gates.proposal.noFlights'
+            : nothing
+              ? 'events:gates.proposal.nothing'
+              : 'events:gates.proposal.about',
+        )}
       </Subtle>
       {noSize === 0 ? null : (
         <Subtle className="max-w-3xl text-sm">
@@ -131,16 +156,14 @@ function Proposal({ eventId, icao, board }: { eventId: number; icao: string; boa
       {refusal === null ? null : <Notice tone="warning" title={refusal} />}
       {propose.data === undefined ? null : (
         <Notice
-          tone={propose.data.left.length === 0 ? 'success' : 'info'}
+          tone={left.length === 0 ? 'success' : 'info'}
           title={[
             t('events:gates.proposal.done', { count: propose.data.proposed }),
-            ...(propose.data.left.length === 0
-              ? []
-              : [t('events:gates.proposal.left', { count: propose.data.left.length })]),
+            ...(left.length === 0 ? [] : [t('events:gates.proposal.left', { count: left.length })]),
           ].join(' · ')}
-          {...(propose.data.left.length === 0
+          {...(left.length === 0
             ? {}
-            : { description: <LeftOut eventId={eventId} icao={icao} flights={propose.data.left} /> })}
+            : { description: <LeftOut eventId={eventId} icao={icao} flights={left} /> })}
         />
       )}
     </div>
@@ -155,6 +178,7 @@ function detail(flight: GateLeftOutDto, t: TFunction): string[] {
     case 'StandsForOthers':
       return [aircraftText(flight, t)];
     case 'SameAircraftElsewhere':
+    case 'SameAircraftUnchecked':
       return [flight.stand ?? ''];
     default:
       return [];

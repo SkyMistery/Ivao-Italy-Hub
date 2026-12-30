@@ -21,6 +21,9 @@ public enum GateLeftOutReason
     /// <summary>The other half of its stay has a gate the staff wrote, where this one cannot be proposed: whether the aircraft moves is theirs to say.</summary>
     SameAircraftElsewhere,
 
+    /// <summary>The other half of its stay has a gate the hub cannot check: a stand without a size, or a name that is no stand of the airport.</summary>
+    SameAircraftUnchecked,
+
     /// <summary>A gate that no longer counts, of another FIR, holds its place: it is not the writer's to take away.</summary>
     GateOfAnotherFir,
 }
@@ -79,7 +82,7 @@ public static class GateProposer
             var (stand, reason) = Choose(stay, gates, ordered);
             if (stand is null)
             {
-                left.AddRange(stay.Slots.Select(slot => new GateLeftOut(slot, reason, reason == GateLeftOutReason.SameAircraftElsewhere ? stay.At : null)));
+                left.AddRange(stay.Slots.Select(slot => new GateLeftOut(slot, reason, reason is GateLeftOutReason.SameAircraftElsewhere or GateLeftOutReason.SameAircraftUnchecked ? stay.At : null)));
                 continue;
             }
 
@@ -98,15 +101,17 @@ public static class GateProposer
         }
 
         // ⚠️ A stand without a size warns about nothing, and is never proposed all the same (§5.3).
-        var enough = stands.Where(stand => stand.Size >= size).ToList();
         if (stay.At is { } at)
         {
             // Where the aircraft already is, whatever the stand is for: the staff put it there.
-            return enough.Exists(stand => string.Equals(stand.Name, at, StringComparison.Ordinal)) && gates.If(stay.Slots[0], at).Count == 0
-                ? (at, default)
-                : (null, GateLeftOutReason.SameAircraftElsewhere);
+            return stands.FirstOrDefault(stand => string.Equals(stand.Name, at, StringComparison.Ordinal))?.Size is not { } takes
+                ? (null, GateLeftOutReason.SameAircraftUnchecked)
+                : takes >= size && gates.If(stay.Slots[0], at).Count == 0
+                    ? (at, default)
+                    : (null, GateLeftOutReason.SameAircraftElsewhere);
         }
 
+        var enough = stands.Where(stand => stand.Size >= size).ToList();
         if (enough.Count == 0)
         {
             return (null, GateLeftOutReason.StandsTooSmall);

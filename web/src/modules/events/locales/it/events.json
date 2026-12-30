@@ -1150,7 +1150,7 @@
     "closureOutside": "È più di sei ore prima dell'inizio dell'evento o dopo la sua fine.",
     "closureEndsBeforeItStarts": "La chiusura finisce prima di cominciare.",
     "gateSheetChanged": "Nel frattempo il gate nella tabella degli slot è cambiato. Riapri il volo dall'elenco.",
-    "gateProposalsChanged": "Da quando hai letto la pagina i gate proposti, o i loro voli, sono cambiati: non ne è stato confermato nessuno. Guarda l'elenco com'è adesso e conferma di nuovo."
+    "gateProposalsChanged": "Da quando hai letto la pagina i gate proposti, o i loro voli, sono cambiati, quindi questa volta non è stato confermato niente. Guarda l'elenco com'è adesso."
   },
   "questions": {
     "title": "Domande",
@@ -2109,8 +2109,9 @@
     },
     "proposal": {
       "propose": "Proponi i gate",
-      "about": "L'hub dà un parcheggio ai voli senza gate. Quello che lo staff ha scritto o confermato non cambia mai, e nessun altro legge una proposta finché non la confermi.",
+      "about": "L'hub dà un parcheggio ai voli senza gate, e non cambia mai quello che lo staff ha scritto o confermato. Una proposta la legge solo lo staff dei gate, e una nuova sostituisce quelle non confermate.",
       "nothing": "Qui ogni volo ha un gate.",
+      "noFlights": "Qui non ci sono ancora voli a cui dare un gate.",
       "waiting_one": "{{count}} gate proposto da confermare",
       "waiting_other": "{{count}} gate proposti da confermare",
       "warned_one": "{{count}} ha un avviso",
@@ -2131,7 +2132,8 @@
         "StandsClosed": "I parcheggi adatti sono chiusi a quell'ora",
         "StandsTaken": "I parcheggi adatti sono occupati a quell'ora, o lo è uno incompatibile",
         "SameAircraftElsewhere": "Lo stesso aereo ha già un parcheggio che non va bene per tutta la sosta. Decidi tu se si sposta",
-        "GateOfAnotherFir": "Il volo ha un vecchio gate scritto per un altro FIR. Può toglierlo il dipartimento eventi"
+        "GateOfAnotherFir": "Il volo ha un vecchio gate scritto per un altro FIR. Può toglierlo il dipartimento eventi",
+        "SameAircraftUnchecked": "Lo stesso aereo ha già un parcheggio che l'hub non può controllare: non ha una dimensione, o non è fra quelli dell'aeroporto"
       },
       "confirm": {
         "trigger": "Conferma tutti ({{count}})",
@@ -2144,7 +2146,8 @@
         "done_one": "{{count}} gate confermato",
         "done_other": "{{count}} gate confermati"
       },
-      "one": "L'hub propone {{gate}}. Confermalo, o scegli un altro parcheggio."
+      "one": "L'hub propone {{gate}}. Confermalo, o scegli un altro parcheggio.",
+      "oneToRead": "L'hub propone {{gate}}. Nessuno l'ha ancora confermato."
     }
   }
 }

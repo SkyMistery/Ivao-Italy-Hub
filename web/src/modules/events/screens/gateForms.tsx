@@ -220,7 +220,11 @@ function GateOfFlight({
           })}
         </li>
         {flight.origin === 'Proposed' ? (
-          <li>{t('events:gates.proposal.one', { gate: flight.gate })}</li>
+          <li>
+            {t(flight.editable ? 'events:gates.proposal.one' : 'events:gates.proposal.oneToRead', {
+              gate: flight.gate,
+            })}
+          </li>
         ) : null}
         {flight.origin !== 'Sheet' && flight.sheetGate !== null && flight.sheetGate !== flight.gate ? (
           <li>{t('events:gates.form.sheetSays', { gate: flight.sheetGate })}</li>

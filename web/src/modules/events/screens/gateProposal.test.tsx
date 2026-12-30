@@ -20,7 +20,9 @@ import { StaffQueueBlock } from '../blocks/staffQueue';
 import englishEvents from '../locales/en/events.json';
 import italianEvents from '../locales/it/events.json';
 
+import { GateForm } from './gateForms';
 import { GateProposal } from './gateProposal';
+import { GateEventPage } from './gates';
 
 /**
  * «Propose the gates» and «Confirm all» (8.6): the numbers the page says, every reason with its flights and in both languages, what goes back
@@ -108,8 +110,19 @@ afterEach(() => {
 const open = (read: GateBoardDto, at: GateAirportDto = airport, holding: Bootstrap = bootstrap) =>
   draw(() => <GateProposal eventId={7} airport={at} />, read, holding);
 
-async function draw(component: RouteComponent, answer: unknown, holding: Bootstrap = bootstrap) {
-  api.get.mockResolvedValue({ data: answer, response: new Response(null) });
+/** The component on a page of its own, with one answer to every read, or one for each address. */
+async function draw(
+  component: RouteComponent,
+  answer: unknown,
+  holding: Bootstrap = bootstrap,
+  { pattern, path }: { pattern: string; path: string } = { pattern: '/', path: '/' },
+) {
+  api.get.mockImplementation((route: string, asked: unknown) =>
+    Promise.resolve({
+      data: typeof answer === 'function' ? (answer as (...of: unknown[]) => unknown)(route, asked) : answer,
+      response: new Response(null),
+    }),
+  );
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRouteWithContext<{ queryClient: QueryClient }>()();
   const staff = createRoute({
@@ -119,9 +132,9 @@ async function draw(component: RouteComponent, answer: unknown, holding: Bootstr
   });
   const router = createRouter({
     routeTree: root.addChildren([
-      staff.addChildren([createRoute({ getParentRoute: () => staff, path: '/', component })]),
+      staff.addChildren([createRoute({ getParentRoute: () => staff, path: pattern, component })]),
     ]),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history: createMemoryHistory({ initialEntries: [path] }),
     context: { queryClient },
   });
   const i18n = createTestI18n();
@@ -156,7 +169,12 @@ test('the page says how many wait, how many have a warning and how many stands h
 });
 
 test('a proposal says how many gates, and each flight left out under its reason', async () => {
-  await open(board({ ...flight, gate: null, origin: null, assignmentId: null }));
+  const bare = { ...flight, gate: null, origin: null, assignmentId: null };
+  let read = board(bare, { ...bare, slotId: 31 }, { ...bare, slotId: 32 }, { ...bare, slotId: 33 });
+  await draw(
+    () => <GateProposal eventId={7} airport={airport} />,
+    () => read,
+  );
   api.post.mockResolvedValue({
     data: {
       proposed: 4,
@@ -191,6 +209,29 @@ test('a proposal says how many gates, and each flight left out under its reason'
 
   // Read again: the numbers of the page are the ones after it.
   await waitFor(() => expect(api.get.mock.calls.length).toBeGreaterThan(1));
+
+  // Somebody gives two of them a gate: once the page has read it, they are not left out any more.
+  read = board(bare, { ...flight, slotId: 31, origin: 'Confirmed' }, { ...bare, slotId: 32 }, flight);
+  await userEvent.click(await screen.findByRole('button', { name: words.propose }));
+  expect(await screen.findByText('4 gates proposed · 1 flight still has no gate')).toBeVisible();
+  expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([words.toStands, 'TST302']);
+});
+
+test('a proposal over a gate of the sheet is still something to do, and with no flight there is none', async () => {
+  await open(board({ ...flight, sheetGate: 'B9' }, { ...flight, slotId: 22, origin: 'Confirmed' }));
+  expect(await screen.findByRole('button', { name: words.propose })).toBeEnabled();
+  expect(screen.getByText(words.about)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Confirm all/ })).toBeNull();
+});
+
+test.each([
+  [[], words.noFlights],
+  [[{ ...flight, origin: 'Confirmed' as const }], words.nothing],
+  [[{ ...flight, editable: false }], words.nothing],
+])('nothing to propose is said as it is', async (flights, sentence) => {
+  await open(board(...flights));
+  expect(await screen.findByText(sentence)).toBeVisible();
+  expect(screen.getByRole('button', { name: words.propose })).toBeDisabled();
 });
 
 test('a confirmation sends back what was read, once it is said yes to', async () => {
@@ -213,6 +254,65 @@ test('a confirmation sends back what was read, once it is said yes to', async ()
   expect(await screen.findByText('1 gate confirmed')).toBeVisible();
 });
 
+test('a second click while the dialog closes sends nothing again', async () => {
+  await open(board(flight));
+  api.post.mockReturnValue(new Promise(() => undefined));
+  await userEvent.click(await screen.findByRole('button', { name: 'Confirm all (1)' }));
+  const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: words.confirm.action });
+
+  act(() => {
+    confirm.click();
+    confirm.click();
+  });
+
+  await waitFor(() => expect(api.post).toHaveBeenCalled());
+  expect(api.post).toHaveBeenCalledOnce();
+});
+
+test('another airport starts without what was said of the one before', async () => {
+  const other = { ...airport, icao: 'XXA2' };
+  const bare = { ...flight, gate: null, origin: null, assignmentId: null };
+  await draw(
+    GateEventPage,
+    (route: string) =>
+      route.endsWith('/airports/{icao}')
+        ? board(bare)
+        : route.endsWith('/events/{id}')
+          ? {
+              id: 7,
+              slug: 'test-evening',
+              title: { en: 'Test evening' },
+              state: 'BookingOpen',
+              startsAtUtc: '2099-01-16T17:00:00Z',
+              endsAtUtc: '2099-01-16T22:00:00Z',
+              flights: 1,
+              withoutGate: 1,
+              withWarnings: 0,
+              airports: [airport, other],
+            }
+          : { items: [], page: 1, pageSize: 25, total: 0 },
+    bootstrap,
+    { pattern: '/staff/events/gates/$id', path: '/staff/events/gates/7' },
+  );
+  api.post.mockResolvedValue({ data: { proposed: 1, left: [] }, response: new Response(null) });
+  const user = userEvent.setup();
+  const choose = async (icao: string) => {
+    await user.click(await screen.findByLabelText('Airport'));
+    await user.click(await screen.findByRole('option', { name: icao }));
+    await waitFor(() => expect(screen.getByLabelText('Airport')).toHaveTextContent(icao));
+    expect(await screen.findByRole('button', { name: words.propose })).toBeEnabled();
+  };
+
+  // Both read already: the page never goes blank between the two.
+  await choose('XXA2');
+  await choose('XXA1');
+  await user.click(screen.getByRole('button', { name: words.propose }));
+  expect(await screen.findByText('1 gate proposed')).toBeVisible();
+  await choose('XXA2');
+  await waitFor(() => expect(screen.queryByText('1 gate proposed')).toBeNull());
+  expect(await screen.findByRole('button', { name: words.propose })).toBeEnabled();
+});
+
 test('what changed in the meantime is said, and the page is read again', async () => {
   await open(board(flight));
   api.post.mockRejectedValue(new ApiError(409, { status: 409, title: 'Conflict' }));
@@ -230,8 +330,11 @@ test('what changed in the meantime is said, and the page is read again', async (
   expect(screen.queryByText(englishEvents.errors.gateProposalsChanged)).toBeNull();
 });
 
-test('nothing is offered to whoever does not write there, and nothing proposed without a size', async () => {
-  await open(board(flight), { ...airport, canEdit: false });
+test.each([
+  ['to whoever does not write there', { canEdit: false }],
+  ['where the hub knows no stand', { stands: 0 }],
+])('nothing is offered %s', async (_, where) => {
+  await open(board(flight), { ...airport, ...where });
   expect(screen.queryByRole('button')).toBeNull();
   expect(api.get).not.toHaveBeenCalled();
 });
@@ -256,12 +359,35 @@ test('every reason has its words in both languages', () => {
     StandsClosed: true,
     StandsTaken: true,
     SameAircraftElsewhere: true,
+    SameAircraftUnchecked: true,
     GateOfAnotherFir: true,
   };
 
   for (const language of [englishEvents, italianEvents]) {
     expect(Object.keys(language.gates.proposal.reasons).sort()).toEqual(Object.keys(reasons).sort());
   }
+});
+
+test.each([
+  [true, 'The hub proposes B1. Confirm it, or choose another stand.', 1],
+  [false, 'The hub proposes B1. Nobody has confirmed it yet.', 0],
+])('the form of a proposal asks to confirm only whoever may (%s)', async (editable, sentence, buttons) => {
+  const asked = { ...flight, editable };
+  await draw(
+    GateForm,
+    (route: string) =>
+      route.endsWith('/flights/{slotId}')
+        ? { airport, flight: asked, offers: [] }
+        : { id: 7, slug: 'test-evening', title: { en: 'Test' }, state: 'BookingOpen', airports: [airport] },
+    bootstrap,
+    {
+      pattern: '/staff/events/gates/$id/flights/$slotId',
+      path: '/staff/events/gates/7/flights/21?airport=XXA1',
+    },
+  );
+
+  expect(await screen.findByText(sentence)).toBeVisible();
+  expect(screen.queryAllByRole('button', { name: words.confirm.action })).toHaveLength(buttons);
 });
 
 test('the queue of the staff counts the gates to confirm and leads to their airport', async () => {

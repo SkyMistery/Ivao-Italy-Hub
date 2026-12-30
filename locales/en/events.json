@@ -1151,7 +1151,7 @@
     "closureOutside": "This is more than six hours before the event starts or after it ends.",
     "closureEndsBeforeItStarts": "The closure ends before it starts.",
     "gateSheetChanged": "Meanwhile the gate in the slot table changed. Open the flight again from the list.",
-    "gateProposalsChanged": "The proposed gates, or their flights, have changed since you read this page: none was confirmed. Look at the list as it is now and confirm again."
+    "gateProposalsChanged": "The proposed gates, or their flights, have changed since you read this page, so this time nothing was confirmed. Look at the list as it is now."
   },
   "questions": {
     "title": "Questions",
@@ -2110,8 +2110,9 @@
     },
     "proposal": {
       "propose": "Propose the gates",
-      "about": "The hub gives a stand to the flights without a gate. What the staff wrote or confirmed never changes, and nobody else reads a proposal until you confirm it.",
+      "about": "The hub gives a stand to the flights without a gate, and never changes what the staff wrote or confirmed. Only the staff of the gates read a proposal, and a new one replaces the ones not confirmed.",
       "nothing": "Every flight here has a gate.",
+      "noFlights": "There are no flights here yet to give a gate to.",
       "waiting_one": "{{count}} proposed gate to confirm",
       "waiting_other": "{{count}} proposed gates to confirm",
       "warned_one": "{{count}} has a warning",
@@ -2132,7 +2133,8 @@
         "StandsClosed": "The suitable stands are closed at that time",
         "StandsTaken": "The suitable stands are taken at that time, or one that is not used together with them is",
         "SameAircraftElsewhere": "The same aircraft already has a stand that does not work for its whole stay. Decide whether it moves",
-        "GateOfAnotherFir": "The flight has an old gate written for another FIR. The events department can remove it"
+        "GateOfAnotherFir": "The flight has an old gate written for another FIR. The events department can remove it",
+        "SameAircraftUnchecked": "The same aircraft already has a stand the hub cannot check: it has no size, or is not one of the stands of the airport"
       },
       "confirm": {
         "trigger": "Confirm all ({{count}})",
@@ -2145,7 +2147,8 @@
         "done_one": "{{count}} gate confirmed",
         "done_other": "{{count}} gates confirmed"
       },
-      "one": "The hub proposes {{gate}}. Confirm it, or choose another stand."
+      "one": "The hub proposes {{gate}}. Confirm it, or choose another stand.",
+      "oneToRead": "The hub proposes {{gate}}. Nobody has confirmed it yet."
     }
   }
 }
