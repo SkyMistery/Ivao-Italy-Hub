@@ -56,6 +56,7 @@ import {
 import { ActivitiesTab, SeatsTab } from './activities';
 import { AirportsTab } from './airports';
 import { AtcPanel } from './atc';
+import { GatesPanel } from './gates';
 import { BookingsTab } from './bookings';
 import { eventHref } from './cards';
 import { QuestionsTab } from './questions';
@@ -471,7 +472,8 @@ export function EventEditor() {
   const navigate = useNavigate();
   const id = String(useParams({ strict: false }).id ?? 'new');
   const isNew = id === 'new';
-  const tab: EventEditorTab = eventEditorSearchSchema.parse(useSearch({ strict: false })).tab ?? 'settings';
+  const search = eventEditorSearchSchema.parse(useSearch({ strict: false }));
+  const tab: EventEditorTab = search.tab ?? 'settings';
   const [saved, setSaved] = useState(false);
   // Somebody wrote in the settings since they were drawn or saved: «Publish» waits for the save (E4).
   const [edited, setEdited] = useState(false);
@@ -708,6 +710,22 @@ export function EventEditor() {
                       content: (
                         <div className="pt-4">
                           <AtcPanel eventId={event.id} />
+                        </div>
+                      ),
+                    },
+                  }
+                : {}),
+              // An event with slots (design of phase 8, §6, 8.4): the gates of its flights at each airport, an area of their own — the events
+              // department and the staff of the FIRs hold it, the latter on their airports, as the server says.
+              ...(!event.wholeDivision &&
+              (event.publicSlots || event.privateSlots) &&
+              event.actions.canReadGates
+                ? {
+                    gates: {
+                      trigger: t('events:events.tabs.gates'),
+                      content: (
+                        <div className="pt-4">
+                          <GatesPanel eventId={event.id} search={search} />
                         </div>
                       ),
                     },

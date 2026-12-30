@@ -589,7 +589,7 @@ advisors —, and `positionGrants` in the example file gives them what the modul
 | `EventBookings.Edit` | load and correct the slots, generate the private ones, write the activities, take a booking or a registration away | ✓ | ✓ |
 | `EventAtc.View`, `.Edit` | the ATC of an event: its positions, who is available, the roster and the bookings on IVAO beside it, correcting it, handing a shift over, how each shift went; the register of the controllers | ✓ | ✓ |
 | `EventReports.View` | the reports of support | ✓ | ✓ |
-| `EventGates.View`, `.Edit` | the stands of the airports with their sizes and their rules, and the sizes of the aircraft; of the airports and not of an event, so a grant on one event does not reach them | ✓ | ✓ |
+| `EventGates.View`, `.Edit` | the stands of the airports with their sizes and their rules, and the sizes of the aircraft; the gates given to the flights of an event and the stands closed for it, without who booked. A grant on one event reaches that event's gates and closures, and not the stands, which are the airports' | ✓ | ✓ |
 
 `EventBookings.View` opens the register of the pilots, and `EventAtc.View` the one of the controllers, only when
 it is held on the department and not on one event alone. `EventReports.Edit` — validating a report — the
@@ -604,7 +604,7 @@ an event nor read the rest of what the department keeps:
 | The ATC operations (`AOD`) | `Events.View`, `EventAtc.View`, `EventAtc.Edit` |
 | The flight operations (`FOD`) | `Events.View`, `EventRoutes.View`, `EventRoutes.Edit`: they write the routes |
 | The membership (`MD`) | `Events.View`, `EventReports.View`, `EventReports.Edit`: they validate the reports of support |
-| The team of each FIR (`"firTeam": true`) | `EventAtc.View`, `EventAtc.Edit` on the positions of their own FIR, once the events have ATC positions; `EventGates.View`, `EventGates.Edit` on the stands of the airports of their own FIR. IVAO gives some airports no FIR: their stands are the events department's |
+| The team of each FIR (`"firTeam": true`) | `EventAtc.View`, `EventAtc.Edit` on the positions of their own FIR, once the events have ATC positions; `EventGates.View`, `EventGates.Edit` on the stands and on the gates of the airports of their own FIR. IVAO gives some airports no FIR: theirs are the events department's |
 
 Change the levels in the file, not in code; a division whose departments are organised otherwise moves the
 rows. A member outside these positions is given a permission by name on the permissions screen.

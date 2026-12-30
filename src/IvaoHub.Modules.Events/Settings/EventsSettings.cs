@@ -107,6 +107,15 @@ public sealed record EventsSettings
 
     /// <summary>For whoever has the limits: the most bookings in the whole event.</summary>
     public int RestrictedMaxPerEvent { get; init; } = 2;
+
+    /// <summary>The minutes a stand stays taken after an arrival's on block (design of phase 8, §5.1; 8.4).</summary>
+    public int GateMinutesAfterArrival { get; init; } = 30;
+
+    /// <summary>The minutes a stand is taken before a departure's off block: its pilot connects on it.</summary>
+    public int GateMinutesBeforeDeparture { get; init; } = 45;
+
+    /// <summary>The least minutes between two aircraft on the same stand.</summary>
+    public int GateGapMinutes { get; init; } = 10;
 }
 
 /// <summary>
@@ -163,6 +172,12 @@ public sealed class EventsSettingsValidator : AbstractValidator<EventsSettings>
 
     /// <summary>Two hundred bookings in an event: more is no limit at all.</summary>
     public const int MaxRestrictedPerEvent = 200;
+
+    /// <summary>Four hours on a stand before or after a flight: longer, and every stand is taken all evening.</summary>
+    public const int MaxGateMinutes = 240;
+
+    /// <summary>Two hours between two aircraft on the same stand.</summary>
+    public const int MaxGateGapMinutes = 120;
 
     public EventsSettingsValidator()
     {
@@ -221,6 +236,11 @@ public sealed class EventsSettingsValidator : AbstractValidator<EventsSettings>
         RuleFor(settings => settings.RestrictedWindowHours).InclusiveBetween(1, MaxRestrictedWindowHours).WithMessage("errors.number.range");
         RuleFor(settings => settings.RestrictedMaxPerWindow).InclusiveBetween(1, MaxRestrictedPerWindow).WithMessage("errors.number.range");
         RuleFor(settings => settings.RestrictedMaxPerEvent).InclusiveBetween(1, MaxRestrictedPerEvent).WithMessage("errors.number.range");
+
+        // The gates (8.4). Nought after an arrival or before a departure is a stand taken for an instant, which meets nothing: at least a minute.
+        RuleFor(settings => settings.GateMinutesAfterArrival).InclusiveBetween(1, MaxGateMinutes).WithMessage("errors.number.range");
+        RuleFor(settings => settings.GateMinutesBeforeDeparture).InclusiveBetween(1, MaxGateMinutes).WithMessage("errors.number.range");
+        RuleFor(settings => settings.GateGapMinutes).InclusiveBetween(0, MaxGateGapMinutes).WithMessage("errors.number.range");
 
         // The roster is published after the availabilities close, never before: in between the staff correct it (§4.4, c2).
         RuleFor(settings => settings.RosterPublishDays)

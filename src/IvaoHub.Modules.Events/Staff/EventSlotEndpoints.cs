@@ -9,6 +9,7 @@ using IvaoHub.Core.Modules;
 using IvaoHub.Core.Services;
 using IvaoHub.Modules.Events.Data;
 using IvaoHub.Modules.Events.Settings;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -18,7 +19,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace IvaoHub.Modules.Events.Staff;
 
-/// <summary>A slot of an event as its list and its form show it (design M4 §1.5).</summary>
+/// <summary>
+/// A slot of an event as its list and its form show it (design M4 §1.5). <c>Stand</c> is the gate of the sheet, which this form writes;
+/// <c>ConfirmedGate</c> the one the staff of the gates confirmed (8.4), which everybody is told in its place — none, and the sheet's counts.
+/// </summary>
 public sealed record EventSlotDto(
     long Id,
     long EventId,
@@ -34,6 +38,7 @@ public sealed record EventSlotDto(
     DateTime? OffBlockUtc,
     DateTime? OnBlockUtc,
     string? Stand,
+    string? ConfirmedGate,
     string? RotationCode,
     int? RotationLeg,
     bool Generated,
@@ -120,7 +125,15 @@ public sealed class EventSlotWriteDtoValidator : AbstractValidator<EventSlotWrit
 /// <summary>Slots to and from their payloads: by hand, the codes in upper case as the core writes them.</summary>
 internal static class SlotMapper
 {
-    public static EventSlotDto ToDto(EventSlot slot) => new(
+    public static EventSlotDto ToDto(EventSlot slot) => Row(slot, confirmedGate: null);
+
+    public static async Task<IReadOnlyList<EventSlotDto>> PageAsync(IReadOnlyList<EventSlot> slots, IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var confirmed = await services.GetRequiredService<SlotGates>().ConfirmedAsync(slots, cancellationToken);
+        return [.. slots.Select(slot => Row(slot, confirmed.GetValueOrDefault(slot.Id)))];
+    }
+
+    private static EventSlotDto Row(EventSlot slot, string? confirmedGate) => new(
         slot.Id,
         slot.EventId,
         slot.OwnerDepartment,
@@ -135,6 +148,7 @@ internal static class SlotMapper
         slot.OffBlockUtc,
         slot.OnBlockUtc,
         slot.Stand,
+        confirmedGate,
         slot.RotationCode,
         slot.RotationLeg,
         slot.Generated,
@@ -208,7 +222,9 @@ public static class EventSlotEndpoints
             options.SearchFields.Add(slot => slot.RotationCode);
 
             options.ToList = SlotMapper.ToDto;
+            options.ToListPage = SlotMapper.PageAsync;
             options.ToDetail = SlotMapper.ToDto;
+            options.ToDetailPage = async (slot, services, cancellationToken) => (await SlotMapper.PageAsync([slot], services, cancellationToken)).Single();
             options.Apply = SlotMapper.Apply;
             options.BeforeAuthorize = async (slot, saving) =>
                 (await saving.Services.GetRequiredService<EventChildren>().AdoptAsync(slot, saving.CancellationToken)).Refusal;

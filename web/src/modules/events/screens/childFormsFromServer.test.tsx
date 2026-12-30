@@ -108,6 +108,7 @@ const nothing: EventActionsDto = {
   canReadBookings: true,
   canWriteBookings: false,
   canReadAtc: false,
+  canReadGates: false,
   canReadReports: false,
 };
 
@@ -200,6 +201,7 @@ const slot: EventSlotDto = {
   stand: null,
   rotationCode: null,
   rotationLeg: null,
+  confirmedGate: null,
   generated: false,
   ...STAMPS,
 };

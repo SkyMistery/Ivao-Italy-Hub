@@ -119,12 +119,13 @@ public sealed class EventsActionsTests(MariaDbFixture mariaDb) : IAsyncLifetime
             EventsPermissions.BookingsView,
             EventsPermissions.BookingsEdit,
             EventsPermissions.AtcView,
+            EventsPermissions.GatesView,
             EventsPermissions.ReportsView);
         using var staff = await SignedInAsync(DepartmentVid, token);
 
         var actions = await ActionsAsync(staff, draft, token);
         Assert.Equal(
-            ["canCancel", "canDelete", "canDuplicate", "canEdit", "canPublish", "canReadAtc", "canReadBookings", "canReadReports", "canReadRoutes",
+            ["canCancel", "canDelete", "canDuplicate", "canEdit", "canPublish", "canReadAtc", "canReadBookings", "canReadGates", "canReadReports", "canReadRoutes",
                 "canWriteBookings", "canWriteRoutes"],
             Granted(actions));
 

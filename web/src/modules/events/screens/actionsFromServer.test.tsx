@@ -78,6 +78,7 @@ const nothing: EventActionsDto = {
   canReadBookings: false,
   canWriteBookings: false,
   canReadAtc: false,
+  canReadGates: false,
   canReadReports: false,
 };
 

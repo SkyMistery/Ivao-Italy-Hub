@@ -147,6 +147,14 @@ public sealed class EventsRetentionTests(MariaDbFixture mariaDb) : IAsyncLifetim
         var award = await AwardAsync($"{SlugStem} retention", token);
         var signalSource = await ReportAwardRowAsync(old, pilotReport, PilotVid, award, token);
 
+        // Its gates (8.4): one given for a booking, one of a public slot, whoever booked it, and a closure. And the event of a booking withdrawn,
+        // whose gate was left: nothing else of the pilots is there to make it due.
+        var forABooking = await GateRowAsync(old, forBooking: true, token);
+        var ofTheEvent = await GateRowAsync(old, forBooking: false, token);
+        var withdrawn = await EventRowAsync("withdrawn", now.AddMonths(-25), now.AddMonths(-25).AddHours(6), token);
+        var left = await GateRowAsync(withdrawn, forBooking: true, token);
+        var recent = await GateRowAsync(ended, forBooking: true, token);
+
         // Within the period: a booking not flown the register counts. Over or to come: an availability each.
         await BookingRowAsync(kept, PilotVid, flown: false, callsign: null, token);
         await AvailabilityRowAsync(kept, ControllerVid, now.AddMonths(-23), now.AddMonths(-23).AddHours(6), token);
@@ -173,6 +181,11 @@ public sealed class EventsRetentionTests(MariaDbFixture mariaDb) : IAsyncLifetim
             Assert.Equal([atcReport], await database.Reports.IgnoreQueryFilters().Where(row => row.EventId == old).Select(row => row.Id).ToListAsync(token));
             Assert.Single(await database.ReportItems.IgnoreQueryFilters().Where(row => row.EventId == old).ToListAsync(token));
             Assert.Empty(await database.ReportAwards.Where(row => row.EventId == old).ToListAsync(token));
+
+            // The gate of a booking goes with the bookings; the event's own gates and closures stay.
+            long[] given = [forABooking, ofTheEvent, left, recent];
+            Assert.Equal([ofTheEvent, recent], await database.StandAssignments.Where(gate => given.Contains(gate.Id)).OrderBy(gate => gate.Id).Select(gate => gate.Id).ToListAsync(token));
+            Assert.Equal(2, await database.StandClosures.CountAsync(closure => closure.EventId == old, token));
             Assert.Equal([shift], await database.AtcShifts.IgnoreQueryFilters().Where(row => row.EventId == old).Select(row => row.Id).ToListAsync(token));
             Assert.Equal([transfer], await database.AtcTransfers.IgnoreQueryFilters().Where(row => row.EventId == old).Select(row => row.Id).ToListAsync(token));
 
@@ -699,6 +712,34 @@ public sealed class EventsRetentionTests(MariaDbFixture mariaDb) : IAsyncLifetim
             OwnerDepartmentMask = DepartmentMask.Of(Department.ED),
         });
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>A gate given at an event, for a booking or for whoever flies, on a slot of its own; and a stand closed for it.</summary>
+    private async Task<long> GateRowAsync(long eventId, bool forBooking, CancellationToken cancellationToken)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<EventsDbContext>();
+        var (department, mask) = (Department.ED, DepartmentMask.Of(Department.ED));
+
+        var slot = new EventSlot { EventId = eventId, Kind = SlotKind.Private, EventAirportIcao = Home, OwnerDepartment = department, OwnerDepartmentMask = mask };
+        database.Slots.Add(slot);
+        await database.SaveChangesAsync(cancellationToken);
+
+        var gate = new EventStandAssignment
+        {
+            EventId = eventId,
+            SlotId = slot.Id,
+            AirportIcao = Home,
+            BookingId = forBooking ? long.MaxValue : null,
+            Stand = "B1",
+            State = StandAssignmentState.Confirmed,
+            OwnerDepartment = department,
+            OwnerDepartmentMask = mask,
+        };
+        database.StandAssignments.Add(gate);
+        database.StandClosures.Add(new EventStandClosure { EventId = eventId, AirportIcao = Home, Stand = "B1", OwnerDepartment = department, OwnerDepartmentMask = mask });
+        await database.SaveChangesAsync(cancellationToken);
+        return gate.Id;
     }
 
     /// <summary>A report of support sent and waiting, with one item found: a flight for a pilot, a shift for a controller.</summary>

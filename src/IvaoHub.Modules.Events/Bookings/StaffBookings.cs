@@ -2,6 +2,7 @@ using IvaoHub.Core.Data.Crud;
 using IvaoHub.Core.Division;
 using IvaoHub.Core.Localization;
 using IvaoHub.Modules.Events.Data;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,7 @@ public sealed record EventBookingDto(
 /// <para>A booking is a row of a member, which the global filter shows to any member and to no visitor: the staff read it past that
 /// filter, as the engine reads every row of the back office, and the department filter and the policy decide.</para>
 /// </summary>
-public sealed class StaffBookings(EventsDbContext database, EventsPeople people, IAuthorizationService authorization, IHttpContextAccessor http)
+public sealed class StaffBookings(EventsDbContext database, EventsPeople people, SlotGates gates, IAuthorizationService authorization, IHttpContextAccessor http)
 {
     /// <summary>
     /// The bookings of the back office by the time of their flight at the airport of the event — the off block of a departure, the on
@@ -75,6 +76,7 @@ public sealed class StaffBookings(EventsDbContext database, EventsPeople people,
         var slots = await database.Slots.AsNoTracking()
             .Where(slot => slotIds.Contains(slot.Id))
             .ToDictionaryAsync(slot => slot.Id, cancellationToken);
+        var gateOf = await gates.ReadAsync(slots.Values, GateReader.Staff, cancellationToken);
         var names = await people.NamesAsync(
             bookings.Select(booking => booking.BookerVid).Concat(bookings.Select(booking => booking.UnflownExcusedBy).OfType<int>()),
             cancellationToken);
@@ -94,19 +96,33 @@ public sealed class StaffBookings(EventsDbContext database, EventsPeople people,
             }
         }
 
-        return [.. bookings.Select(booking => Row(booking, slots.GetValueOrDefault(booking.SlotId), names, titles.GetValueOrDefault(booking.EventId), excusable.Contains(booking.Id)))];
+        return
+        [
+            .. bookings.Select(booking =>
+            {
+                var slot = slots.GetValueOrDefault(booking.SlotId);
+                return Row(
+                    booking,
+                    slot,
+                    names,
+                    titles.GetValueOrDefault(booking.EventId),
+                    excusable.Contains(booking.Id),
+                    slot is null ? null : gateOf(slot, booking));
+            }),
+        ];
     }
 
     /// <summary>
     /// One booking with its flight (<see cref="BookedFlight"/>: a public slot's own, a private one's as its pilot wrote it, E7) — none
-    /// known, the slot not read, the flight empty but for a private callsign — and the name of its pilot.
+    /// known, the slot not read, the flight empty but for a private callsign —, the name of its pilot, and the gate that counts (8.4).
     /// </summary>
     public static EventBookingDto Row(
         EventBooking booking,
         EventSlot? slot,
         IReadOnlyDictionary<int, string> names,
         Localized<string>? eventTitle = null,
-        bool excusable = false)
+        bool excusable = false,
+        string? gate = null)
     {
         ArgumentNullException.ThrowIfNull(booking);
 
@@ -125,7 +141,7 @@ public sealed class StaffBookings(EventsDbContext database, EventsPeople people,
             flight.OffBlockUtc,
             flight.ArrivalIcao,
             flight.OnBlockUtc,
-            slot?.Stand,
+            gate,
             slot?.RotationCode,
             slot?.RotationLeg,
             booking.CreatedAt,

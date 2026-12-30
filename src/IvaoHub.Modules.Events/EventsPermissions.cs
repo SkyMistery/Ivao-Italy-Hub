@@ -74,10 +74,16 @@ public static class EventsPermissions
     /// <summary>Validating a report of support: never one's own.</summary>
     public const string ReportsEdit = "EventReports.Edit";
 
-    /// <summary>The stands of the airports with their rules, and the sizes of the aircraft.</summary>
+    /// <summary>
+    /// The stands of the airports with their rules, the sizes of the aircraft, and the gates of the events with slots — the flights, never who
+    /// booked them, which is <see cref="BookingsView"/>.
+    /// </summary>
     public const string GatesView = "EventGates.View";
 
-    /// <summary>Writing the stands and their rules, by hand, from a table or from their source; the sizes of the aircraft.</summary>
+    /// <summary>
+    /// Writing the stands and their rules, by hand, from a table or from their source; the sizes of the aircraft; the gates of the flights of
+    /// an event and the stands closed for it.
+    /// </summary>
     public const string GatesEdit = "EventGates.Edit";
 
     public static readonly IReadOnlyList<PermissionDescriptor> All =

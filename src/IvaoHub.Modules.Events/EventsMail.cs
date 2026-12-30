@@ -4,6 +4,7 @@ using IvaoHub.Core.Division;
 using IvaoHub.Core.Localization;
 using IvaoHub.Core.Notifications;
 using IvaoHub.Modules.Events.Bookings;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -18,6 +19,7 @@ namespace IvaoHub.Modules.Events;
 /// </summary>
 public sealed class EventsMail(
     HubDbContext hub,
+    SlotGates gates,
     INotificationService notifications,
     LocaleCatalog catalog,
     IOptions<DivisionOptions> division)
@@ -61,11 +63,11 @@ public sealed class EventsMail(
 
     /// <summary>
     /// The reminder of the day before (§3.8, E6b): to one pilot, their flights of one event in one mail — each with its callsign and
-    /// flight number, the aircraft they chose, where and when it leaves and lands and its stand, and under it the routes the flight
+    /// flight number, the aircraft they chose, where and when it leaves and lands and the gate they are told at that moment (8.4), and under it the routes the flight
     /// operations wrote for its two airports, with their remarks in the pilot's language. The template says the rest: the times are in
     /// UTC, and a callsign taken on the network is flown with another.
     /// </summary>
-    public Task BookingReminderAsync(
+    public async Task BookingReminderAsync(
         Event row,
         int vid,
         IReadOnlyList<(EventBooking Booking, EventSlot Slot)> flights,
@@ -76,10 +78,12 @@ public sealed class EventsMail(
         ArgumentNullException.ThrowIfNull(flights);
         ArgumentNullException.ThrowIfNull(routes);
 
-        return SendAsync(EventsNotifications.BookingReminder, row, [vid], (data, locale) =>
+        var gateOf = await gates.ReadAsync([.. flights.Select(flight => flight.Slot)], GateReader.Pilot, cancellationToken);
+
+        await SendAsync(EventsNotifications.BookingReminder, row, [vid], (data, locale) =>
         {
             data["count"] = flights.Count.ToString(CultureInfo.InvariantCulture);
-            data["flights"] = string.Join('\n', flights.Select(flight => Flight(flight.Booking, flight.Slot, routes, locale)));
+            data["flights"] = string.Join('\n', flights.Select(flight => Flight(flight.Booking, flight.Slot, gateOf(flight.Slot, flight.Booking), routes, locale)));
             data["mine"] = $"https://{division.Value.Domain}{MinePath}";
         }, cancellationToken);
     }
@@ -390,11 +394,11 @@ public sealed class EventsMail(
     /// pilot wrote it (E7) —, the stand — the two words in the pilot's language —, and under it each route of the flight operations
     /// from its departure to its arrival, with its remarks.
     /// </summary>
-    private string Flight(EventBooking booking, EventSlot slot, IReadOnlyList<EventRoute> routes, string locale)
+    private string Flight(EventBooking booking, EventSlot slot, string? gate, IReadOnlyList<EventRoute> routes, string locale)
     {
         var flight = BookedFlight.Of(slot, booking);
         var number = slot.FlightNumber is { Length: > 0 } flightNumber ? $" ({flightNumber})" : string.Empty;
-        var stand = slot.Stand is { Length: > 0 } place ? $", {catalog.Resolve(locale, StandKey)} {place}" : string.Empty;
+        var stand = gate is { Length: > 0 } place ? $", {catalog.Resolve(locale, StandKey)} {place}" : string.Empty;
         var off = flight.OffBlockUtc is { } offBlock ? Moment(offBlock, Dates) : string.Empty;
         var on = flight.OnBlockUtc is { } onBlock ? Moment(onBlock, Dates) : string.Empty;
 

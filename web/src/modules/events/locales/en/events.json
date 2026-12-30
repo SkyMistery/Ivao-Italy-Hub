@@ -6,6 +6,7 @@
     "atc": "Events ATC",
     "controllers": "Controllers' register",
     "pilots": "Pilots' register",
+    "gates": "Events gates",
     "stands": "Airport stands"
   },
   "search": {
@@ -49,7 +50,8 @@
       "seats": "Seats",
       "stats": "Statistics",
       "reports": "Reports of support",
-      "awards": "Awards"
+      "awards": "Awards",
+      "gates": "Gates"
     },
     "actions": {
       "publish": "Publish",
@@ -227,6 +229,7 @@
       "arrivalIcao": "To",
       "onBlockUtc": "On block",
       "stand": "Stand",
+      "confirmedGate": "Confirmed gate",
       "rotationCode": "Rotation",
       "rotationLeg": "Leg",
       "kind": "Slot",
@@ -246,18 +249,18 @@
       "arrivalIcao": "The ICAO code of an airport the hub knows.",
       "offBlockUtc": "The estimated off block time, in UTC.",
       "onBlockUtc": "The estimated in block time, in UTC.",
-      "stand": "Leave it empty while the stand is not decided.",
+      "stand": "The gate everybody reads until the staff confirm one in «Events gates». Leave it empty while it is not decided.",
       "rotationCode": "Any code: the legs of one rotation share it. Leave it empty for a slot alone.",
       "rotationLeg": "The place of the leg in its rotation, from 1. Left empty, the first leg of a new rotation is the first."
     },
     "delete": {
       "title": "Delete this slot?",
-      "description": "The slot is taken out of the event and off its page. A booked slot is not deleted: take its booking away first."
+      "description": "The slot is taken out of the event and off its page. A booked slot is not deleted: take its booking away first. The gate given to it goes too."
     },
     "deleteFree": {
       "trigger": "Delete the free ones",
       "title": "Delete every free slot?",
-      "description": "Every slot of this event that nobody booked is deleted, public and private. A booked one stays.",
+      "description": "Every slot of this event that nobody booked is deleted, public and private. A booked one stays. The gates given to those flights go too, whoever gave them.",
       "confirm": "Delete them",
       "done": "Free slots deleted: {{count}}."
     },
@@ -284,7 +287,7 @@
       },
       "hints": {
         "text": "The rows copied from the spreadsheet, the header first, or the text of the CSV file chosen above.",
-        "mode": "A booked slot is never replaced."
+        "mode": "A booked slot is never replaced. Replacing the free ones takes away the gates given to them too, whoever gave them."
       },
       "options": {
         "mode": {
@@ -292,7 +295,8 @@
           "ReplaceFree": "Replace the free ones with these"
         }
       }
-    }
+    },
+    "gateConfirmed": "The staff confirmed {{gate}} as the gate of this flight at {{airport}}, and that is what everybody reads: the stand written here does not count. The gate is changed in «Events gates»."
   },
   "public": {
     "title": "Events",
@@ -791,7 +795,10 @@
       "restrictedMaxPerWindow": "Slots in each band, at most",
       "restrictedMaxPerEvent": "Slots in an event, at most",
       "reportDays": "Days after an event its reports of support may be sent",
-      "minimumFlightMinutes": "Minimum minutes of a flight"
+      "minimumFlightMinutes": "Minimum minutes of a flight",
+      "gateMinutesAfterArrival": "Minutes a stand is taken after an arrival",
+      "gateMinutesBeforeDeparture": "Minutes a stand is taken before a departure",
+      "gateGapMinutes": "Minutes between two aircraft on the same stand"
     },
     "hints": {
       "kindPresets": "The kinds an event chooses from, each with the switches a new event of that kind starts with; the staff can still change them on the event. The kinds are the words of the calendar. No row at all: an event chooses from every kind of the calendar, with every switch off. A kind with every switch off still needs its row to be chosen.",
@@ -814,7 +821,10 @@
       "restrictedMaxPerWindow": "How many slots a pilot with the limits books in each band. An event can say its own.",
       "restrictedMaxPerEvent": "How many slots a pilot with the limits books in an event. An event can say its own.",
       "reportDays": "After an event, its members send their reports of support — the flights they flew, the shifts they controlled — and correct them until they are decided, for this many days from its end.",
-      "minimumFlightMinutes": "A flight of a report of support is verified only if its session on the network lasted at least this many minutes, from 1 to 120: a connection of a few minutes meets no rule of award."
+      "minimumFlightMinutes": "A flight of a report of support is verified only if its session on the network lasted at least this many minutes, from 1 to 120: a connection of a few minutes meets no rule of award.",
+      "gateMinutesAfterArrival": "From the on block time, from 1 to 240. An arrival and its departure with the same pilot keep the stand all the time in between.",
+      "gateMinutesBeforeDeparture": "Until the off block time, from 1 to 240: the pilot connects on the stand before leaving.",
+      "gateGapMinutes": "Closer than this, the section of the gates gives a warning. From 0 to 120."
     }
   },
   "notifications": {
@@ -1126,7 +1136,18 @@
     "standHalfPosition": "A position has both the latitude and the longitude.",
     "standPositionOfSource": "The position of this stand comes from the sector file: leave the cell empty.",
     "standSourceChanged": "Something changed since it was read: read the sector file again.",
-    "aircraftSizeTwice": "This aircraft type already has its size."
+    "aircraftSizeTwice": "This aircraft type already has its size.",
+    "gatesOnCancelledEvent": "The event is cancelled: its gates and its closures are not changed.",
+    "gatesOnEventOver": "The event is over: its gates and its closures are not changed.",
+    "gateNobodyBooked": "The pilot of this flight withdrew: the slot is free, and a free private slot has no gate.",
+    "gateBookedAgain": "Meanwhile another pilot booked this slot, with a flight of their own. Open the flight again from the list.",
+    "gateFlightElsewhere": "This flight no longer calls at this airport of the event.",
+    "gateOfAnotherFir": "This flight has an old gate written for another FIR. The events department can take it away.",
+    "closureElsewhere": "This airport is not one of the event.",
+    "closureStandUnknown": "This airport has no such stand.",
+    "closureOutside": "This is more than six hours before the event starts or after it ends.",
+    "closureEndsBeforeItStarts": "The closure ends before it starts.",
+    "gateSheetChanged": "Meanwhile the gate in the slot table changed. Open the flight again from the list."
   },
   "questions": {
     "title": "Questions",
@@ -1942,6 +1963,146 @@
     "delete": {
       "title": "Delete this size?",
       "description": "For this type the estimate from the wake category holds again."
+    }
+  },
+  "gates": {
+    "title": "Events gates",
+    "description": "The events with slots still to end: which gate each flight has at each airport, and what does not fit.",
+    "empty": "The events with slots at an airport you can see will show up here.",
+    "open": "Open",
+    "airport": "Airport",
+    "noAirport": "This event has no airport whose gates you can see.",
+    "closedEvent": "The event is cancelled or over: its gates can be read, not changed.",
+    "readOnly": "{{icao}} is in the FIR {{fir}}: its gates are written by the staff of that FIR and by the events department.",
+    "noFir": "IVAO does not say which FIR {{icao}} is in: its gates are written by the events department, not by the staff of a FIR.",
+    "noStands": "The hub does not know the stands of {{icao}} yet, so it cannot check sizes, closures and names. They are added in «Airport stands».",
+    "show": {
+      "label": "Show",
+      "all_one": "Every flight ({{count}})",
+      "all_other": "Every flight ({{count}})",
+      "withoutGate_one": "Without a gate ({{count}})",
+      "withoutGate_other": "Without a gate ({{count}})",
+      "withWarnings_one": "With a warning ({{count}})",
+      "withWarnings_other": "With a warning ({{count}})"
+    },
+    "events": {
+      "fields": {
+        "title": "Title",
+        "state": "State",
+        "startsAtUtc": "Starts",
+        "flights": "Flights",
+        "withoutGate": "Without a gate",
+        "withWarnings": "With a warning"
+      }
+    },
+    "flights": {
+      "fields": {
+        "at": "Time (UTC)",
+        "flight": "Flight",
+        "place": "Gate",
+        "alerts": "Warnings",
+        "origin": "Given by",
+        "movement": "Route",
+        "aircraft": "Aircraft and size",
+        "pilot": "Slot",
+        "stays": "Same aircraft"
+      },
+      "options": {
+        "origin": {
+          "Confirmed": "Staff",
+          "Proposed": "Proposed",
+          "Sheet": "Table"
+        },
+        "pilot": {
+          "Booked": "Booked",
+          "Free": "Free"
+        }
+      },
+      "empty": "The flights of the event at this airport will show up here: every public slot, and the private ones once booked.",
+      "emptyHere": "No flight with this filter.",
+      "assign": "Give a gate",
+      "change": "Change",
+      "view": "View"
+    },
+    "words": {
+      "noCallsign": "No callsign",
+      "from": "From {{icao}}",
+      "to": "To {{icao}}",
+      "aircraft": "{{types}} · {{size}}",
+      "aircraftEstimated": "{{types}} · {{size}} (estimated)",
+      "aircraftNoSize": "{{types}} · unknown",
+      "goesOn": "Leaves as {{callsign}} at {{at}}",
+      "goesOnSamePilot": "Leaves as {{callsign}} at {{at}} · same pilot",
+      "came": "Arrives as {{callsign}} at {{at}}",
+      "cameSamePilot": "Arrives as {{callsign}} at {{at}} · same pilot",
+      "stand": "{{stand}} · size {{size}}",
+      "standNoSize": "{{stand}} · size not written"
+    },
+    "warnings": {
+      "SameStand": "{{callsign}} is on {{stand}} too ({{from}} – {{to}})",
+      "IncompatibleStand": "Incompatible with {{stand}} where {{callsign}} is ({{from}} – {{to}})",
+      "AircraftTooLarge": "{{aircraft}} is size {{size}} and the stand takes up to {{takes}}",
+      "AircraftTooLargeEstimated": "{{aircraft}} is size {{size}} by estimate and the stand takes up to {{takes}}",
+      "StandClosed": "The stand is closed",
+      "StandClosedThen": {
+        "all": "The stand is closed for this event",
+        "from": "The stand is closed from {{from}}",
+        "to": "The stand is closed until {{to}}",
+        "both": "The stand is closed from {{from}} to {{to}}",
+        "days": "The stand is closed from {{from}} to {{to}}"
+      },
+      "StandUnknown": "The airport has no stand {{stand}}"
+    },
+    "form": {
+      "title": "Gate",
+      "titleOf": "Gate of {{flight}} at {{icao}}",
+      "arrives": "Arrives from {{other}}, on block {{at}} UTC",
+      "leaves": "Leaves for {{other}}, off block {{at}} UTC",
+      "occupies": "Stand taken from {{from}} to {{to}} UTC",
+      "sheetSays": "The slot table says {{gate}}",
+      "warnings": "What does not fit with {{gate}}",
+      "gone": "This flight is no longer at this airport: its slot changed, or its pilot withdrew.",
+      "back": "Back to the flights",
+      "fields": {
+        "stand": "Gate"
+      },
+      "hints": {
+        "stand": "The stands with nothing against them come first. A warning does not stop you, and you can write a name that is not in the list."
+      }
+    },
+    "remove": {
+      "trigger": "Take the gate away",
+      "title": "Take {{gate}} away from this flight?",
+      "toNone": "The flight will have no gate.",
+      "toSheet": "The flight goes back to {{gate}}, the gate of the slot table."
+    },
+    "closures": {
+      "title": "Stands closed for this event",
+      "create": "Close a stand",
+      "of": "Closure of {{stand}}",
+      "empty": "The stands closed for this event alone will show up here. The ones always closed are in «Airport stands».",
+      "fields": {
+        "stand": "Stand",
+        "hours": "When (UTC)",
+        "note": "Note for the staff",
+        "fromUtc": "From",
+        "toUtc": "To"
+      },
+      "hints": {
+        "fromUtc": "Leave it empty to close it from the start.",
+        "toUtc": "Leave it empty to close it to the end."
+      },
+      "hours": {
+        "all": "The whole event",
+        "from": "From {{from}}",
+        "to": "Until {{to}}",
+        "both": "{{from}} – {{to}}"
+      },
+      "delete": {
+        "title": "Delete this closure?",
+        "description": "{{stand}} is open again for this event."
+      },
+      "gone": "This closure is not there any more: somebody deleted it."
     }
   }
 }

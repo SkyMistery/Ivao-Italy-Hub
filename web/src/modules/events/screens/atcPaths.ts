@@ -1,5 +1,5 @@
-import { holdsPermissionAnywhere, type Bootstrap } from '../../../shared/api/bootstrap';
-import { EVENTS_VIEW } from '../permissions';
+import type { Bootstrap } from '../../../shared/api/bootstrap';
+import { readsEvent } from '../permissions';
 
 /** The section of the back office where the ATC of the events lives for whoever does not read the events (E11a). */
 export const ATC_SECTION = '/staff/events/atc';
@@ -26,7 +26,5 @@ export function hasStarted(event: { readonly startsAtUtc: string }, now: number 
 
 /** Where the ATC of an event lives for this reader: the tab of its page, for whoever reads the event, and its own page otherwise. */
 export function atcHome(bootstrap: Bootstrap, eventId: number): string {
-  return holdsPermissionAnywhere(bootstrap, EVENTS_VIEW)
-    ? `/staff/events/${eventId}?tab=atc`
-    : `${ATC_SECTION}/${eventId}`;
+  return readsEvent(bootstrap, eventId) ? `/staff/events/${eventId}?tab=atc` : `${ATC_SECTION}/${eventId}`;
 }
