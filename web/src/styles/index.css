@@ -115,6 +115,30 @@ h6 {
 }
 
 /*
+ * The fourth thing this hub overrides in Atmosphere (30 December 2026, `decisions/2026-12-30-le-schede-sul-telefono.md`):
+ * their `Tabs` keep every tab on one line, in a strip 40 pixels tall and as wide as its words. Measured at 375 pixels, the
+ * page of an event scrolled the whole document sideways by 456, and a page of the site with the Tabs block did the same.
+ *
+ * The tabs go on more lines where one is not enough, so all of them are on the screen, the selected one included, and the
+ * arrows move through them as they did. A label longer than the strip breaks inside its own tab: in the Tabs block a label
+ * is whatever its editor wrote. Where the tabs fit on one line nothing changes.
+ *
+ * ⚠️ Every strip of tabs of the application is Atmosphere's, so the rule is on the role and no screen repeats it. No
+ * `!important`, as for the `Select` above: this rule is unlayered. Asserted by `e2e/tabs-phone.spec.ts`.
+ */
+[role='tablist'] {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 2.5rem;
+  max-width: 100%;
+}
+
+[role='tablist'] > [role='tab'] {
+  max-width: 100%;
+  white-space: normal;
+}
+
+/*
  * The colour of a word (design of the editor, phase 3, §4.6, and Carmine's answer 3): a closed set of four, written
  * `:ocean[parola]` and drawn by `MarkdownContent` (`shared/ui/textColours.ts`). Each is a pair: the first tone for a light
  * ground, the second for a dark one, and a dark ground of a section carries `.dark`, so it takes the second by
