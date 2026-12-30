@@ -1,10 +1,19 @@
+using IvaoHub.Modules.Events.Settings;
+
 namespace IvaoHub.Modules.Events.Stands;
 
 /// <summary>The minutes a stand is taken around a flight (design of phase 8, §5.1), from the settings.</summary>
 /// <param name="AfterArrival">After the on block of an arrival.</param>
 /// <param name="BeforeDeparture">Before the off block of a departure.</param>
 /// <param name="Gap">The least between two aircraft on the same stand; exactly these are enough.</param>
-public readonly record struct GateMinutes(int AfterArrival, int BeforeDeparture, int Gap);
+public readonly record struct GateMinutes(int AfterArrival, int BeforeDeparture, int Gap)
+{
+    public static GateMinutes Of(EventsSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return new GateMinutes(settings.GateMinutesAfterArrival, settings.GateMinutesBeforeDeparture, settings.GateGapMinutes);
+    }
+}
 
 /// <summary>From when to when a stand is taken.</summary>
 public readonly record struct Occupation(DateTime FromUtc, DateTime ToUtc)
@@ -188,6 +197,18 @@ public sealed class AirportGates
         _bySlot = _flights.ToDictionary(flight => flight.SlotId);
     }
 
+    /// <summary>The same airport with other gates: its stands and closures as they were read.</summary>
+    private AirportGates(AirportGates airport, IReadOnlyList<GateFlight> flights)
+    {
+        (_minutes, _stands, _names, _closures, _excluded) = (airport._minutes, airport._stands, airport._names, airport._closures, airport._excluded);
+        _flights = flights;
+        _bySlot = flights.ToDictionary(flight => flight.SlotId);
+    }
+
+    /// <summary>The airport with these flights on this stand, everything else staying as it is: what the next gate given is asked of.</summary>
+    public AirportGates With(IReadOnlyCollection<long> slotIds, string gate) =>
+        new(this, [.. _flights.Select(flight => slotIds.Contains(flight.SlotId) ? flight with { Gate = Named(gate) } : flight)]);
+
     /// <summary>The stand a name written by hand means: the airport's, spelled as the hub spells it, or the name as it is.</summary>
     public static string Named(string gate, IReadOnlySet<string> names)
     {
@@ -202,6 +223,10 @@ public sealed class AirportGates
     /// <summary>What would be wrong with a flight on this stand, everything else staying as it is: what the form of its gate offers it with.</summary>
     public IReadOnlyList<GateWarning> If(long slotId, string gate) => If(_bySlot[slotId], Named(gate));
 
+    /// <summary>The same with the other half of its stay on this stand too, so that the stand is asked for the whole of it (§5.1).</summary>
+    public IReadOnlyList<GateWarning> IfTogether(long slotId, string gate) =>
+        _bySlot[slotId] is var flight && Other(flight) is { } other ? If(flight, Named(gate), Stay(flight, other)) : If(flight, Named(gate));
+
     /// <summary>How long a flight holds the stand it has, or would.</summary>
     public Occupation OccupationOf(long slotId) => OccupationOf(_bySlot[slotId], _bySlot[slotId].Gate);
 
@@ -215,7 +240,7 @@ public sealed class AirportGates
     {
         if (gate is not null && Other(flight) is { } other && string.Equals(other.Gate, gate, StringComparison.Ordinal))
         {
-            return flight.IsArrival ? new Occupation(flight.AtUtc, other.AtUtc) : new Occupation(other.AtUtc, flight.AtUtc);
+            return Stay(flight, other);
         }
 
         return flight.IsArrival
@@ -223,12 +248,16 @@ public sealed class AirportGates
             : new Occupation(flight.AtUtc.AddMinutes(-_minutes.BeforeDeparture), flight.AtUtc);
     }
 
+    private static Occupation Stay(GateFlight flight, GateFlight other) =>
+        flight.IsArrival ? new Occupation(flight.AtUtc, other.AtUtc) : new Occupation(other.AtUtc, flight.AtUtc);
+
     private GateFlight? Other(GateFlight flight) => flight.WithSlotId is { } with ? _bySlot.GetValueOrDefault(with) : null;
 
-    private List<GateWarning> If(GateFlight flight, string gate)
+    private List<GateWarning> If(GateFlight flight, string gate) => If(flight, gate, OccupationOf(flight, gate));
+
+    private List<GateWarning> If(GateFlight flight, string gate, Occupation held)
     {
         var warnings = new List<GateWarning>();
-        var held = OccupationOf(flight, gate);
         var excluded = _excluded[gate].ToHashSet(StringComparer.Ordinal);
 
         foreach (var other in _flights)

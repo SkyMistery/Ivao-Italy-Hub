@@ -130,12 +130,17 @@ public sealed record GateFlightDto(
 /// <summary>A stand as the board of an airport draws its line.</summary>
 public sealed record GateStandDto(string Name, StandSize? Size, StandUse? Use, bool Closed);
 
-/// <summary>One airport of an event: its flights by the hour, its stands in the order people read them, what is closed for the event.</summary>
+/// <summary>
+/// One airport of an event: its flights by the hour, its stands in the order people read them, what is closed for the event.
+/// <c>ProposalFingerprint</c> is what «Confirm all» sends back (<see cref="GateProposals"/>): none when there is no proposal the reader may
+/// confirm.
+/// </summary>
 public sealed record GateBoardDto(
     GateAirportDto Airport,
     IReadOnlyList<GateFlightDto> Flights,
     IReadOnlyList<GateStandDto> Stands,
-    IReadOnlyList<EventStandClosureDto> Closures);
+    IReadOnlyList<EventStandClosureDto> Closures,
+    string? ProposalFingerprint);
 
 /// <summary>A stand offered to a flight, with what would be wrong with it there.</summary>
 public sealed record GateOfferDto(string Stand, StandSize? Size, IReadOnlyList<GateWarning> Warnings);
@@ -359,11 +364,13 @@ public static class GateEndpoints
         }
 
         var (head, board, services) = (found.Head, found.Board, http.RequestServices);
+        var flights = await reading.FlightsAsync(found, http.RequestAborted);
         return Results.Ok(new GateBoardDto(
             head,
-            [.. (await reading.FlightsAsync(found, http.RequestAborted))],
+            flights,
             [.. board.Stands.Select(stand => new GateStandDto(stand.Name, stand.Size, stand.Use, stand.Closed))],
-            await ClosuresAsync(board.Closures, services, http.RequestAborted)));
+            await ClosuresAsync(board.Closures, services, http.RequestAborted),
+            GateProposals.Fingerprint(flights)));
     }
 
     /// <summary>One flight, and the stands of the airport as they would be for it. 404 when it no longer calls there, or its pilot withdrew.</summary>
@@ -417,7 +424,7 @@ public static class GateEndpoints
             : (null, Problem(StatusCodes.Status403Forbidden, CrudProblems.ForbiddenTitleKey, catalog, currentUser));
     }
 
-    private static async Task<(GateAirportRead? Found, IResult? Refusal)> FindAirportAsync(
+    internal static async Task<(GateAirportRead? Found, IResult? Refusal)> FindAirportAsync(
         long id,
         string icao,
         GateReading reading,
@@ -439,7 +446,7 @@ public static class GateEndpoints
                 : Problem(StatusCodes.Status404NotFound, CrudProblems.NotFoundTitleKey, catalog, currentUser));
     }
 
-    private static IResult Problem(int status, string titleKey, LocaleCatalog catalog, ICurrentUser currentUser) =>
+    internal static IResult Problem(int status, string titleKey, LocaleCatalog catalog, ICurrentUser currentUser) =>
         Results.Problem(statusCode: status, title: catalog.Resolve(currentUser.Locale, titleKey));
 }
 

@@ -43,6 +43,13 @@ public static partial class StandValues
     /// <summary>An airline as the network writes it: the three letters its callsigns begin with.</summary>
     public static bool IsAirline(string code) => AirlinePattern().IsMatch(code);
 
+    /// <summary>
+    /// The airline of a callsign: its three letters, when a digit comes after them. None for a registration, which some private flights are
+    /// flown with, and for a flight without a callsign.
+    /// </summary>
+    public static string? AirlineOf(string? callsign) =>
+        CallsignPattern().Match(Name(callsign)) is { Success: true } match ? match.Groups["airline"].Value : null;
+
     /// <summary>A coordinate as the hub keeps it.</summary>
     public static double Rounded(double degrees) => Math.Round(degrees, PositionDecimals);
 
@@ -129,6 +136,9 @@ public static partial class StandValues
 
     [GeneratedRegex(@"\A[A-Z]{3}\z")]
     private static partial Regex AirlinePattern();
+
+    [GeneratedRegex(@"\A(?<airline>[A-Z]{3})[0-9]")]
+    private static partial Regex CallsignPattern();
 
     [GeneratedRegex(@"\A(?<letter>[NSEW])?\s*(?<minus>-)?(?<number>[0-9]{1,3}(?:[.,][0-9]+)?)\z")]
     private static partial Regex DegreesPattern();
