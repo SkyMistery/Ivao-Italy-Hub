@@ -29,8 +29,17 @@ public sealed partial class OutboundLimitTests
 {
     private static readonly DateTime Now = new(2026, 12, 27, 8, 0, 0, DateTimeKind.Utc);
 
-    /// <summary>Far above the shortened limit, far below the handler's thirty seconds: what ends a call here is the limit.</summary>
-    private static readonly TimeSpan TooLong = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// The shortened limits, tried in order until one outlives the start of the call. The limit counts from the moment the client
+    /// is asked, and the first call of a process loads and compiles the resilience pipeline before the request leaves: some thirty
+    /// milliseconds on a free machine, hundreds on a loaded one. A limit that ends in there says nothing of a body that hangs.
+    /// </summary>
+    private static readonly TimeSpan[] Limits =
+        [TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(1500), TimeSpan.FromSeconds(6)];
+
+    /// <summary>Far above the longest of <see cref="Limits"/>, below the handler's thirty seconds: what ends a call here is the
+    /// limit.</summary>
+    private static readonly TimeSpan TooLong = TimeSpan.FromSeconds(20);
 
     private sealed class StubClock : IClock
     {
@@ -93,13 +102,28 @@ public sealed partial class OutboundLimitTests
 
     /// <summary>The core with one client's network replaced and its limit shortened. Shortened here, so whether the client has the
     /// limit at all is <see cref="EveryClientHasTheOneLimitBehindTheHandlersTotal"/>'s to say.</summary>
-    private static ServiceProvider Host(string name, Func<HttpMessageHandler> service)
+    private static ServiceProvider Host(string name, Func<HttpMessageHandler> service, TimeSpan limit)
     {
         var services = Core();
         services.AddHttpClient(name)
             .ConfigurePrimaryHttpMessageHandler(service)
-            .ConfigureHttpClient(http => http.Timeout = TimeSpan.FromMilliseconds(300));
+            .ConfigureHttpClient(http => http.Timeout = limit);
         return services.BuildServiceProvider();
+    }
+
+    /// <summary>Makes the call with each of <see cref="Limits"/> until the service has answered it, which is what the call returns:
+    /// only then was there a body to hang. A call the service never answers, however long the limit, is red.</summary>
+    private static async Task UntilAnswered(Func<TimeSpan, Task<bool>> call)
+    {
+        foreach (var limit in Limits)
+        {
+            if (await call(limit))
+            {
+                return;
+            }
+        }
+
+        Assert.Fail($"The service was never reached, not even within {Limits[^1]}.");
     }
 
     /// <summary>One call of the client, and what it says when the service cannot be read: true when that is what it said.</summary>
@@ -163,14 +187,23 @@ public sealed partial class OutboundLimitTests
     [MemberData(nameof(Clients))]
     public async Task ABodyThatHangsIsNoAnswer(string name)
     {
-        using var service = new Hanging();
-        await using var provider = Host(name, () => service);
         var token = TestContext.Current.CancellationToken;
 
-        Assert.True(await SaysNoAnswer(name, provider, token).WaitAsync(TooLong, token));
+        await UntilAnswered(async limit =>
+        {
+            using var service = new Hanging();
+            await using var provider = Host(name, () => service, limit);
 
-        // Not asked again: the handler had its answer when the headers came.
-        Assert.Equal(1, service.Asked);
+            Assert.True(await SaysNoAnswer(name, provider, token).WaitAsync(TooLong, token));
+            if (service.Asked == 0)
+            {
+                return false;
+            }
+
+            // Not asked again: the handler had its answer when the headers came.
+            Assert.Equal(1, service.Asked);
+            return true;
+        });
     }
 
     [Fact]
@@ -178,36 +211,55 @@ public sealed partial class OutboundLimitTests
     {
         // The double above is a body the client copies; this is the socket's, which is what a service that hangs leaves open.
         var token = TestContext.Current.CancellationToken;
-        using var over = CancellationTokenSource.CreateLinkedTokenSource(token);
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
 
-        var serving = Task.Run(
-            async () =>
+        await UntilAnswered(async limit =>
+        {
+            using var over = CancellationTokenSource.CreateLinkedTokenSource(token);
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+
+            var serving = Task.Run(
+                async () =>
+                {
+                    using var connection = await listener.AcceptTcpClientAsync(over.Token);
+                    var stream = connection.GetStream();
+                    _ = await stream.ReadAsync(new byte[4096], over.Token);
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nLIRF"), over.Token);
+                    await Task.Delay(Timeout.Infinite, over.Token);
+                },
+                token);
+
+            using var network = new ToLoopback(((IPEndPoint)listener.LocalEndpoint).Port);
+            await using var provider = Host(nameof(VatsimMetarClient), () => network, limit);
+            Assert.True(await SaysNoAnswer(nameof(VatsimMetarClient), provider, token).WaitAsync(TooLong, token));
+
+            if (!network.Answered)
             {
-                using var connection = await listener.AcceptTcpClientAsync(over.Token);
-                var stream = connection.GetStream();
-                _ = await stream.ReadAsync(new byte[4096], over.Token);
-                await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nLIRF"), over.Token);
-                await Task.Delay(Timeout.Infinite, over.Token);
-            },
-            token);
+                // The limit ended before the headers came: whatever the service was doing, it ends with this try.
+                await over.CancelAsync();
+                await serving.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                return false;
+            }
 
-        await using var provider = Host(nameof(VatsimMetarClient), () => new ToLoopback(((IPEndPoint)listener.LocalEndpoint).Port));
-        Assert.True(await SaysNoAnswer(nameof(VatsimMetarClient), provider, token).WaitAsync(TooLong, token));
-
-        // Still open: the client gave up, the service never closed.
-        Assert.False(serving.IsCompleted);
-        await over.CancelAsync();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
+            // Still open: the client gave up, the service never closed.
+            Assert.False(serving.IsCompleted);
+            await over.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
+            return true;
+        });
     }
 
     private sealed class ToLoopback(int port) : DelegatingHandler(new SocketsHttpHandler())
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        /// <summary>Whether the headers came: the body is read after them, by the client.</summary>
+        public bool Answered { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             request.RequestUri = new Uri($"http://127.0.0.1:{port}{request.RequestUri!.PathAndQuery}");
-            return base.SendAsync(request, cancellationToken);
+            var response = await base.SendAsync(request, cancellationToken);
+            Answered = true;
+            return response;
         }
     }
 

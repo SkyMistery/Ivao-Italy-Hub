@@ -159,6 +159,12 @@ them by their name, which is there at every width.
 same trap as `hidden` above: `@max-md:px-2` on one of its buttons does nothing against its `.px-4`. Where
 a value of the library has to give way at some width only, write it important: `@max-md:px-2!`.
 
+**Tabs that do not fit on one line go on the next.** Atmosphere's `Tabs` keep them on one, as wide as their
+words, and on a phone that pushed the whole page sideways; one rule in `styles/index.css`, on the role, folds
+every strip of tabs of the application, and breaks a label longer than the strip inside its own tab. A screen
+passes `className="w-full"` (the component pins itself to 400 pixels) and nothing about lines.
+`e2e/tabs-phone.spec.ts` holds it.
+
 `ContactForm` is on the list since G7: writing to a department is mounted from more than one place —
 the contact page, and any section of a department's own page that grows one — and what it adds to a
 generated form is the two things a schema has no opinion about, which departments can be written to
