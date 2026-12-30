@@ -6,7 +6,11 @@
 > ottiene una decisione — sono in `CLAUDE.md` §0 e in `10-piano-implementazione-m4.md`, «Regole di tutte le fasi», e non si
 > ripetono qui.
 
-**Ultimo aggiornamento:** 29 dicembre 2026 — **fase 8.4**, i gate dei voli di un evento (design `15-design-fase-8.md` §3–§6), sul branch
+**Ultimo aggiornamento:** 30 dicembre 2026 — **fase 8.6**, la proposta dei gate e la conferma (design `15-design-fase-8.md` §5.3, §6), sul branch
+`m4/8.6-gate-proposal`, nata da `main` a `33b8ca5f` insieme alla 8.5. Nessuna migrazione, nessuna nota nuova, nessun file del nucleo («Che cosa
+ha lasciato la 8.6», sotto).
+
+**L'aggiornamento della 8.4:** 29 dicembre 2026 — **fase 8.4**, i gate dei voli di un evento (design `15-design-fase-8.md` §3–§6), sul branch
 `m4/8.4-stand-assignments`, nata da `main` a `75ce7fb9`: le assegnazioni e le chiusure, il gate che vale, gli avvisi, la sezione dello staff come
 elenco dei voli. Il paragrafo è in «Lo stato».
 
@@ -405,6 +409,28 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
 ## Lo stato
 
 *(Qui, in cima, il paragrafo «Che cosa ha lasciato <fase>» di ogni fase chiusa, la più recente per prima.)*
+
+### Che cosa ha lasciato la 8.6 (30 dicembre 2026, branch `m4/8.6-gate-proposal`)
+
+- **Che cosa c'è** (il dettaglio in `10`, «La fase 8», 8.6):
+  - **«Proponi i gate»** e **«Conferma tutti»** sopra i voli di uno scalo (`screens/gateProposal.tsx`), per chi scrive i gate lì; i voli rimasti
+    senza gate stanno sotto il loro motivo;
+  - **`GateProposer`** (la funzione pura), **`GateProposals`** (scrivere e confermare), **`GatesToConfirm`** (il numero in `events.staffQueue`),
+    **`GateProposalEndpoints`** (`…/airports/{icao}/propose` e `/confirm`);
+  - **`proposalFingerprint`** nella lettura di uno scalo, vuoto quando chi legge non ha niente da confermare; `gateBoardQuery` in `api.ts` dà quella
+    lettura intera, anche alla 8.5.
+- **Che cosa serve alla 8.7**:
+  - **un gate comincia a valere in tre posti**, e la mail `events.gateChanged` deve guardarli tutti: il salvataggio del form
+    (`GateSaving.PrepareAsync`), l'eliminazione (`GateSaving.DeleteAsync`) e **`GateProposals.ConfirmAsync`**, che ne conferma molti in un
+    `SaveChanges`. «Una mail per pilota e per salvataggio» lì vuol dire una per tutti i suoi voli;
+  - **la proposta non cambia mai quello che il pilota legge**: scrive e toglie righe `Proposed`, e quelle che non contano già più.
+    `GateInForce.Of` non è cambiata, e l'ora della 8.7 va lì;
+  - **«Pubblica i gate»** va accanto ai due tasti, ma chiede `Events.Edit`: `GateProposal` non si disegna per chi non scrive i gate, quindi il
+    terzo tasto ha una condizione sua. Prima di pubblicare conviene dire quanti sono ancora da confermare: `waits` in `api.ts` li riconosce.
+- ⚠️ **L'impronta è del JSON di `GateFlightDto`**: un campo nuovo che cambia da solo a ogni lettura (un'ora di adesso, un conto alla rovescia)
+  renderebbe «Conferma tutti» sempre rifiutato.
+- ⚠️ **`AirportGates.With` e `IfTogether`** sono il modo di chiedere «e se stesse lì» dopo aver dato altri gate, e per una sosta intera: chi scrive un
+  altro automatismo parte da quelli.
 
 ### Che cosa ha lasciato la 8.4 (29 dicembre 2026, branch `m4/8.4-stand-assignments`)
 
