@@ -2751,6 +2751,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/gates/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventGateAssignmentsList"];
+        put?: never;
+        post: operations["EventGateAssignmentsCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/assignments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventGateAssignmentsGet"];
+        put: operations["EventGateAssignmentsUpdate"];
+        post?: never;
+        delete: operations["EventGateAssignmentsDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/closures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventGateClosuresList"];
+        put?: never;
+        post: operations["EventGateClosuresCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/closures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventGateClosuresGet"];
+        put: operations["EventGateClosuresUpdate"];
+        post?: never;
+        delete: operations["EventGateClosuresDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsGateEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsGateEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/events/{id}/airports/{icao}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsGateAirport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/events/{id}/airports/{icao}/flights/{slotId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["EventsGateFlight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flightops/aircraft-profiles": {
         parameters: {
             query?: never;
@@ -4972,8 +5100,8 @@ export interface components {
          *     Whoever booked it — their VID — and the aircraft type they chose among those the slot allows (E6a): empty on a free slot.
          *     The aircraft types the slot admits come before any booking, its main one first (note 2026-10-07-gli-slot-sulla-pagina-dell-evento
          *     §7: an addition to version 1, so that the stands can be planned before the pilots book); none on a private slot, whose pilot
-         *     declares the type (E7). The gate is the stand the staff wrote, empty when there is none and on a private slot, until the stands
-         *     are managed (§0.2).
+         *     declares the type (E7). The gate is the one that counts (8.4, GateInForce): confirmed by the staff, else the sheet's; empty
+         *     when there is none and on a private slot, whose gates the export says from phase 8.7.
          */
         BookingExportDto: {
             /** Format: int64 */
@@ -6212,6 +6340,11 @@ export interface components {
              *     scope, the staff of a FIR among them, or on this event.
              */
             canReadAtc: boolean;
+            /**
+             * @description Whether the reader reaches the event's gates, as their head answers (GateEndpoints): `EventGates.View` held without a
+             *     scope, the staff of a FIR among them, or on this event.
+             */
+            canReadGates: boolean;
             /** @description `EventReports.View` on the event: the tab of its reports of support, each decided where it says. */
             canReadReports: boolean;
         };
@@ -6832,7 +6965,10 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        /** @description A slot of an event as its list and its form show it (design M4 §1.5). */
+        /**
+         * @description A slot of an event as its list and its form show it (design M4 §1.5). `Stand` is the gate of the sheet, which this form writes;
+         *     `ConfirmedGate` the one the staff of the gates confirmed (8.4), which everybody is told in its place — none, and the sheet's counts.
+         */
         EventSlotDto: {
             /** Format: int64 */
             id: number;
@@ -6852,6 +6988,7 @@ export interface components {
             /** Format: date-time */
             onBlockUtc: null | string;
             stand: null | string;
+            confirmedGate: null | string;
             rotationCode: null | string;
             /** Format: int32 */
             rotationLeg: null | number;
@@ -6885,6 +7022,77 @@ export interface components {
             rotationCode: null | string;
             /** Format: int32 */
             rotationLeg: null | number;
+            /** Format: date-time */
+            rowVersion: string;
+        };
+        /** @description A gate given to a flight at an airport of its event, as the engine reads and answers it. Who wrote it stays in the audit. */
+        EventStandAssignmentDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            eventId: number;
+            ownerDepartment: components["schemas"]["Department"];
+            /** Format: int64 */
+            slotId: number;
+            airportIcao: string;
+            fir: null | string;
+            /** Format: int64 */
+            bookingId: null | number;
+            stand: string;
+            state: components["schemas"]["StandAssignmentState"];
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            rowVersion: string;
+        };
+        /**
+         * @description What a client may set on a gate: the stand. The flight, the airport and — for a private slot — the booking the gate was chosen for are said
+         *     when it is created and never change; the event, the FIR and the state are the server's. `SheetGate` is the gate of the sheet as it was
+         *     read, asked of a new one alone.
+         */
+        EventStandAssignmentWriteDto: {
+            /** Format: int64 */
+            slotId: number;
+            airportIcao: string;
+            /** Format: int64 */
+            bookingId: null | number;
+            sheetGate: null | string;
+            stand: string;
+            /** Format: date-time */
+            rowVersion: string;
+        };
+        /** @description A stand closed for an event, or for some of its hours, and whether the reader may write it. */
+        EventStandClosureDto: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            eventId: number;
+            ownerDepartment: components["schemas"]["Department"];
+            airportIcao: string;
+            fir: null | string;
+            stand: string;
+            /** Format: date-time */
+            fromUtc: null | string;
+            /** Format: date-time */
+            toUtc: null | string;
+            note: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            rowVersion: string;
+            editable: boolean;
+        };
+        /** @description What a client may set on a closure. The event and the airport are chosen when it is created; no hours is the whole event. */
+        EventStandClosureWriteDto: {
+            /** Format: int64 */
+            eventId: number;
+            airportIcao: string;
+            stand: string;
+            /** Format: date-time */
+            fromUtc: null | string;
+            /** Format: date-time */
+            toUtc: null | string;
+            note: null | string;
             /** Format: date-time */
             rowVersion: string;
         };
@@ -7137,6 +7345,148 @@ export interface components {
             /** @description The header it reads the scheme from. */
             forwardedProtoHeaderName: string;
         };
+        /**
+         * @description An airport of an event in the section of the gates: how many of its flights have no gate and how many a warning, how many stands the hub
+         *     knows there — with none, no gate can be checked —, and whether the reader may write there now: the one handler's answer, and an event
+         *     neither cancelled nor over.
+         */
+        GateAirportDto: {
+            icao: string;
+            name: null | string;
+            fir: null | string;
+            /** Format: int32 */
+            flights: number;
+            /** Format: int32 */
+            withoutGate: number;
+            /** Format: int32 */
+            withWarnings: number;
+            /** Format: int32 */
+            stands: number;
+            canEdit: boolean;
+        };
+        /** @description One airport of an event: its flights by the hour, its stands in the order people read them, what is closed for the event. */
+        GateBoardDto: {
+            airport: components["schemas"]["GateAirportDto"];
+            flights: components["schemas"]["GateFlightDto"][];
+            stands: components["schemas"]["GateStandDto"][];
+            closures: components["schemas"]["EventStandClosureDto"][];
+        };
+        /** @description What the form of a gate needs: the flight as it is, and every stand of the airport, the ones with nothing wrong first. */
+        GateChoiceDto: {
+            airport: components["schemas"]["GateAirportDto"];
+            flight: components["schemas"]["GateFlightDto"];
+            offers: components["schemas"]["GateOfferDto"][];
+        };
+        /**
+         * @description The head of an event with slots as the staff of the gates read it — who may not read the event —, with the airports whose gates the reader
+         *     reads, in the order the event has them. Its three numbers are of flights: one between two of those airports is one flight here, and one
+         *     at each of them (GateAirportDto).
+         */
+        GateEventDto: {
+            /** Format: int64 */
+            id: number;
+            slug: string;
+            title: components["schemas"]["LocalizedOfstring"];
+            state: components["schemas"]["EventStateKind"];
+            /** Format: date-time */
+            startsAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            /** Format: int32 */
+            flights: number;
+            /** Format: int32 */
+            withoutGate: number;
+            /** Format: int32 */
+            withWarnings: number;
+            airports: components["schemas"]["GateAirportDto"][];
+        };
+        /**
+         * @description A flight of an event at one airport, with its gate and its warnings. It says `Booked` and never by whom: whoever holds the gates may
+         *     not read the bookings (design of phase 8, §4). `BookingId` is there for a private slot alone, for the gate to name what it was chosen
+         *     for. `OccupiesFromUtc` and `OccupiesToUtc` are how long its stand is taken, or would be.
+         */
+        GateFlightDto: {
+            /** Format: int64 */
+            slotId: number;
+            /** Format: int64 */
+            bookingId: null | number;
+            /** Format: int64 */
+            assignmentId: null | number;
+            kind: components["schemas"]["SlotKind"];
+            callsign: null | string;
+            flightNumber: null | string;
+            isArrival: boolean;
+            /** Format: date-time */
+            atUtc: string;
+            otherIcao: null | string;
+            aircraftTypes: string[];
+            size: null | components["schemas"]["StandSize"];
+            sizeEstimated: boolean;
+            booked: boolean;
+            gate: null | string;
+            origin: null | components["schemas"]["GateOrigin"];
+            sheetGate: null | string;
+            /** Format: date-time */
+            occupiesFromUtc: string;
+            /** Format: date-time */
+            occupiesToUtc: string;
+            stay: null | components["schemas"]["GateStayDto"];
+            warnings: components["schemas"]["GateWarning"][];
+            /** Format: date-time */
+            rowVersion: null | string;
+            editable: boolean;
+        };
+        /** @description A stand offered to a flight, with what would be wrong with it there. */
+        GateOfferDto: {
+            stand: string;
+            size: null | components["schemas"]["StandSize"];
+            warnings: components["schemas"]["GateWarning"][];
+        };
+        /** @enum {unknown} */
+        GateOrigin: "Confirmed" | "Proposed" | "Sheet" | null;
+        /** @description A stand as the board of an airport draws its line. */
+        GateStandDto: {
+            name: string;
+            size: null | components["schemas"]["StandSize"];
+            use: null | components["schemas"]["StandUse"];
+            closed: boolean;
+        };
+        /**
+         * @description The flight the same aircraft arrives or goes on with at the same airport, one stay for the two (Turnarounds).
+         *     `SamePilot`: booked by one pilot, whom nothing here names; false when both are still free.
+         */
+        GateStayDto: {
+            /** Format: int64 */
+            slotId: number;
+            callsign: null | string;
+            /** Format: date-time */
+            atUtc: string;
+            samePilot: boolean;
+        };
+        /**
+         * @description One warning, as data: the page writes it in the language on screen. The other flight is named by its callsign and never by its pilot, and
+         *     the hours are the ones its stand is taken, or closed.
+         */
+        GateWarning: {
+            kind: components["schemas"]["GateWarningKind"];
+            callsign?: null | string;
+            stand?: null | string;
+            /** Format: date-time */
+            fromUtc?: null | string;
+            /** Format: date-time */
+            toUtc?: null | string;
+            aircraftIcao?: null | string;
+            aircraftSize?: null | components["schemas"]["StandSize"];
+            /** @default false */
+            estimated: boolean;
+            standSize?: null | components["schemas"]["StandSize"];
+            note?: null | string;
+        };
+        /**
+         * @description What the rules of the gates say of a flight and its gate. They warn, and refuse nothing: the staff may know better (§5.2).
+         * @enum {unknown}
+         */
+        GateWarningKind: "SameStand" | "IncompatibleStand" | "AircraftTooLarge" | "StandClosed" | "StandClosedThen" | "StandUnknown";
         /** @description A grant as the form loads it, with the audit trail and the version to write back. */
         GrantDetailDto: {
             /** Format: int64 */
@@ -8929,6 +9279,52 @@ export interface components {
          * @description One page of a list, in the shape every list of the hub answers with. Paging is decided in the
          *     CRUD engine and nowhere else, so a screen never invents its own envelope (design M0 section 3.9).
          */
+        PagedResultOfEventStandAssignmentDto: {
+            /** @description The rows of this page, already mapped to their list shape. */
+            items: components["schemas"]["EventStandAssignmentDto"][];
+            /**
+             * Format: int32
+             * @description One based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description How many rows a page holds.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description How many rows the whole filtered set holds.
+             */
+            total: number;
+        };
+        /**
+         * @description One page of a list, in the shape every list of the hub answers with. Paging is decided in the
+         *     CRUD engine and nowhere else, so a screen never invents its own envelope (design M0 section 3.9).
+         */
+        PagedResultOfEventStandClosureDto: {
+            /** @description The rows of this page, already mapped to their list shape. */
+            items: components["schemas"]["EventStandClosureDto"][];
+            /**
+             * Format: int32
+             * @description One based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description How many rows a page holds.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description How many rows the whole filtered set holds.
+             */
+            total: number;
+        };
+        /**
+         * @description One page of a list, in the shape every list of the hub answers with. Paging is decided in the
+         *     CRUD engine and nowhere else, so a screen never invents its own envelope (design M0 section 3.9).
+         */
         PagedResultOfEventStatsDto: {
             /** @description The rows of this page, already mapped to their list shape. */
             items: components["schemas"]["EventStatsDto"][];
@@ -8955,6 +9351,29 @@ export interface components {
         PagedResultOfExamRowDto: {
             /** @description The rows of this page, already mapped to their list shape. */
             items: components["schemas"]["ExamRowDto"][];
+            /**
+             * Format: int32
+             * @description One based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description How many rows a page holds.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description How many rows the whole filtered set holds.
+             */
+            total: number;
+        };
+        /**
+         * @description One page of a list, in the shape every list of the hub answers with. Paging is decided in the
+         *     CRUD engine and nowhere else, so a screen never invents its own envelope (design M0 section 3.9).
+         */
+        PagedResultOfGateEventDto: {
+            /** @description The rows of this page, already mapped to their list shape. */
+            items: components["schemas"]["GateEventDto"][];
             /**
              * Format: int32
              * @description One based page number.
@@ -11296,6 +11715,11 @@ export interface components {
             /** Format: int32 */
             withoutSize: number;
         };
+        /**
+         * @description Whether the gate given to a flight is the staff's word, or still what the hub proposes.
+         * @enum {unknown}
+         */
+        StandAssignmentState: "Proposed" | "Confirmed";
         /**
          * @description Something of the source that gave no stand: what it says, and why. The number is its line, none when the line was read and its name is
          *     what the hub cannot keep.
@@ -20232,6 +20656,455 @@ export interface operations {
         responses: {
             /** @description No Content */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventGateAssignmentsList: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                dir?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfEventStandAssignmentDto"];
+                };
+            };
+        };
+    };
+    EventGateAssignmentsCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventStandAssignmentWriteDto"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStandAssignmentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    EventGateAssignmentsGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStandAssignmentDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventGateAssignmentsUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventStandAssignmentWriteDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStandAssignmentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventGateAssignmentsDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventGateClosuresList: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                sort?: string;
+                dir?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfEventStandClosureDto"];
+                };
+            };
+        };
+    };
+    EventGateClosuresCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventStandClosureWriteDto"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStandClosureDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    EventGateClosuresGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStandClosureDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventGateClosuresUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EventStandClosureWriteDto"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventStandClosureDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventGateClosuresDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsGateEvents: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfGateEventDto"];
+                };
+            };
+        };
+    };
+    EventsGateEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateEventDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsGateAirport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateBoardDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsGateFlight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                icao: string;
+                slotId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateChoiceDto"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

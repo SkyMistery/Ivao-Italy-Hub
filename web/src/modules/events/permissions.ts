@@ -1,3 +1,5 @@
+import type { Bootstrap } from '../../shared/api/bootstrap';
+
 /**
  * The permissions of the events the screens ask about, spelled as `EventsPermissions` spells them on the server
  * (design M4 §6.1).
@@ -26,8 +28,19 @@ export const EVENT_ATC_EDIT = 'EventAtc.Edit';
 export const EVENT_REPORTS_VIEW = 'EventReports.View';
 
 /**
- * The stands of the airports and the sizes of the aircraft (8.3): read and written by the events department at every airport and by the staff
+ * The stands of the airports and the sizes of the aircraft (8.3), and the gates of the events with slots (8.4): read and written by the events department at every airport and by the staff
  * of a FIR at the airports of theirs — which, the server says.
  */
 export const EVENT_GATES_VIEW = 'EventGates.View';
 export const EVENT_GATES_EDIT = 'EventGates.Edit';
+
+/**
+ * Whether the reader reads this event, as far as the bootstrap can say it: the permission without a row scope, or granted on this event. A
+ * grant on another event is not one, and its holder is not sent to a page that refuses them. The scope is the server's `Event.ScopeOf`.
+ */
+export function readsEvent(bootstrap: Bootstrap, eventId: number): boolean {
+  return bootstrap.permissions.some(
+    ({ name, resourceScope }) =>
+      name === EVENTS_VIEW && (resourceScope ?? `events:event:${eventId}`) === `events:event:${eventId}`,
+  );
+}

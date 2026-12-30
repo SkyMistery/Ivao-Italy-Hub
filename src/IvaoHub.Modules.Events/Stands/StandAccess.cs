@@ -1,3 +1,4 @@
+using IvaoHub.Core.Auth;
 using IvaoHub.Core.Division;
 using IvaoHub.Core.Ivao;
 using IvaoHub.Core.Modules;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace IvaoHub.Modules.Events.Stands;
 
 /// <summary>
-/// What the reader may do with the stands of an airport, before there is a stand to ask about (design of phase 8, §4): the one handler is
+/// What the reader may do with the stands of an airport, and with its gates at an event, before there is a row to ask about (design of phase 8, §4): the one handler is
 /// asked on a stand as it would be — in the care of the module's base department, with the FIR the directory gives the airport —, never a
 /// rule of its own.
 /// </summary>
@@ -18,6 +19,7 @@ public sealed class StandAccess(
     ModuleRegistry modules,
     IAirportDirectory airports,
     IAuthorizationService authorization,
+    ICurrentUser currentUser,
     IHttpContextAccessor http)
 {
     /// <summary>The airport as the core knows it, or none.</summary>
@@ -73,6 +75,32 @@ public sealed class StandAccess(
         (size.OwnerDepartment, size.OwnerDepartmentMask) = Care();
         return AllowsAsync(size, permission);
     }
+
+    /// <summary>
+    /// Whether the reader holds a permission on the gates of an event at an airport of this FIR (8.4), before there is a gate to ask about:
+    /// the one handler is asked on one as it would be, in the event's care and scope.
+    /// </summary>
+    public Task<bool> OnEventAsync(Event row, string? fir, string permission)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+
+        return AllowsAsync(
+            new EventStandAssignment
+            {
+                EventId = row.Id,
+                Fir = fir,
+                OwnerDepartment = row.OwnerDepartment,
+                OwnerDepartmentMask = row.OwnerDepartmentMask,
+            },
+            permission);
+    }
+
+    /// <summary>
+    /// Whether the reader reaches the gates of an event at all, as its ATC is reached (note 2026-11-01-l-atc-di-un-solo-evento): the view held
+    /// without a scope — the staff of a FIR too, who then read their airports alone —, or on this event.
+    /// </summary>
+    public async Task<bool> ReachesEventAsync(Event row) =>
+        currentUser.HasUnscoped(EventsPermissions.GatesView) || await AllowsAsync(row, EventsPermissions.GatesView);
 
     /// <summary>Whether the reader holds a permission on this row.</summary>
     public async Task<bool> AllowsAsync(IOwnedByDepartment row, string permission) =>

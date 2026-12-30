@@ -5,6 +5,7 @@ using IvaoHub.Core.Division;
 using IvaoHub.Core.Localization;
 using IvaoHub.Modules.Events.Bookings;
 using IvaoHub.Modules.Events.Data;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -20,8 +21,8 @@ namespace IvaoHub.Modules.Events.Export;
 /// <para>Whoever booked it — their VID — and the aircraft type they chose among those the slot allows (E6a): empty on a free slot.
 /// The aircraft types the slot admits come before any booking, its main one first (note 2026-10-07-gli-slot-sulla-pagina-dell-evento
 /// §7: an addition to version 1, so that the stands can be planned before the pilots book); none on a private slot, whose pilot
-/// declares the type (E7). The gate is the stand the staff wrote, empty when there is none and on a private slot, until the stands
-/// are managed (§0.2).</para>
+/// declares the type (E7). The gate is the one that counts (8.4, <see cref="GateInForce"/>): confirmed by the staff, else the sheet's; empty
+/// when there is none and on a private slot, whose gates the export says from phase 8.7.</para>
 /// </summary>
 public sealed record BookingExportDto(
     [property: JsonPropertyName("slot_id")] long SlotId,
@@ -101,6 +102,7 @@ public static class BookingsExport
     private static async Task<IResult> ExportAsync(
         string slug,
         EventsDbContext database,
+        SlotGates gates,
         IAuthorizationService authorization,
         LocaleCatalog catalog,
         ICurrentUser currentUser,
@@ -142,20 +144,23 @@ public static class BookingsExport
         var slotOfBooking = bookings.ToDictionary(booking => booking.Id, booking => booking.SlotId);
         var pairs = BookingPairs.Of(bookings);
 
+        var gateOf = await gates.ReadAsync(slots, GateReader.Staff, http.RequestAborted);
+
         return Results.Ok(slots
             .Select(slot => bySlot.GetValueOrDefault(slot.Id) is { } booking
-                ? Flight(slot, booking, pairs.TryGetValue(booking.Id, out var paired) ? slotOfBooking[paired] : null)
-                : Flight(slot, booking: null, pairedSlotId: null))
+                ? Flight(slot, booking, gateOf(slot, booking), pairs.TryGetValue(booking.Id, out var paired) ? slotOfBooking[paired] : null)
+                : Flight(slot, booking: null, gateOf(slot, null), pairedSlotId: null))
             .ToList());
     }
 
     /// <summary>
     /// A slot as a flight (<see cref="BookedFlight"/>), with whoever booked it. A public one is its own flight. A private one is its
     /// airport and its time there — the departure leaves from it, the arrival lands at it — and, once booked, the flight its pilot wrote
-    /// (E7): the callsign, the other airport and the time there; no gate until the stands are managed (§0.2), and the slot paired with
+    /// (E7): the callsign, the other airport and the time there; no gate until phase 8.7, which says it here and in the public document of the
+    /// contract together (design of phase 8, §11), and the slot paired with
     /// it — an arrival's linked departure, a departure's arrival — for the one gate the two share.
     /// </summary>
-    private static BookingExportDto Flight(EventSlot slot, EventBooking? booking, long? pairedSlotId)
+    private static BookingExportDto Flight(EventSlot slot, EventBooking? booking, string? gate, long? pairedSlotId)
     {
         var flight = BookedFlight.Of(slot, booking);
 
@@ -167,7 +172,7 @@ public static class BookingsExport
                 booking?.BookerVid,
                 booking?.AircraftIcao,
                 slot.AircraftTypes,
-                slot.Stand,
+                gate,
                 flight.OffBlockUtc,
                 flight.OnBlockUtc,
                 flight.DepartureIcao,

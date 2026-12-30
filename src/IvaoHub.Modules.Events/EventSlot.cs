@@ -88,7 +88,10 @@ public sealed class EventSlot : IEventChild, IAuditable, IHasResourceScope
     /// <summary>Public: the on block time (EIBT). Private: the time at the airport of the event of an arrival.</summary>
     public DateTime? OnBlockUtc { get; set; }
 
-    /// <summary>Public: the stand, as the staff writes it. Private: empty until the stands are managed (§0.2).</summary>
+    /// <summary>
+    /// Public: the gate of the sheet, at <see cref="EventAirportIcao"/>, as the staff writes it. Private: none. What anybody is told is
+    /// <see cref="Stands.GateInForce"/>, which reads the gates given since (8.4).
+    /// </summary>
     public string? Stand { get; set; }
 
     /// <summary>Public: the rotation the leg belongs to, any code the staff chooses; empty for a slot alone.</summary>

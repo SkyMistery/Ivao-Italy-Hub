@@ -21,7 +21,7 @@ namespace IvaoHub.Modules.Events;
 /// <item><b>The events in person</b>: their registrations and the seats of their activities say who came in person and with what, so they go
 /// <c>inPersonRetentionMonths</c> after the event's end (<see cref="InPersonRetention.IsDue"/>).</item>
 /// <item><b>The pilots</b>: their bookings and their reports of support, with the items and the signals of award of those reports, go
-/// <c>pilotRetentionMonths</c> after the end (<see cref="EventRetention.PilotsDue"/>) — the boundary the register of the pilots counts by,
+/// and the gates given to the bookings of the private slots (8.4), <c>pilotRetentionMonths</c> after the end (<see cref="EventRetention.PilotsDue"/>) — the boundary the register of the pilots counts by,
 /// so the register counts the same before and after a run.</item>
 /// <item><b>The availabilities</b> of the controllers, with their windows, go with the event over (<see cref="EventRetention.AvailabilitiesDue"/>).</item>
 /// <item><b>The shifts, how they went, the reports of the controllers and the requests to hand a shift over stay for good</b>: they are the
@@ -98,7 +98,9 @@ public sealed class EventsRetentionJob(
             var inPerson = CrudSource.BackOffice<EventRegistration>(database).Select(registration => registration.EventId)
                 .Union(CrudSource.BackOffice<EventActivitySeat>(database).Select(seat => seat.EventId));
             var pilots = CrudSource.BackOffice<EventBooking>(database).Select(booking => booking.EventId)
-                .Union(CrudSource.BackOffice<EventReport>(database).Where(report => report.Kind == ReportKind.Pilot).Select(report => report.EventId));
+                .Union(CrudSource.BackOffice<EventReport>(database).Where(report => report.Kind == ReportKind.Pilot).Select(report => report.EventId))
+                // The gates given for a booking go with the bookings (8.4), the ones a withdrawn booking left behind too.
+                .Union(database.StandAssignments.Where(gate => gate.BookingId != null).Select(gate => gate.EventId));
             var available = CrudSource.BackOffice<EventAtcAvailability>(database).Select(availability => availability.EventId);
 
             var due = (await CrudSource.BackOffice<Event>(database).AsNoTracking()
@@ -217,6 +219,11 @@ public sealed class EventsRetentionJob(
             database.ReportItems.RemoveRange(items);
             database.Reports.RemoveRange(reports);
             database.Bookings.RemoveRange(bookings);
+
+            // The gates of the private slots name a booking (design of phase 8, §10): they go with it. The others are the event's, and stay.
+            database.StandAssignments.RemoveRange(await database.StandAssignments
+                .Where(gate => gate.EventId == row.Id && gate.BookingId != null)
+                .ToListAsync(cancellationToken));
         }
 
         List<EventAtcAvailability> availabilities = [];

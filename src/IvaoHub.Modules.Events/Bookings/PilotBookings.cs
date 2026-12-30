@@ -8,6 +8,7 @@ using IvaoHub.Core.Services;
 using IvaoHub.Modules.Events.Data;
 using IvaoHub.Modules.Events.Registers;
 using IvaoHub.Modules.Events.Settings;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.EntityFrameworkCore;
 
 namespace IvaoHub.Modules.Events.Bookings;
@@ -45,6 +46,7 @@ public sealed class PilotBookings(
     IAirportDirectory airports,
     IAircraftTypeDirectory aircraftTypes,
     PilotRegister register,
+    SlotGates gates,
     ICurrentUser currentUser,
     IClock clock)
 {
@@ -143,7 +145,7 @@ public sealed class PilotBookings(
             return (BookingResult.NotFound, null, problems);
         }
 
-        return (BookingResult.Done, Mine(booking, slot, row, now, paired: null), problems);
+        return (BookingResult.Done, Mine(booking, slot, row, now, paired: null, await GatesAsync([slot], cancellationToken)), problems);
     }
 
     /// <summary>
@@ -189,6 +191,7 @@ public sealed class PilotBookings(
             .OrderBy(leg => leg.RotationLeg)
             .ThenBy(leg => leg.Id)
             .ToList();
+        var gateOf = await GatesAsync(legs, cancellationToken);
 
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         await LockThePilotAsync(row.Id, cancellationToken);
@@ -236,7 +239,7 @@ public sealed class PilotBookings(
                 if (reason is null)
                 {
                     mine.Add((booking, leg));
-                    booked.Add(Mine(booking, leg, row, now, paired: null));
+                    booked.Add(Mine(booking, leg, row, now, paired: null, gateOf));
                     continue;
                 }
             }
@@ -426,11 +429,12 @@ public sealed class PilotBookings(
             return (BookingResult.Refused, null, problems.Add(saving, DatabaseErrors.LostTheSlot(exception) ? "events:errors.slotGone" : BookingRules.TakenKey));
         }
 
+        var gateOf = await GatesAsync(departureSlot is null ? [slot] : [slot, departureSlot], cancellationToken);
         return (
             BookingResult.Done,
             new PrivateBookingDto(
-                Mine(booking, slot, row, now, departure?.Id),
-                departure is null ? null : Mine(departure, departureSlot!, row, now, booking.Id)),
+                Mine(booking, slot, row, now, departure?.Id, gateOf),
+                departure is null ? null : Mine(departure, departureSlot!, row, now, booking.Id, gateOf)),
             problems);
     }
 
@@ -545,13 +549,14 @@ public sealed class PilotBookings(
             .ToListAsync(cancellationToken);
 
         var pairs = BookingPairs.Of(rows.Select(entry => entry.booking));
+        var gateOf = await GatesAsync([.. rows.Select(entry => entry.slot)], cancellationToken);
 
         return
         [
             .. rows
                 .OrderBy(entry => BookedFlight.Of(entry.slot, entry.booking).OffBlockUtc)
                 .ThenBy(entry => entry.booking.Id)
-                .Select(entry => Mine(entry.booking, entry.slot, entry.row, now, pairs.TryGetValue(entry.booking.Id, out var paired) ? paired : null)),
+                .Select(entry => Mine(entry.booking, entry.slot, entry.row, now, pairs.TryGetValue(entry.booking.Id, out var paired) ? paired : null, gateOf)),
         ];
     }
 
@@ -710,11 +715,21 @@ public sealed class PilotBookings(
         OwnerDepartmentMask = row.OwnerDepartmentMask,
     };
 
+    /// <summary>The gate a pilot is told of each of these slots (8.4), as the page of the event and the reminder tell it.</summary>
+    private Task<Func<EventSlot, EventBooking?, string?>> GatesAsync(IReadOnlyCollection<EventSlot> slots, CancellationToken cancellationToken) =>
+        gates.ReadAsync(slots, GateReader.Pilot, cancellationToken);
+
     /// <summary>
-    /// A booking as its pilot reads it: its flight (<see cref="BookedFlight"/>), with the aircraft they chose, and the booking it is
-    /// linked with, when it is a private arrival or its departure.
+    /// A booking as its pilot reads it: its flight (<see cref="BookedFlight"/>), with the aircraft they chose, the gate they are told, and the
+    /// booking it is linked with, when it is a private arrival or its departure.
     /// </summary>
-    private static MyBookingDto Mine(EventBooking booking, EventSlot slot, Event row, DateTime now, long? paired)
+    private static MyBookingDto Mine(
+        EventBooking booking,
+        EventSlot slot,
+        Event row,
+        DateTime now,
+        long? paired,
+        Func<EventSlot, EventBooking?, string?> gateOf)
     {
         var flight = BookedFlight.Of(slot, booking);
 
@@ -734,7 +749,7 @@ public sealed class PilotBookings(
             flight.ArrivalIcao ?? string.Empty,
             flight.OnBlockUtc.GetValueOrDefault(),
             slot.IsArrival,
-            slot.Stand,
+            gateOf(slot, booking),
             slot.RotationCode,
             slot.RotationLeg,
             BookingRules.IsOpen(slot, booking, now),

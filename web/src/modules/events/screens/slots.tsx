@@ -49,6 +49,8 @@ const columns: readonly ColumnSpec<EventSlotDto>[] = [
   col.text('arrivalIcao'),
   col.date('onBlockUtc', { sortable: true }),
   col.text('stand'),
+  // What everybody reads in its place, once the staff of the gates confirmed one (8.4).
+  col.text('confirmedGate'),
   col.text('rotationCode', { sortable: true }),
   col.number('rotationLeg'),
 ];
@@ -209,6 +211,15 @@ export function SlotForm() {
     >
       <div className="flex flex-col gap-6">
         {refusal === null ? null : <Notice tone="error" title={refusal} />}
+        {slot === null || slot.confirmedGate === null ? null : (
+          <Notice
+            tone="info"
+            title={t('events:slots.gateConfirmed', {
+              gate: slot.confirmedGate,
+              airport: slot.eventAirportIcao,
+            })}
+          />
+        )}
         <SchemaForm
           schema={slotSchema}
           defaults={slot === null ? emptySlot(eventId) : slotToFormValues(slot)}
