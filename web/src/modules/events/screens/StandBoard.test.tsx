@@ -170,7 +170,7 @@ describe('the board', () => {
 
   test('puts a gate on the stand it means, however the sheet writes it', () => {
     const [one, other] = [flight('b1', day('18:00'), day('18:30')), flight('B1', day('18:10'), day('18:40'))];
-    const { rows } = layoutBoard(board({ flights: [{ ...one!, stand: 'B1' }, other!] }), event);
+    const { rows } = layoutBoard(board({ flights: [{ ...one, stand: 'B1' }, other] }), event);
 
     expect(rows.map((row) => [row.name, row.lanes, row.items.length])).toEqual([
       ['B1', 2, 2],
