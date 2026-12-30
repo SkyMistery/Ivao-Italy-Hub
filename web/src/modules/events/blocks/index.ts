@@ -253,7 +253,7 @@ export const staffQueueBlock: BlockRegistration = {
         transfers: 1,
         reports: 0,
         gates: 12,
-        gatesAirport: 'XXXX',
+        gatesAirport: null,
       },
     ],
   } satisfies StaffQueueData,
