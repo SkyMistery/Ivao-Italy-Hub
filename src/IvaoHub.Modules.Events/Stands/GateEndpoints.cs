@@ -101,7 +101,8 @@ public sealed record GateStayDto(long SlotId, string? Callsign, DateTime AtUtc, 
 /// <summary>
 /// A flight of an event at one airport, with its gate and its warnings. It says <c>Booked</c> and never by whom: whoever holds the gates may
 /// not read the bookings (design of phase 8, §4). <c>BookingId</c> is there for a private slot alone, for the gate to name what it was chosen
-/// for. <c>OccupiesFromUtc</c> and <c>OccupiesToUtc</c> are how long its stand is taken, or would be.
+/// for. <c>Gate</c> is as somebody wrote it, and <c>Stand</c> the stand it means, spelled as the airport's: the line of the board it
+/// is on. <c>OccupiesFromUtc</c> and <c>OccupiesToUtc</c> are how long its stand is taken, or would be.
 /// </summary>
 public sealed record GateFlightDto(
     long SlotId,
@@ -118,6 +119,7 @@ public sealed record GateFlightDto(
     bool SizeEstimated,
     bool Booked,
     string? Gate,
+    string? Stand,
     GateOrigin? Origin,
     string? SheetGate,
     DateTime OccupiesFromUtc,
@@ -637,6 +639,7 @@ public sealed class GateReading(EventsDbContext database, StandAccess access, Ga
                 flight.Rules.Size?.Estimated ?? false,
                 flight.Booking is not null,
                 flight.Gate,
+                airport.Board.Gates.StandOf(flight.Slot.Id),
                 flight.Origin,
                 GateInForce.OfTheSheet(flight.Slot, flight.Call.AirportIcao),
                 occupied.FromUtc,

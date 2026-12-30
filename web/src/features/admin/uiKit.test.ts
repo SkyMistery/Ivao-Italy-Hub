@@ -37,8 +37,8 @@ test('the components the modules bring are the ones decided, each shown in the g
   // of their legs, the declared exception to the list and form engine (M2, T7a; in the gallery since T20c); the events the
   // board of the stands of an airport (8.5, note 2026-12-26-il-tabellone-dei-gate).
   expect(UI_KIT_MODULE_COMPONENTS.map((section) => section.name)).toEqual([
-    'flightops.LegGrid',
     'events.StandBoard',
+    'flightops.LegGrid',
   ]);
 });
 

@@ -85,7 +85,7 @@ export function layoutBoard(
   };
 
   for (const stay of stays) {
-    put(gateOf(stay.flights[0]!)!, stay);
+    put(stay.flights[0]!.stand!, stay);
   }
 
   for (const closure of closures) {
@@ -109,13 +109,8 @@ export function layoutBoard(
     hours: Array.from({ length: Math.round((to - from) / HOUR) }, (_, hour) => from + hour * HOUR),
     // The stands in the server's order, and after them the gates that are none of them.
     rows: [...byStand].map(([name, items]) => ({ name, stand: known.get(name) ?? null, ...inLanes(items) })),
-    withoutGate: flights.filter((flight) => gateOf(flight) === null),
+    withoutGate: flights.filter((flight) => flight.stand === null),
   };
-}
-
-/** The stand a flight is drawn on. */
-function gateOf(flight: GateFlightDto): string | null {
-  return flight.gate;
 }
 
 /** The flights with a gate, an arrival and its departure on the same one as the one stay the server says they are. */
@@ -124,13 +119,12 @@ function staysOf(flights: readonly GateFlightDto[]): Omit<BoardStay, 'lane'>[] {
   const stays: Omit<BoardStay, 'lane'>[] = [];
 
   for (const flight of flights) {
-    const gate = gateOf(flight);
-    if (gate === null) {
+    if (flight.stand === null) {
       continue;
     }
 
     const other = flight.stay === null ? undefined : bySlot.get(flight.stay.slotId);
-    const together = other !== undefined && gateOf(other) === gate;
+    const together = other !== undefined && other.stand === flight.stand;
     // Told once, by the arrival.
     if (together && !flight.isArrival) {
       continue;

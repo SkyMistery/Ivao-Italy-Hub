@@ -40,6 +40,7 @@ function flight(gate: string | null, from: string, to: string, extra: Partial<Ga
     sizeEstimated: false,
     booked: true,
     gate,
+    stand: gate,
     origin: gate === null ? null : 'Confirmed',
     sheetGate: null,
     occupiesFromUtc: from,
@@ -151,7 +152,7 @@ describe('the board', () => {
       departure.slotId,
     ]);
 
-    const apart = layoutBoard(board({ flights: [{ ...flights[0]!, gate: 'B2' }, flights[1]!] }), event).rows;
+    const apart = layoutBoard(board({ flights: [{ ...flights[0]!, stand: 'B2' }, flights[1]!] }), event).rows;
     expect(apart.map((each) => each.items.length)).toEqual([1, 1]);
   });
 
@@ -165,6 +166,16 @@ describe('the board', () => {
 
     expect(rows[0]!.items).toMatchObject([{ from, to }]);
     expect(rows[1]!.items).toMatchObject([{ from: ms(day('20:00')), to }]);
+  });
+
+  test('puts a gate on the stand it means, however the sheet writes it', () => {
+    const [one, other] = [flight('b1', day('18:00'), day('18:30')), flight('B1', day('18:10'), day('18:40'))];
+    const { rows } = layoutBoard(board({ flights: [{ ...one!, stand: 'B1' }, other!] }), event);
+
+    expect(rows.map((row) => [row.name, row.lanes, row.items.length])).toEqual([
+      ['B1', 2, 2],
+      ['B2', 1, 0],
+    ]);
   });
 
   test('puts a gate that is none of the stands after them, and keeps the flights without one apart', () => {

@@ -49,6 +49,7 @@ function flight(
     sizeEstimated: false,
     booked: slotId % 3 !== 0,
     gate,
+    stand: gate,
     origin: gate === null ? null : origin,
     sheetGate: null,
     occupiesFromUtc: iso(from),

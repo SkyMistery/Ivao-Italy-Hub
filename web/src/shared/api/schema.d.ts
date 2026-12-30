@@ -7403,7 +7403,8 @@ export interface components {
         /**
          * @description A flight of an event at one airport, with its gate and its warnings. It says `Booked` and never by whom: whoever holds the gates may
          *     not read the bookings (design of phase 8, §4). `BookingId` is there for a private slot alone, for the gate to name what it was chosen
-         *     for. `OccupiesFromUtc` and `OccupiesToUtc` are how long its stand is taken, or would be.
+         *     for. `Gate` is as somebody wrote it, and `Stand` the stand it means, spelled as the airport's: the line of the board it
+         *     is on. `OccupiesFromUtc` and `OccupiesToUtc` are how long its stand is taken, or would be.
          */
         GateFlightDto: {
             /** Format: int64 */
@@ -7424,6 +7425,7 @@ export interface components {
             sizeEstimated: boolean;
             booked: boolean;
             gate: null | string;
+            stand: null | string;
             origin: null | components["schemas"]["GateOrigin"];
             sheetGate: null | string;
             /** Format: date-time */

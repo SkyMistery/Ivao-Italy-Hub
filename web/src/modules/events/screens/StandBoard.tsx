@@ -376,7 +376,7 @@ function FlightLink({
   const said = [
     lines.flight,
     t('events:gates.board.taken', {
-      stand: flight.gate,
+      stand: flight.stand,
       hours: hoursText(flight.occupiesFromUtc, flight.occupiesToUtc, startsAtUtc, moment),
     }),
     ...(flight.origin === null ? [] : [t(`events:gates.board.states.${flight.origin}`)]),
