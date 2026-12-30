@@ -46,6 +46,7 @@ import { EventsSettingsPage } from './screens/settings';
 import { SlotForm, SlotLoadPage } from './screens/slots';
 import { StandSourcePage } from './screens/standSource';
 import { StandTablePage } from './screens/standTable';
+import { StandBoardSample } from './screens/StandBoardSample';
 import { StandForm, StandsPage } from './screens/stands';
 
 /**
@@ -66,10 +67,13 @@ import { StandForm, StandsPage } from './screens/stands';
  * and take a booking not flown out of a record, the outcomes of the shifts under the ATC of an event over, a member's own registers on
  * `/events/mine`, and the block of the staff's queue; 8.3 the stands of the
  * airports, updated from their source or from a table, and the sizes of the aircraft; 8.4 the gates of an event with slots — in a tab of its
- * page and in a section of their own for whoever does not read the events —, the gate of a flight and a stand closed, each on its page. */
+ * page and in a section of their own for whoever does not read the events —, the gate of a flight and a stand closed, each on its page; 8.5 the
+ * board of the stands of an airport, `StandBoard`, above the list of its flights. */
 export const eventsManifest: ModuleManifest = {
   key: 'events',
   blocks: [eventListBlock, myEventsBlock, atcCoverageBlock, staffQueueBlock],
+  // The board of the stands (8.5, note 2026-12-26-il-tabellone-dei-gate): the gallery shows it from here.
+  components: [{ name: 'StandBoard', sample: StandBoardSample }],
   routes: [
     // The public side (E4): the events to come and in progress, and one event by its address — where its calendar entry and its
     // line in the search lead. Under `_public`, so they wear the header, the footer and the language switcher of the site. The page

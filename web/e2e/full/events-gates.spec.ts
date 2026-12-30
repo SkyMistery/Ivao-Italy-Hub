@@ -8,8 +8,8 @@ import { benchAirports, benchUrl, readInEnglish, test } from './bench';
 /**
  * The gates of an event (phase 8.4), through the real screens and the real server, as the coordinator of the events (`?as=events`): from
  * the section to an airport of an event, a flight given a stand that somebody else has — offered with what is wrong with it, taken all the
- * same, and marked in the list —, moved to a free one, and a stand closed for the evening, whose flight is warned about. Who may write which,
- * what counts and what the pilot reads are `EventsGatesTests`'s.
+ * same, and marked in the list —, moved to a free one, and a stand closed for the evening, whose flight is warned about. The board above the
+ * list (8.5) shows each of these as it happens, and opens the same form. Who may write which, what counts and what the pilot reads are `EventsGatesTests`'s.
  *
  * The bench survives between runs: the event and the stands are this spec's, by their names, and are taken back after the test.
  */
@@ -27,6 +27,7 @@ const events = JSON.parse(
     form: { fields: { stand: string } };
     closures: { create: string; fields: { stand: string }; hours: { all: string } };
     remove: { trigger: string };
+    board: { title: string; states: Record<'Confirmed' | 'Sheet' | 'Warning' | 'Closed', string> };
   };
   events: { tabs: { gates: string } };
 };
@@ -163,6 +164,11 @@ test('a flight is given a gate, warned about and moved, and a stand is closed fo
   // Its own row: the warnings of another name it too.
   const row = (callsign: string) =>
     page.getByRole('row').filter({ has: page.getByRole('cell', { name: callsign, exact: true }) });
+  const board = page.getByRole('region', { name: words.board.title.replace('{{icao}}', rome) });
+  const block = (said: string) => board.getByRole('link', { name: new RegExp(`^${said} `) });
+  await expect(block('XEG841')).toContainText(words.board.states.Sheet);
+  await expect(block('XEG842')).toHaveCount(0);
+
   const assign = row('XEG842').getByRole('link', { name: words.flights.assign });
   await assign.click();
   const box = page.getByLabel(words.form.fields.stand, { exact: true });
@@ -172,13 +178,17 @@ test('a flight is given a gate, warned about and moved, and a stand is closed fo
   await expect(page.getByRole('cell', { name: `⚠ ${first}` })).toHaveCount(2);
   await expect(page.getByText(`XEG842 is on ${first} too`, { exact: false })).toBeVisible();
 
-  // Moved to the free one: nothing is wrong any more, with either.
-  await row('XEG842').getByRole('link', { name: words.flights.change }).click();
+  await expect(block('XEG841')).toContainText(words.board.states.Warning);
+  await expect(block('XEG842')).toContainText(words.board.states.Warning);
+
+  // Moved to the free one, from its block: nothing is wrong any more, with either.
+  await block('XEG842').click();
   await box.fill(second);
   await page.getByRole('option', { name: new RegExp(`^${second} `) }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('cell', { name: second, exact: true })).toBeVisible();
   await expect(page.getByText('⚠')).toHaveCount(0);
+  await expect(block('XEG842')).toContainText(words.board.states.Confirmed);
 
   // Closed for the evening: the flight on it is warned about.
   await page.getByRole('link', { name: words.closures.create }).click();
@@ -187,6 +197,7 @@ test('a flight is given a gate, warned about and moved, and a stand is closed fo
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('cell', { name: words.closures.hours.all })).toBeVisible();
   await expect(row('XEG842')).toContainText('The stand is closed for this event');
+  await expect(block(`${second} closed`)).toContainText(words.board.states.Closed);
 
   // Taken away: back to none, as the table says.
   await row('XEG842').getByRole('link', { name: words.flights.change }).click();

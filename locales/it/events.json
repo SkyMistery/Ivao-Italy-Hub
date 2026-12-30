@@ -1996,7 +1996,41 @@
         "withWarnings": "Con un avviso"
       }
     },
+    "board": {
+      "title": "Tabellone dei parcheggi di {{icao}}",
+      "heading": "Parcheggi",
+      "skip": "Salta il tabellone: gli stessi voli sono nell’elenco",
+      "utc": "Ore in UTC",
+      "legend": "Che cosa dicono i blocchi",
+      "stands": {
+        "label": "Parcheggi",
+        "all_one": "Tutti i parcheggi ({{count}})",
+        "all_other": "Tutti i parcheggi ({{count}})",
+        "used_one": "Solo quelli usati ({{count}})",
+        "used_other": "Solo quelli usati ({{count}})"
+      },
+      "size": {
+        "label": "Dimensione del parcheggio",
+        "all": "Tutte le dimensioni",
+        "none": "Senza dimensione"
+      },
+      "states": {
+        "Confirmed": "Confermato",
+        "Proposed": "Proposto",
+        "Sheet": "Tabella",
+        "Warning": "Avviso",
+        "Closed": "Chiuso"
+      },
+      "taken": "{{stand}} {{hours}} UTC",
+      "closed": "{{stand}} chiuso · {{hours}}",
+      "notAStand": "Non è un parcheggio",
+      "noStand": "Nessun parcheggio con questi filtri.",
+      "withoutGate_one": "{{count}} volo senza gate",
+      "withoutGate_other": "{{count}} voli senza gate",
+      "sampleNote": "lavori"
+    },
     "flights": {
+      "title": "Voli",
       "fields": {
         "at": "Ora (UTC)",
         "flight": "Volo",

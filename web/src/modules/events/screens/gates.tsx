@@ -31,13 +31,14 @@ import {
 import { GATE_VIEWS, gatesSearchSchema, type GatesSearch } from '../schemas';
 
 import { isClosed } from './atcPaths';
+import { AirportStands, FLIGHTS } from './airportStands';
 import { GatesRefused } from './gateForms';
-import { GATES_SECTION, closureHref, gateHref, gatesHome, unanswered } from './gatePaths';
+import { GATES_SECTION, closureHref, gateHref, gatesHome, unanswered, type GatesNarrowed } from './gatePaths';
 import { closureHours, gateLines } from './gateWords';
 
 /**
  * The gates of the events in the staff's back office (design of phase 8, §6; 8.4): the flights of one airport of an event by the hour, each
- * with its gate and what is wrong with it, and the stands closed for the evening. Phase 8.5 draws the same airport as a board above it.
+ * with its gate and what is wrong with it, and the stands closed for the evening. Above them the same airport as a board (8.5, `AirportStands`).
  *
  * Who assigns the gates does not always read the event — the staff of a FIR — so they reach it from the section «Events gates», as they
  * reach its ATC; whoever reads the event has the same panel in a tab of its page. Which airports a reader sees, and writes, is the server's
@@ -180,24 +181,29 @@ export function GatesPanel({ eventId, search }: { eventId: number; search: Gates
             }))}
           />
         </div>
-        <ListFilter
-          id="gates-show"
-          label={t('events:gates.show.label')}
-          none={t('events:gates.show.all', { count: airport.flights })}
-          value={search.show}
-          onChange={(show) => onSearchChange({ show: show as GatesSearch['show'] })}
-          items={GATE_VIEWS.map((view) => ({
-            value: view,
-            label: t(`events:gates.show.${view}`, {
-              count: view === 'withoutGate' ? airport.withoutGate : airport.withWarnings,
-            }),
-          }))}
-        />
       </div>
       <AirportNotices event={event} airport={airport} />
+      <AirportStands event={event} airport={airport} search={search} onSearchChange={onSearchChange} />
+      <H2 id={FLIGHTS} tabIndex={-1}>
+        {t('events:gates.flights.title')}
+      </H2>
+      <ListFilter
+        id="gates-show"
+        label={t('events:gates.show.label')}
+        none={t('events:gates.show.all', { count: airport.flights })}
+        value={search.show}
+        onChange={(show) => onSearchChange({ show: show as GatesSearch['show'] })}
+        items={GATE_VIEWS.map((view) => ({
+          value: view,
+          label: t(`events:gates.show.${view}`, {
+            count: view === 'withoutGate' ? airport.withoutGate : airport.withWarnings,
+          }),
+        }))}
+        className="max-w-xs"
+      />
       <DataList
         columns={flightColumns}
-        query={gateFlightsQuery(eventId, airport.icao, search.show, i18n.language, (flight) =>
+        query={gateFlightsQuery(eventId, airport.icao, search.show, (flight) =>
           gateLines(flight, t, moment, event.startsAtUtc),
         )}
         labels="events:gates.flights"
@@ -212,7 +218,7 @@ export function GatesPanel({ eventId, search }: { eventId: number; search: Gates
         )}
         actions={(row) => (
           <Button asChild variant="ghost" size="sm">
-            <RouterAnchor href={gateHref(eventId, row.slotId, airport.icao)}>
+            <RouterAnchor href={gateHref(eventId, row.slotId, airport.icao, search)}>
               {t(
                 !row.editable
                   ? 'events:gates.flights.view'
@@ -224,7 +230,7 @@ export function GatesPanel({ eventId, search }: { eventId: number; search: Gates
           </Button>
         )}
       />
-      <Closures event={event} airport={airport} />
+      <Closures event={event} airport={airport} narrowed={search} />
     </div>
   );
 }
@@ -259,7 +265,15 @@ const closureColumns: readonly ColumnSpec<ClosureRow>[] = [
 ];
 
 /** The stands closed for this event at the airport: of the evening, and not for good. */
-function Closures({ event, airport }: { event: GateEventDto; airport: GateAirportDto }) {
+function Closures({
+  event,
+  airport,
+  narrowed,
+}: {
+  event: GateEventDto;
+  airport: GateAirportDto;
+  narrowed: GatesNarrowed;
+}) {
   const { t, i18n } = useTranslation();
   const moment = useMoment();
   const { bootstrap } = useRouteContext({ from: '/_staff' });
@@ -268,7 +282,7 @@ function Closures({ event, airport }: { event: GateEventDto; airport: GateAirpor
   const create =
     airport.canEdit && airport.stands > 0 ? (
       <Button asChild variant="outline">
-        <RouterAnchor href={closureHref(event.id, 'new', airport.icao)}>
+        <RouterAnchor href={closureHref(event.id, 'new', airport.icao, narrowed)}>
           <Plus aria-hidden className="mr-2 size-4" />
           {t('events:gates.closures.create')}
         </RouterAnchor>
@@ -293,7 +307,7 @@ function Closures({ event, airport }: { event: GateEventDto; airport: GateAirpor
         {...(create === null ? {} : { toolbar: create })}
         actions={(row) => (
           <Button asChild variant="ghost" size="sm">
-            <RouterAnchor href={closureHref(event.id, row.id, airport.icao)}>
+            <RouterAnchor href={closureHref(event.id, row.id, airport.icao, narrowed)}>
               {t(row.editable ? 'common.edit' : 'events:gates.flights.view')}
             </RouterAnchor>
           </Button>

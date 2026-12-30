@@ -1996,7 +1996,41 @@
         "withWarnings": "With a warning"
       }
     },
+    "board": {
+      "title": "Board of the stands of {{icao}}",
+      "heading": "Stands",
+      "skip": "Skip the board: the same flights are in the list",
+      "utc": "Hours in UTC",
+      "legend": "What the blocks say",
+      "stands": {
+        "label": "Stands",
+        "all_one": "Every stand ({{count}})",
+        "all_other": "Every stand ({{count}})",
+        "used_one": "Only the ones in use ({{count}})",
+        "used_other": "Only the ones in use ({{count}})"
+      },
+      "size": {
+        "label": "Size of the stand",
+        "all": "Every size",
+        "none": "Size not written"
+      },
+      "states": {
+        "Confirmed": "Confirmed",
+        "Proposed": "Proposed",
+        "Sheet": "Table",
+        "Warning": "Warning",
+        "Closed": "Closed"
+      },
+      "taken": "{{stand}} {{hours}} UTC",
+      "closed": "{{stand}} closed · {{hours}}",
+      "notAStand": "Not a stand here",
+      "noStand": "No stand with these filters.",
+      "withoutGate_one": "{{count}} flight without a gate",
+      "withoutGate_other": "{{count}} flights without a gate",
+      "sampleNote": "works"
+    },
     "flights": {
+      "title": "Flights",
       "fields": {
         "at": "Time (UTC)",
         "flight": "Flight",

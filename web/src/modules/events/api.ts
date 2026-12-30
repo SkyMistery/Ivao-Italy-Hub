@@ -1,10 +1,16 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 
 import { blockDataKey, type Body } from '../../blocks';
 import { api, unwrap, unwrapEmpty } from '../../shared/api/client';
 import { NEW_ROW_VERSION } from '../../shared/api/rowVersion';
 import type { components } from '../../shared/api/schema';
-import { listQuerySerializer, listSearchSchema, toQuery, type ListSearch } from '../../shared/list';
+import {
+  listQuerySerializer,
+  listSearchSchema,
+  toQuery,
+  type ListSearch,
+  type Page,
+} from '../../shared/list';
 
 import { settingsFromFormValues } from './schemas';
 import type {
@@ -2387,6 +2393,8 @@ export function aircraftTypeSuggestionsQuery(typed: string) {
 
 export type GateEventDto = components['schemas']['GateEventDto'];
 export type GateAirportDto = components['schemas']['GateAirportDto'];
+export type GateBoardDto = components['schemas']['GateBoardDto'];
+export type GateStandDto = components['schemas']['GateStandDto'];
 export type GateFlightDto = components['schemas']['GateFlightDto'];
 export type GateOfferDto = components['schemas']['GateOfferDto'];
 export type GateChoiceDto = components['schemas']['GateChoiceDto'];
@@ -2427,25 +2435,35 @@ export function gateEventQuery(id: number) {
   });
 }
 
+/** An airport of the event as the server says it, for the board of its stands (8.5) and for the list of its flights: asked once for the two. */
+export function gateBoardQuery(eventId: number, icao: string) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'board', eventId, icao] as const,
+    queryFn: async (): Promise<GateBoardDto> =>
+      unwrap(
+        await api.GET('/api/events/gates/events/{id}/airports/{icao}', {
+          params: { path: { id: eventId, icao } },
+        }),
+      ),
+  });
+}
+
 /**
  * The flights of an airport of the event by the hour, all of them in one page: the server works the warnings out from every flight, so there
  * is no page of them to ask for. `words` writes a row in the language on screen.
+ *
+ * The answer is the board's (`gateBoardQuery`), read as a page of a list. ⚠️ Hence the cast: `DataList` is typed for a query that answers a
+ * page, and this one makes a page of its answer, which is what the list is given either way.
  */
 export function gateFlightsQuery(
   eventId: number,
   icao: string,
   show: GatesSearch['show'],
-  language: string,
   words: (flight: GateFlightDto) => Omit<GateFlightRow, keyof GateFlightDto>,
 ) {
-  return queryOptions({
-    queryKey: [...gatesKey, 'flights', eventId, icao, show, language] as const,
-    queryFn: async () => {
-      const { flights } = unwrap(
-        await api.GET('/api/events/gates/events/{id}/airports/{icao}', {
-          params: { path: { id: eventId, icao } },
-        }),
-      );
+  return {
+    ...gateBoardQuery(eventId, icao),
+    select: ({ flights }: GateBoardDto): Page<GateFlightRow> => {
       const shown = flights.filter((flight) =>
         show === 'withoutGate'
           ? flight.gate === null
@@ -2461,7 +2479,7 @@ export function gateFlightsQuery(
         total: shown.length,
       };
     },
-  });
+  } as unknown as UseQueryOptions<Page<GateFlightRow>>;
 }
 
 /** One flight, and every stand of the airport with what would be wrong with it there. */
