@@ -6,7 +6,10 @@
 > ottiene una decisione — sono in `CLAUDE.md` §0 e in `10-piano-implementazione-m4.md`, «Regole di tutte le fasi», e non si
 > ripetono qui.
 
-**Ultimo aggiornamento:** 29 dicembre 2026 — **fase 8.4**, i gate dei voli di un evento (design `15-design-fase-8.md` §3–§6), sul branch
+**Ultimo aggiornamento:** 30 dicembre 2026 — **fase 8.5**, il tabellone dei parcheggi di uno scalo (design `15-design-fase-8.md` §6), sul branch
+`m4/8.5-stand-board`, nata da `main` a `33b8ca5f`: `StandBoard` sopra l'elenco dei voli, e un campo del server. Il paragrafo è in «Lo stato».
+
+**L'aggiornamento della 8.4:** 29 dicembre 2026 — **fase 8.4**, i gate dei voli di un evento (design `15-design-fase-8.md` §3–§6), sul branch
 `m4/8.4-stand-assignments`, nata da `main` a `75ce7fb9`: le assegnazioni e le chiusure, il gate che vale, gli avvisi, la sezione dello staff come
 elenco dei voli. Il paragrafo è in «Lo stato».
 
@@ -405,6 +408,22 @@ dell'MD con un indirizzo nei test del modulo, i permessi con grant a un VID. Nes
 ## Lo stato
 
 *(Qui, in cima, il paragrafo «Che cosa ha lasciato <fase>» di ogni fase chiusa, la più recente per prima.)*
+
+### Che cosa ha lasciato la 8.5 (30 dicembre 2026, branch `m4/8.5-stand-board`)
+
+- **Che cosa c'è** (il dettaglio in `10`, «La fase 8», 8.5): **`StandBoard`**, il tabellone dei parcheggi di uno scalo, sopra l'elenco dei voli in
+  `GatesPanel`; sotto i 768 px c'è solo l'elenco. Dove va un blocco lo dice `standBoardLayout.ts`, pura; che cosa c'è di sbagliato resta
+  del server.
+- **Che cosa serve alla 8.6**: le righe `Proposed` sono già disegnate (tratteggiate, «Proposto»). I tasti e i numeri vanno in cima a
+  `GatesPanel`, dove è rimasta la sola scelta dello scalo. Un verbo che cambia i gate invalida `['events', 'gates']`, e tabellone ed elenco si
+  rileggono insieme: hanno una risposta sola (`gateBoardQuery`).
+- **Che cosa serve alla 8.7**: niente di nuovo. Il tabellone è dello staff, e il pilota non ne vede nulla.
+- **`GateFlightDto.stand`** è il parcheggio che il gate significa, scritto come lo scrive lo scalo; `gate` resta quello che ha scritto qualcuno.
+  Chi mette un volo su un parcheggio guarda `stand`, e non confronta mai i nomi da sé.
+- `gatesHome`, `gateHref` e `closureHref` prendono anche i filtri della pagina: un link nuovo a un form li passa, o al ritorno si perdono.
+- ⚠️ **Il testo di un blocco comincia con una freccia** («↓ XEG841»), e il suo nome accessibile con il nominativo: un test dell'elenco che
+  cerca un nominativo esatto trova solo la cella, e uno del tabellone cerca il link per nome.
+- ⚠️ Nella suite piccola (`e2e/`) lo stub di `**/api/**` risponde anche per `src/shared/api` se si prova con `vite` in sviluppo: va usata la build.
 
 ### Che cosa ha lasciato la 8.4 (29 dicembre 2026, branch `m4/8.4-stand-assignments`)
 
