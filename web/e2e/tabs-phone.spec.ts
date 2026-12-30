@@ -277,6 +277,7 @@ test.describe('with a finger', () => {
   for (const { name, open, width } of [
     { name: 'the page of an event', open: openTheEvent, width: 320 },
     { name: 'the page of an event', open: openTheEvent, width: 375 },
+    { name: 'the editor of a tour', open: openTheTour, width: 320 },
     { name: 'the editor of a tour', open: openTheTour, width: 375 },
   ]) {
     test(`at ${width} px a tap opens every tab of ${name}, and none scrolls sideways`, async ({ page }) => {
