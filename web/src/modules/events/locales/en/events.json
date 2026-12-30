@@ -760,7 +760,9 @@
       "transfers_one": "{{count}} request to hand a shift over",
       "transfers_other": "{{count}} requests to hand a shift over",
       "reports_one": "{{count}} report of support to validate",
-      "reports_other": "{{count}} reports of support to validate"
+      "reports_other": "{{count}} reports of support to validate",
+      "gates_one": "{{count}} proposed gate to confirm",
+      "gates_other": "{{count}} proposed gates to confirm"
     },
     "unavailable": "This cannot be read right now. Try again later."
   },
@@ -1147,7 +1149,8 @@
     "closureStandUnknown": "This airport has no such stand.",
     "closureOutside": "This is more than six hours before the event starts or after it ends.",
     "closureEndsBeforeItStarts": "The closure ends before it starts.",
-    "gateSheetChanged": "Meanwhile the gate in the slot table changed. Open the flight again from the list."
+    "gateSheetChanged": "Meanwhile the gate in the slot table changed. Open the flight again from the list.",
+    "gateProposalsChanged": "The proposed gates, or their flights, have changed since you read this page: none was confirmed. Look at the list as it is now and confirm again."
   },
   "questions": {
     "title": "Questions",
@@ -2103,6 +2106,45 @@
         "description": "{{stand}} is open again for this event."
       },
       "gone": "This closure is not there any more: somebody deleted it."
+    },
+    "proposal": {
+      "propose": "Propose the gates",
+      "about": "The hub gives a stand to the flights without a gate. What the staff wrote or confirmed never changes, and nobody else reads a proposal until you confirm it.",
+      "nothing": "Every flight here has a gate.",
+      "waiting_one": "{{count}} proposed gate to confirm",
+      "waiting_other": "{{count}} proposed gates to confirm",
+      "warned_one": "{{count}} has a warning",
+      "warned_other": "{{count}} have a warning",
+      "noSize_one": "{{count}} stand has no size and is never proposed.",
+      "noSize_other": "{{count}} stands have no size and are never proposed.",
+      "noSizeAtAll": "No stand of {{icao}} has a size yet, so the hub cannot propose any.",
+      "toStands": "See the stands without a size",
+      "done_one": "{{count}} gate proposed",
+      "done_other": "{{count}} gates proposed",
+      "busy": "Somebody else wrote one of these gates at the same moment, so nothing was proposed. Look at the list and try again.",
+      "left_one": "{{count}} flight still has no gate",
+      "left_other": "{{count}} flights still have no gate",
+      "reasons": {
+        "AircraftSizeUnknown": "The hub does not know how large the aircraft is",
+        "StandsTooSmall": "No stand with a size is large enough",
+        "StandsForOthers": "The large enough stands are for cargo, general aviation or other uses, and not for this airline",
+        "StandsClosed": "The suitable stands are closed at that time",
+        "StandsTaken": "The suitable stands are taken at that time, or one that is not used together with them is",
+        "SameAircraftElsewhere": "The same aircraft already has a stand that does not work for its whole stay. Decide whether it moves",
+        "GateOfAnotherFir": "The flight has an old gate written for another FIR. The events department can remove it"
+      },
+      "confirm": {
+        "trigger": "Confirm all ({{count}})",
+        "title_one": "Confirm {{count}} gate at {{icao}}?",
+        "title_other": "Confirm {{count}} gates at {{icao}}?",
+        "description": "From then on they count: the bookings and the export show them, and a new proposal does not change them.",
+        "warned_one": "{{count}} has a warning: read it in the list first.",
+        "warned_other": "{{count}} have a warning: read them in the list first.",
+        "action": "Confirm",
+        "done_one": "{{count}} gate confirmed",
+        "done_other": "{{count}} gates confirmed"
+      },
+      "one": "The hub proposes {{gate}}. Confirm it, or choose another stand."
     }
   }
 }

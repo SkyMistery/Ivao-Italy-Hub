@@ -129,7 +129,7 @@ export function offerText(offer: GateOfferDto, t: TFunction, moment: MomentForma
 }
 
 /** A private flight kept after its pilot's data was erased has no callsign any more. */
-function callsignOf(callsign: string | null, t: TFunction): string {
+export function callsignOf(callsign: string | null, t: TFunction): string {
   return callsign ?? t('events:gates.words.noCallsign');
 }
 

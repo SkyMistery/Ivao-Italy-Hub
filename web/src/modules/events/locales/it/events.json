@@ -760,7 +760,9 @@
       "transfers_one": "{{count}} richiesta di cedere un turno",
       "transfers_other": "{{count}} richieste di cedere un turno",
       "reports_one": "{{count}} PIREP di supporto da validare",
-      "reports_other": "{{count}} PIREP di supporto da validare"
+      "reports_other": "{{count}} PIREP di supporto da validare",
+      "gates_one": "{{count}} gate proposto da confermare",
+      "gates_other": "{{count}} gate proposti da confermare"
     },
     "unavailable": "Al momento non si riesce a leggere. Riprova più tardi."
   },
@@ -1147,7 +1149,8 @@
     "closureStandUnknown": "Questo aeroporto non ha questo parcheggio.",
     "closureOutside": "È più di sei ore prima dell'inizio dell'evento o dopo la sua fine.",
     "closureEndsBeforeItStarts": "La chiusura finisce prima di cominciare.",
-    "gateSheetChanged": "Nel frattempo il gate nella tabella degli slot è cambiato. Riapri il volo dall'elenco."
+    "gateSheetChanged": "Nel frattempo il gate nella tabella degli slot è cambiato. Riapri il volo dall'elenco.",
+    "gateProposalsChanged": "Da quando hai letto la pagina i gate proposti, o i loro voli, sono cambiati: non ne è stato confermato nessuno. Guarda l'elenco com'è adesso e conferma di nuovo."
   },
   "questions": {
     "title": "Domande",
@@ -2103,6 +2106,45 @@
         "description": "{{stand}} torna aperto per questo evento."
       },
       "gone": "Questa chiusura non c'è più: qualcuno l'ha eliminata."
+    },
+    "proposal": {
+      "propose": "Proponi i gate",
+      "about": "L'hub dà un parcheggio ai voli senza gate. Quello che lo staff ha scritto o confermato non cambia mai, e nessun altro legge una proposta finché non la confermi.",
+      "nothing": "Qui ogni volo ha un gate.",
+      "waiting_one": "{{count}} gate proposto da confermare",
+      "waiting_other": "{{count}} gate proposti da confermare",
+      "warned_one": "{{count}} ha un avviso",
+      "warned_other": "{{count}} hanno un avviso",
+      "noSize_one": "{{count}} parcheggio non ha una dimensione e non si propone mai.",
+      "noSize_other": "{{count}} parcheggi non hanno una dimensione e non si propongono mai.",
+      "noSizeAtAll": "Nessun parcheggio di {{icao}} ha ancora una dimensione, quindi l'hub non può proporne.",
+      "toStands": "Vedi i parcheggi senza dimensione",
+      "done_one": "{{count}} gate proposto",
+      "done_other": "{{count}} gate proposti",
+      "busy": "Qualcun altro ha scritto uno di questi gate nello stesso momento, quindi non è stato proposto niente. Guarda l'elenco e riprova.",
+      "left_one": "{{count}} volo è ancora senza gate",
+      "left_other": "{{count}} voli sono ancora senza gate",
+      "reasons": {
+        "AircraftSizeUnknown": "L'hub non sa quanto è grande l'aereo",
+        "StandsTooSmall": "Nessun parcheggio con una dimensione è abbastanza grande",
+        "StandsForOthers": "I parcheggi abbastanza grandi sono per cargo, aviazione generale o altri usi, e non per questa compagnia",
+        "StandsClosed": "I parcheggi adatti sono chiusi a quell'ora",
+        "StandsTaken": "I parcheggi adatti sono occupati a quell'ora, o lo è uno incompatibile",
+        "SameAircraftElsewhere": "Lo stesso aereo ha già un parcheggio che non va bene per tutta la sosta. Decidi tu se si sposta",
+        "GateOfAnotherFir": "Il volo ha un vecchio gate scritto per un altro FIR. Può toglierlo il dipartimento eventi"
+      },
+      "confirm": {
+        "trigger": "Conferma tutti ({{count}})",
+        "title_one": "Confermare {{count}} gate a {{icao}}?",
+        "title_other": "Confermare {{count}} gate a {{icao}}?",
+        "description": "Da lì in poi valgono: li mostrano le prenotazioni e l'esportazione, e una nuova proposta non li cambia.",
+        "warned_one": "{{count}} ha un avviso: leggilo prima nell'elenco.",
+        "warned_other": "{{count}} hanno un avviso: leggili prima nell'elenco.",
+        "action": "Conferma",
+        "done_one": "{{count}} gate confermato",
+        "done_other": "{{count}} gate confermati"
+      },
+      "one": "L'hub propone {{gate}}. Confermalo, o scegli un altro parcheggio."
     }
   }
 }
