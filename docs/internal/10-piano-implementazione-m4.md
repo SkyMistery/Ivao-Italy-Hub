@@ -6454,6 +6454,11 @@ campo solo del server; niente migrazione, nessun componente nel nucleo.
 - **La stampa** costava poco: esce intera, larga quanto il foglio; la barra laterale e il titolo della pagina escono anche loro, e non sono
   di questa fase. Un evento molto lungo si stampa coi blocchi stretti.
 - **Trovato provando**: ciò che è `sticky` dentro il tabellone passava sopra il titolo della pagina: serve `isolate` sulla scatola che scorre.
+- **Dopo la lettura del master** (30 dicembre 2026): una chiusura che comincia negli ultimi minuti del tabellone sporgeva dal bordo destro; ora le ore
+  contano anche lei, e il tabellone si allunga di un'ora.
+- **Insieme alla 8.6**, unita qui: una sola `gateBoardQuery` per tabellone, elenco e proposta; i tasti della proposta stanno sopra il tabellone; i voli
+  rimasti senza gate tornano alla pagina coi suoi filtri. `events-gate-proposal.spec.ts` guarda il tabellone dopo ogni passo: la proposta, una
+  chiusura fatta da un altro, «Conferma tutti», e un gate scritto nella tabella degli slot al posto di una proposta.
 
 ### 8.6 — La proposta dei gate e la conferma
 
