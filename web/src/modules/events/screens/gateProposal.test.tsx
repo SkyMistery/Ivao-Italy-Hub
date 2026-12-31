@@ -69,6 +69,7 @@ const flight: GateFlightDto = {
   sizeEstimated: true,
   booked: true,
   gate: 'B1',
+  stand: 'B1',
   origin: 'Proposed',
   sheetGate: null,
   occupiesFromUtc: '2099-01-16T18:00:00Z',

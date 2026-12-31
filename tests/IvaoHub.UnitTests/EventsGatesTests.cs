@@ -293,6 +293,17 @@ public sealed class EventsGatesTests
         Assert.Equal([GateWarningKind.SameStand], Kinds(Gates([Flight(1, true, Evening, "T1 C14"), Flight(2, true, Evening, "t1 c14")], []), 1));
     }
 
+    /// <summary>What the board draws a flight on (8.5): the browser is never to match the names of a sheet with the airport's by itself.</summary>
+    [Fact]
+    public void TheStandOfAFlightIsTheAirportsHoweverItsGateIsWritten()
+    {
+        var gates = Gates(
+            [Flight(1, true, Evening, "1"), Flight(2, true, Evening, "b12"), Flight(3, true, Evening, " tbd "), Flight(4, true, Evening, null)],
+            [Stand("01"), Stand("B12")]);
+
+        Assert.Equal(["01", "B12", "TBD", null], new long[] { 1, 2, 3, 4 }.Select(gates.StandOf));
+    }
+
     /// <summary>What the form offers a flight: every stand as it would be with the flight on it, the others where they are.</summary>
     [Fact]
     public void AStandIsAskedAsIfTheFlightWereOnIt()

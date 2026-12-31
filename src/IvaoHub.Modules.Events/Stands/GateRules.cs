@@ -227,6 +227,12 @@ public sealed class AirportGates
     public IReadOnlyList<GateWarning> IfTogether(long slotId, string gate) =>
         _bySlot[slotId] is var flight && Other(flight) is { } other ? If(flight, Named(gate), Stay(flight, other)) : If(flight, Named(gate));
 
+    /// <summary>
+    /// The stand the gate of a flight means: the airport's, spelled as the hub spells it — a sheet that says <c>1</c> means <c>01</c> —, or the
+    /// name as it is where the airport has none; none without a gate.
+    /// </summary>
+    public string? StandOf(long slotId) => _bySlot[slotId].Gate;
+
     /// <summary>How long a flight holds the stand it has, or would.</summary>
     public Occupation OccupationOf(long slotId) => OccupationOf(_bySlot[slotId], _bySlot[slotId].Gate);
 

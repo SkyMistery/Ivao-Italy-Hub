@@ -8,8 +8,9 @@ import { benchAirports, benchUrl, readInEnglish, test } from './bench';
 /**
  * The hub proposes the gates and the staff confirm them (phase 8.6), through the real screens and the real server, as the coordinator of the
  * events (`?as=events`): the flights without a gate get one, the one the sheet has is left alone, the one that finds none says why; one is
- * corrected in its form, the others are confirmed at once, and a page read before somebody else's change confirms nothing. Which stand wins and
- * who may press are `EventsGateProposerTests`'s and `EventsGatesTests`'s.
+ * corrected in its form, the others are confirmed at once, and a page read before somebody else's change confirms nothing. The board (8.5) is
+ * drawn again after each of these, and after a proposal that a gate written in the slot table took the place of. Which stand wins and who may
+ * press are `EventsGateProposerTests`'s and `EventsGatesTests`'s.
  *
  * The bench survives between runs: the event and the stands are this spec's, by their names, and are taken back after the test.
  */
@@ -23,6 +24,7 @@ const { gates: words } = JSON.parse(
   gates: {
     flights: { change: string };
     form: { fields: { stand: string } };
+    board: { title: string; states: Record<'Confirmed' | 'Proposed' | 'Sheet' | 'Warning', string> };
     proposal: { propose: string; confirm: { action: string }; reasons: { StandsTaken: string } };
   };
 };
@@ -36,6 +38,7 @@ const title = { en: `Bench proposal ${stamp}`, it: `La proposta del banco ${stam
 const { rome, bari } = benchAirports;
 const prefix = 'E86-';
 const stands = [1, 2, 3].map((number) => `${prefix}${number}`);
+const extra = `${prefix}4`;
 const day = new Date(Date.now() + 21 * 24 * 3600 * 1000).toISOString().slice(0, 10);
 
 async function removeOurRows(request: APIRequestContext): Promise<void> {
@@ -58,11 +61,27 @@ async function post(request: APIRequestContext, path: string, data: object, stat
   return (await answer.json()) as { id: number };
 }
 
+function stand(request: APIRequestContext, name: string) {
+  const open = { airportIcao: rome, name, size: 'C', use: null, closed: false, rowVersion: NEW };
+  return post(request, '/api/events/stands', open, 201);
+}
+
+/** The stand of a slot, as somebody corrects it in the slot table. */
+async function writeInTheTable(request: APIRequestContext, eventId: number, callsign: string, name: string) {
+  const list = await request.get(`/api/events/slots?filter[eventId]=${eventId}&pageSize=100`);
+  const { items } = (await list.json()) as { items: readonly { id: number; callsign: string | null }[] };
+  const slot = items.find((row) => row.callsign === callsign);
+  const saved = await request.put(`/api/events/slots/${slot?.id}`, {
+    headers: asTheClientDoes,
+    data: { ...slot, mainAircraftType: 'A320', otherAircraftTypes: null, stand: name },
+  });
+  expect(saved.status(), await saved.text()).toBe(200);
+}
+
 /** Three stands of size C, and four departures at one time: one more than the stands, and one on a stand of the table. */
 async function eventWithFlights(request: APIRequestContext): Promise<number> {
   for (const name of stands) {
-    const stand = { airportIcao: rome, name, size: 'C', use: null, closed: false, rowVersion: NEW };
-    await post(request, '/api/events/stands', stand, 201);
+    await stand(request, name);
   }
 
   const { id } = await post(
@@ -126,6 +145,11 @@ test('the hub proposes the gates, one is corrected and the others are confirmed 
   const row = (callsign: string) =>
     page.getByRole('row').filter({ has: page.getByRole('cell', { name: callsign, exact: true }) });
   const gate = (name: string) => page.getByRole('cell', { name, exact: true });
+  const board = page.getByRole('region', { name: words.board.title.replace('{{icao}}', rome) });
+  const block = (callsign: string) => board.getByRole('link', { name: new RegExp(`^${callsign} `) });
+  const { states } = words.board;
+  await expect(block('XEG861')).toContainText(states.Sheet);
+  await expect(board.getByText(states.Proposed)).toHaveCount(0);
 
   await page.getByRole('button', { name: proposal.propose }).click();
   await expect(page.getByText('2 gates proposed · 1 flight still has no gate')).toBeVisible();
@@ -135,6 +159,9 @@ test('the hub proposes the gates, one is corrected and the others are confirmed 
   await expect(row('XEG862')).toContainText(stands[1]!);
   await expect(row('XEG863')).toContainText(stands[2]!);
   await expect(page.getByText('⚠')).toHaveCount(0);
+  await expect(block('XEG862')).toContainText(states.Proposed);
+  await expect(block('XEG863')).toContainText(states.Proposed);
+  await expect(block('XEG864')).toHaveCount(0);
 
   // Somebody else closes a stand while the page is open: the press confirms none, and the page reads again.
   const works = { fromUtc: null, toUtc: null, note: null, rowVersion: NEW };
@@ -154,6 +181,9 @@ test('the hub proposes the gates, one is corrected and the others are confirmed 
   await confirmAll(2);
   await expect(page.getByText(changed, { exact: false })).toBeVisible();
   await expect(row('XEG863')).toContainText('The stand is closed for this event');
+  // A proposal with a warning shows the warning, and still says that it is one.
+  await expect(block('XEG863')).toContainText(states.Warning);
+  await expect(block('XEG863')).toHaveAccessibleName(new RegExp(states.Proposed));
   await expect(
     page.getByText('2 proposed gates to confirm · 1 has a warning', { exact: true }),
   ).toBeVisible();
@@ -167,4 +197,16 @@ test('the hub proposes the gates, one is corrected and the others are confirmed 
   await expect(page.getByText('1 gate confirmed', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Confirm all/ })).toHaveCount(0);
   await expect(row('XEG863')).toContainText('Staff');
+  await expect(block('XEG863')).toHaveAccessibleName(new RegExp(states.Confirmed));
+  await expect(board.getByRole('link', { name: new RegExp(states.Proposed) })).toHaveCount(0);
+
+  // One more, on a stand opened since; then the slot table gives that flight another, and the next proposal takes its own away.
+  await stand(context.request, extra);
+  await page.reload();
+  await page.getByRole('button', { name: proposal.propose }).click();
+  await expect(block('XEG864')).toContainText(states.Proposed);
+  await writeInTheTable(context.request, id, 'XEG864', 'XREMOTE');
+  await page.getByRole('button', { name: proposal.propose }).click();
+  await expect(block('XEG864')).toHaveAccessibleName(new RegExp(`XREMOTE .* ${states.Sheet} `));
+  await expect(row('XEG864')).toContainText('XREMOTE');
 });

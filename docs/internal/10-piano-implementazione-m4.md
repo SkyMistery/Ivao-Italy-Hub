@@ -6415,6 +6415,51 @@ additiva. Nessun file del nucleo.
       annullato o finito, le query dell'elenco degli eventi, lo scalo cambiato dalla tendina, la chiusura con un altro scalo nell'indirizzo.
 - **Non coperto**: chi cambia lo stand nella tabella mentre un gate confermato c'è già lo scrive, e l'avviso lo dice; non è fermato.
 
+### 8.5 — Il tabellone dei parcheggi
+
+Design 15 §5.1, §5.2, §6; nota `2026-12-26-il-tabellone-dei-gate`. Branch `m4/8.5-stand-board`, da `main` a `33b8ca5f`. Web, e un
+campo solo del server; niente migrazione, nessun componente nel nucleo.
+
+**Com'è andata** (30 dicembre 2026):
+
+- **`StandBoard`** (`screens/StandBoard.tsx`), il componente: riceve dati, filtri e indirizzi, e non chiama niente. **`standBoardLayout.ts`** è
+  la funzione pura che dice dove va ogni blocco; **`airportStands.tsx`** lo mette nella pagina; `StandBoardSample.tsx` è il campione della
+  galleria. In `gates.tsx` cambiano una riga per il tabellone e il posto del filtro dell'elenco.
+- **Il campo del server, `GateFlightDto.stand`**: la fase era solo web, e l'eccezione l'ha detta il master il 30 dicembre 2026. `gate` è il nome
+  scritto nel foglio («1», «b12»), e solo gli avvisi lo leggevano come il parcheggio che è («01», «B12»): sul tabellone sarebbero stati due
+  righe. `AirportGates.StandOf` lo dice, e la regola resta scritta una volta.
+- **Una richiesta sola** per il tabellone e l'elenco (`gateBoardQuery`); `gateFlightsQuery` ne fa una pagina di lista. Cambiare il filtro
+  dell'elenco non chiede più niente al server.
+- **Le scelte che il design non diceva**, della sessione:
+  1. **l'elenco dei voli resta sotto il tabellone**, non al suo posto: dice le stesse cose a chi non lo vede, e il suo filtro («senza gate»,
+     «con un avviso») è sceso accanto a lui, perché sopra sembrava filtrare il tabellone;
+  2. **la parola è «Avviso»**, non «conflitto»: è quella dell'elenco e dei suoi numeri, e vale anche per un aereo troppo grande o un nome
+     sconosciuto. Un blocco proposto con un avviso mostra l'avviso; che è una proposta lo dicono il nome accessibile e il suggerimento;
+  3. **una sosta sola è un blocco con due link**, l'arrivo all'inizio e la partenza alla fine: ognuno apre il gate del suo volo, che sono due
+     righe diverse nel database;
+  4. **due occupazioni che si toccano stanno su due righe** dello stesso parcheggio, che diventa più alto;
+  5. **un blocco è largo almeno come mezz'ora**, per leggere nominativo e parola; se dura meno, una striscia sotto è lunga quanto i suoi minuti
+     veri, e quello dopo va sulla riga sotto;
+  6. **i filtri del tabellone stanno nell'indirizzo** (`stands`, `standSize`), e i form ci tornano: chi assegna venti gate di seguito non
+     li rimette venti volte. Vale anche per `show`, che prima si perdeva;
+  7. **un gate che non è fra i parcheggi** ha una riga in fondo, «Non è un parcheggio»;
+  8. **una chiusura** è un tratteggio alto tutta la riga con la sua parola, cliccabile; un parcheggio chiuso sempre lo dice accanto al nome;
+  9. **le ore coprono l'evento** e tutto quello che occupa un parcheggio prima o dopo; il giorno è scritto dove comincia, se sono più d'uno.
+- **L'aspetto** l'ha approvato Carmine il 30 dicembre 2026, in chat («Va bene così»), su quattro schermate: una serata oltre la mezzanotte con ogni
+  stato, il tema scuro, 192 parcheggi con 150 voli, i voli senza gate.
+- **Chi non vede il tabellone**: ogni blocco è un link il cui nome dice tutto (volo, parcheggio, ore, stato, tratta, aereo, avvisi); il primo
+  Tab offre «Salta il tabellone», che porta all'elenco.
+- **Misurato**, 192 parcheggi e 150 voli, build di produzione, Chromium su questo PC: circa 200 ms per disegnare il tabellone, 300 con
+  l'elenco; lo stesso a ogni cambio di filtro. Con la macchina carica, il doppio. 2260 nodi: nessuna finestra virtuale.
+- **La stampa** costava poco: esce intera, larga quanto il foglio; la barra laterale e il titolo della pagina escono anche loro, e non sono
+  di questa fase. Un evento molto lungo si stampa coi blocchi stretti.
+- **Trovato provando**: ciò che è `sticky` dentro il tabellone passava sopra il titolo della pagina: serve `isolate` sulla scatola che scorre.
+- **Dopo la lettura del master** (30 dicembre 2026): una chiusura che comincia negli ultimi minuti del tabellone sporgeva dal bordo destro; ora le ore
+  contano anche lei, e il tabellone si allunga di un'ora.
+- **Insieme alla 8.6**, unita qui: una sola `gateBoardQuery` per tabellone, elenco e proposta; i tasti della proposta stanno sopra il tabellone; i voli
+  rimasti senza gate tornano alla pagina coi suoi filtri. `events-gate-proposal.spec.ts` guarda il tabellone dopo ogni passo: la proposta, una
+  chiusura fatta da un altro, «Conferma tutti», e un gate scritto nella tabella degli slot al posto di una proposta.
+
 ### 8.6 — La proposta dei gate e la conferma
 
 Design 15 §5.3, §6 (i due tasti e il numero in `events.staffQueue`), sopra §5.1–§5.2; nota `2026-12-26-chi-assegna-i-gate-e-dove-stanno`.

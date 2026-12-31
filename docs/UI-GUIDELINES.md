@@ -263,11 +263,21 @@ client of its own if it reads one, and never with a call to the server — the g
 this installation. Adding one is the same decision as adding one to the list above, and the test next
 to the gallery writes out their names, so a manifest cannot quietly grow one.
 
-There is one so far. **`flightops.LegGrid`** is the table of a tour's legs, and it is the **declared
+There are two so far. **`flightops.LegGrid`** is the table of a tour's legs, and it is the **declared
 exception** to "screens are configuration" below: every row is edited where it stands and saved by
 itself with its version, a refusal lands under its cell, and the distances and times are the server's,
 never computed on screen. A second table like it is not a copy of this one: it is a reason to decide
 whether the exception has become a mechanism.
+
+**`events.StandBoard`** is the board of the stands of an airport at an event: a line per stand, the hours
+across, a block for each time a stand is taken or closed, and the flights without a gate under it. It is
+handed its data and calls nothing; the hours, the sizes and the warnings are the server's, and the browser
+only places the blocks. A block says its state with a sign and a word, and its colour repeats it; it is a
+link, so a click and Enter open the form of its gate, and nothing is dragged. Two things to copy if another
+board is ever wanted. What is `sticky` inside a box that scrolls needs `isolate` on that box, or it passes
+over the title of the page, which is sticky too. And under 768 pixels the page shows the list instead, with
+`max-md:hidden` on an element that has no `flex` or `grid` of its own, for the reason `hidden sm:block`
+gives above.
 
 A bar of progress on a card of the tours is **not** a component: it is Atmosphere's `Progress` with a
 sentence under it, inside the block that draws the card.

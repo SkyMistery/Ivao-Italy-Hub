@@ -183,10 +183,21 @@ export type EventView = (typeof EVENT_VIEWS)[number];
 /** Which flights of an airport the section of the gates shows (8.4). */
 export const GATE_VIEWS = ['withoutGate', 'withWarnings'] as const;
 
-/** What an address says of the gates of an event: left out, its first airport and every flight. */
+/** The sizes of a stand and of an aircraft (`StandSize`): the code letters of aerodromes, by wingspan. */
+export const STAND_SIZES = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
+
+/** The value of the size filter for the stands nobody gave a size (`StandEndpoints.NoSize`). */
+export const NO_SIZE = 'none';
+
+/** What an address says of the gates of an event: left out, its first airport, every flight and, on the board (8.5), every stand. */
 const gatesSearch = {
   airport: z.string().optional().catch(undefined),
   show: z.enum(GATE_VIEWS).optional().catch(undefined),
+  stands: z.enum(['used']).optional().catch(undefined),
+  standSize: z
+    .enum([NO_SIZE, ...STAND_SIZES])
+    .optional()
+    .catch(undefined),
 };
 
 /** The gates of an event on a page of their own, for whoever does not read the event. */
@@ -1033,14 +1044,8 @@ export type ReportDecisionFormValues = z.output<ReturnType<typeof reportDecision
 
 // ---- the stands of the airports (8.3) ----------------------------------------------------------------
 
-/** The sizes of a stand and of an aircraft (`StandSize`): the code letters of aerodromes, by wingspan. */
-export const STAND_SIZES = ['A', 'B', 'C', 'D', 'E', 'F'] as const;
-
 /** What a stand is used for (`StandUse`). */
 export const STAND_USES = ['Airline', 'Cargo', 'GeneralAviation', 'Other'] as const;
-
-/** The value of the size filter for the stands nobody gave a size (`StandEndpoints.NoSize`). */
-export const NO_SIZE = 'none';
 
 /** The columns of the table of the stands (`StandColumns`), in the order the downloaded table has them; only the name is required. */
 export const STAND_COLUMNS = [

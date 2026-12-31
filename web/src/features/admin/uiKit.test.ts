@@ -34,8 +34,12 @@ test('every block of the registry has a section in the gallery', () => {
 test('the components the modules bring are the ones decided, each shown in the gallery', () => {
   // Written out like the blocks below: a module's component is a decision like one of the core's (plan §8.3), and a
   // manifest that grew one quietly would otherwise agree with the gallery just as happily. The tours brought the table
-  // of their legs, the declared exception to the list and form engine (M2, T7a; in the gallery since T20c).
-  expect(UI_KIT_MODULE_COMPONENTS.map((section) => section.name)).toEqual(['flightops.LegGrid']);
+  // of their legs, the declared exception to the list and form engine (M2, T7a; in the gallery since T20c); the events the
+  // board of the stands of an airport (8.5, note 2026-12-26-il-tabellone-dei-gate).
+  expect(UI_KIT_MODULE_COMPONENTS.map((section) => section.name)).toEqual([
+    'events.StandBoard',
+    'flightops.LegGrid',
+  ]);
 });
 
 test('the gallery shows the whole set of blocks the milestone declares', () => {

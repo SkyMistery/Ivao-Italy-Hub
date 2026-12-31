@@ -34,34 +34,27 @@ import {
 } from '../schemas';
 
 import { isClosed } from './atcPaths';
-import { GATES_SECTION, gatesHome, unanswered } from './gatePaths';
+import { GATES_SECTION, gatesHome, unanswered, type GatesNarrowed } from './gatePaths';
 import { gateLines, offerText } from './gateWords';
 
 /** The event and the airport in the address of a form of the gates. */
 function useAsked() {
   // The routes of a module are registered from its manifest, so their parameters are not in the router's typed tree.
   const params: Readonly<Record<string, string | undefined>> = useParams({ strict: false });
+  const { airport, ...narrowed } = gatesSearchSchema.parse(useSearch({ strict: false }));
 
-  return {
-    params,
-    eventId: Number(params.id),
-    airport:
-      gatesSearchSchema
-        .parse(useSearch({ strict: false }))
-        .airport?.trim()
-        .toUpperCase() ?? '',
-  };
+  return { params, eventId: Number(params.id), airport: airport?.trim().toUpperCase() ?? '', narrowed };
 }
 
 /** The event a form of the gates is about, the way back to its airport, and what the server said when it is not the reader's to read. */
-function useGatesOf(eventId: number, airport: string) {
+function useGatesOf(eventId: number, airport: string, narrowed: GatesNarrowed) {
   const { bootstrap } = useRouteContext({ from: '/_staff' });
   const { data: event, error } = unanswered(useQuery(gateEventQuery(eventId)));
 
   return {
     event,
     error,
-    back: gatesHome(bootstrap, eventId, airport),
+    back: gatesHome(bootstrap, eventId, airport, narrowed),
     division: { defaultLocale: bootstrap.division.defaultLocale, timezone: bootstrap.division.timezone },
   };
 }
@@ -133,8 +126,8 @@ function GatePage({
  */
 export function GateForm() {
   const { t } = useTranslation();
-  const { params, eventId, airport } = useAsked();
-  const { event, error: refused, back, division } = useGatesOf(eventId, airport);
+  const { params, eventId, airport, narrowed } = useAsked();
+  const { event, error: refused, back, division } = useGatesOf(eventId, airport, narrowed);
   const slotId = Number(params.slotId);
   const { data: choice, error } = unanswered(useQuery(gateFlightQuery(eventId, airport, slotId)));
 
@@ -290,7 +283,7 @@ export function ClosureForm() {
   const eventId = closure?.eventId ?? asked.eventId;
   const airport = closure?.airportIcao ?? asked.airport;
   const settled = id === null || closure !== null;
-  const { event, error: refused, back, division } = useGatesOf(eventId, airport);
+  const { event, error: refused, back, division } = useGatesOf(eventId, airport, asked.narrowed);
   const { data: stands, error: noStands } = unanswered(
     useQuery({
       ...gateStandsQuery(eventId, airport),

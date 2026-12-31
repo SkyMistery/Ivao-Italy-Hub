@@ -23,7 +23,7 @@ import {
 import { EVENT_GATES_VIEW } from '../permissions';
 import { NO_SIZE } from '../schemas';
 
-import { gateHref } from './gatePaths';
+import { gateHref, type GatesNarrowed } from './gatePaths';
 import { aircraftText, callsignOf } from './gateWords';
 import { STANDS, about } from './standPaths';
 
@@ -35,18 +35,37 @@ import { STANDS, about } from './standPaths';
  * What is confirmed is what this page read: the fingerprint goes back with the press, and the server refuses it when a gate or a flight has
  * changed since.
  */
-export function GateProposal({ eventId, airport }: { eventId: number; airport: GateAirportDto }) {
+export function GateProposal({
+  eventId,
+  airport,
+  narrowed = {},
+}: {
+  eventId: number;
+  airport: GateAirportDto;
+  /** What the page is narrowed to, which the form of a flight goes back to. */
+  narrowed?: GatesNarrowed;
+}) {
   const { data: board } = useQuery({
     ...gateBoardQuery(eventId, airport.icao),
     enabled: airport.canEdit && airport.stands > 0,
   });
 
   return !airport.canEdit || airport.stands === 0 || board === undefined ? null : (
-    <Proposal eventId={eventId} icao={airport.icao} board={board} />
+    <Proposal eventId={eventId} icao={airport.icao} board={board} narrowed={narrowed} />
   );
 }
 
-function Proposal({ eventId, icao, board }: { eventId: number; icao: string; board: GateBoardDto }) {
+function Proposal({
+  eventId,
+  icao,
+  board,
+  narrowed,
+}: {
+  eventId: number;
+  icao: string;
+  board: GateBoardDto;
+  narrowed: GatesNarrowed;
+}) {
   const { t, i18n } = useTranslation();
   const notice = useNotice();
   const { bootstrap } = useRouteContext({ from: '/_staff' });
@@ -163,7 +182,7 @@ function Proposal({ eventId, icao, board }: { eventId: number; icao: string; boa
           ].join(' · ')}
           {...(left.length === 0
             ? {}
-            : { description: <LeftOut eventId={eventId} icao={icao} flights={left} /> })}
+            : { description: <LeftOut eventId={eventId} icao={icao} flights={left} narrowed={narrowed} /> })}
         />
       )}
     </div>
@@ -190,10 +209,12 @@ function LeftOut({
   eventId,
   icao,
   flights,
+  narrowed,
 }: {
   eventId: number;
   icao: string;
   flights: readonly GateLeftOutDto[];
+  narrowed: GatesNarrowed;
 }) {
   const { t } = useTranslation();
   const moment = useMoment();
@@ -209,7 +230,7 @@ function LeftOut({
               .filter((flight) => flight.reason === reason)
               .map((flight) => (
                 <li key={flight.slotId} className="tabular-nums">
-                  <RouterAnchor href={gateHref(eventId, flight.slotId, icao)} className="underline">
+                  <RouterAnchor href={gateHref(eventId, flight.slotId, icao, narrowed)} className="underline">
                     {callsignOf(flight.callsign, t)}
                   </RouterAnchor>{' '}
                   {[moment(flight.atUtc, { date: false }), ...detail(flight, t)].join(' · ')}
