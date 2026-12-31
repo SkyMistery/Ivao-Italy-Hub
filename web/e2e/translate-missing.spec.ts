@@ -163,6 +163,9 @@ test('the writer in the page, on a language still empty, translates from the oth
 
   await page.goto('/staff/content/1');
   const heading = page.getByRole('heading', { name: 'La nostra storia', exact: true });
+  // The writer is a piece of the bundle of its own: until it is there a click on a text only picks (design of phase 7, §3.9),
+  // and two clicks made before it arrives would write nothing.
+  await expect(heading.locator('[data-written]')).toBeVisible();
   await heading.click();
   await heading.click();
   const writer = page.locator('[data-writing] [contenteditable="true"]');
