@@ -34,6 +34,7 @@ import { isClosed } from './atcPaths';
 import { AirportStands, FLIGHTS } from './airportStands';
 import { GatesRefused } from './gateForms';
 import { GATES_SECTION, closureHref, gateHref, gatesHome, unanswered, type GatesNarrowed } from './gatePaths';
+import { GateProposal } from './gateProposal';
 import { closureHours, gateLines } from './gateWords';
 
 /**
@@ -183,6 +184,7 @@ export function GatesPanel({ eventId, search }: { eventId: number; search: Gates
         </div>
       </div>
       <AirportNotices event={event} airport={airport} />
+      <GateProposal key={airport.icao} eventId={eventId} airport={airport} narrowed={search} />
       <AirportStands event={event} airport={airport} search={search} onSearchChange={onSearchChange} />
       <H2 id={FLIGHTS} tabIndex={-1}>
         {t('events:gates.flights.title')}

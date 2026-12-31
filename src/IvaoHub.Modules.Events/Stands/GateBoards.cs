@@ -99,7 +99,7 @@ public sealed class GateBoards(
         var sizes = await sizing.OfAsync(types, cancellationToken);
 
         var settings = await settingsStore.GetAsync<EventsSettings>(EventsModule.ModuleKey, cancellationToken);
-        var minutes = new GateMinutes(settings.GateMinutesAfterArrival, settings.GateMinutesBeforeDeparture, settings.GateGapMinutes);
+        var minutes = GateMinutes.Of(settings);
 
         return ids.ToDictionary(
             id => id,

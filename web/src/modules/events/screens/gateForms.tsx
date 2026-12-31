@@ -212,7 +212,14 @@ function GateOfFlight({
             to: moment(flight.occupiesToUtc, { date: false }),
           })}
         </li>
-        {flight.origin === 'Confirmed' && flight.sheetGate !== null && flight.sheetGate !== flight.gate ? (
+        {flight.origin === 'Proposed' ? (
+          <li>
+            {t(flight.editable ? 'events:gates.proposal.one' : 'events:gates.proposal.oneToRead', {
+              gate: flight.gate,
+            })}
+          </li>
+        ) : null}
+        {flight.origin !== 'Sheet' && flight.sheetGate !== null && flight.sheetGate !== flight.gate ? (
           <li>{t('events:gates.form.sheetSays', { gate: flight.sheetGate })}</li>
         ) : null}
       </ul>
@@ -246,7 +253,10 @@ function GateOfFlight({
                 await save.mutateAsync(values);
                 void navigate({ href: back });
               },
-              submitLabel: t('common.save'),
+              // Saving a proposal is confirming it (8.6), whatever stand it is saved with.
+              submitLabel: t(
+                flight.origin === 'Proposed' ? 'events:gates.proposal.confirm.action' : 'common.save',
+              ),
               secondaryAction: (
                 <Button asChild variant="ghost">
                   <RouterAnchor href={back}>{t('common.cancel')}</RouterAnchor>
