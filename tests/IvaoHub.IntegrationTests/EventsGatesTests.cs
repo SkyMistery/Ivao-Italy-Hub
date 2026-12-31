@@ -44,7 +44,7 @@ namespace IvaoHub.IntegrationTests;
 /// address, which the reminder needs.</para>
 /// </summary>
 [Collection(MariaDbCollection.Name)]
-public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
+public sealed partial class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
 {
     private const int CoordinatorVid = 761811;
     private const int ChiefVid = 761812;

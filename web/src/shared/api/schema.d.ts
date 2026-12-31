@@ -2879,6 +2879,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/gates/events/{id}/airports/{icao}/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EventsGatePropose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/gates/events/{id}/airports/{icao}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["EventsGateConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flightops/aircraft-profiles": {
         parameters: {
             query?: never;
@@ -7364,18 +7396,32 @@ export interface components {
             stands: number;
             canEdit: boolean;
         };
-        /** @description One airport of an event: its flights by the hour, its stands in the order people read them, what is closed for the event. */
+        /**
+         * @description One airport of an event: its flights by the hour, its stands in the order people read them, what is closed for the event.
+         *     `ProposalFingerprint` is what «Confirm all» sends back (GateProposals): none when there is no proposal the reader may
+         *     confirm.
+         */
         GateBoardDto: {
             airport: components["schemas"]["GateAirportDto"];
             flights: components["schemas"]["GateFlightDto"][];
             stands: components["schemas"]["GateStandDto"][];
             closures: components["schemas"]["EventStandClosureDto"][];
+            proposalFingerprint: null | string;
         };
         /** @description What the form of a gate needs: the flight as it is, and every stand of the airport, the ones with nothing wrong first. */
         GateChoiceDto: {
             airport: components["schemas"]["GateAirportDto"];
             flight: components["schemas"]["GateFlightDto"];
             offers: components["schemas"]["GateOfferDto"][];
+        };
+        /** @description How many gates were confirmed. */
+        GateConfirmedDto: {
+            /** Format: int32 */
+            confirmed: number;
+        };
+        /** @description «Confirm all»: the proposals that were shown, by their fingerprint. */
+        GateConfirmRequest: {
+            fingerprint: null | string;
         };
         /**
          * @description The head of an event with slots as the staff of the gates read it — who may not read the event —, with the airports whose gates the reader
@@ -7436,6 +7482,28 @@ export interface components {
             rowVersion: null | string;
             editable: boolean;
         };
+        /**
+         * @description A flight the proposal left without a gate, and why. The aircraft and its size are there for the reasons that are about them, an estimate
+         *     said to be one; `Stand` is where the other half of its stay is. Nothing says who booked.
+         */
+        GateLeftOutDto: {
+            /** Format: int64 */
+            slotId: number;
+            callsign: null | string;
+            isArrival: boolean;
+            /** Format: date-time */
+            atUtc: string;
+            reason: components["schemas"]["GateLeftOutReason"];
+            aircraftTypes: string[];
+            size: null | components["schemas"]["StandSize"];
+            sizeEstimated: boolean;
+            stand: null | string;
+        };
+        /**
+         * @description Why the proposal left a flight without a gate (design of phase 8, §5.3, point 5).
+         * @enum {unknown}
+         */
+        GateLeftOutReason: "AircraftSizeUnknown" | "StandsTooSmall" | "StandsForOthers" | "StandsClosed" | "StandsTaken" | "SameAircraftElsewhere" | "SameAircraftUnchecked" | "GateOfAnotherFir";
         /** @description A stand offered to a flight, with what would be wrong with it there. */
         GateOfferDto: {
             stand: string;
@@ -7444,6 +7512,12 @@ export interface components {
         };
         /** @enum {unknown} */
         GateOrigin: "Confirmed" | "Proposed" | "Sheet" | null;
+        /** @description What «Propose the gates» did: how many flights have a gate proposed, and the ones left without, by the hour. */
+        GateProposalDto: {
+            /** Format: int32 */
+            proposed: number;
+            left: components["schemas"]["GateLeftOutDto"][];
+        };
         /** @description A stand as the board of an airport draws its line. */
         GateStandDto: {
             name: string;
@@ -21112,6 +21186,116 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsGatePropose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateProposalDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    EventsGateConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                icao: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GateConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateConfirmedDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

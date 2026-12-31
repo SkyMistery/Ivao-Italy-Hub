@@ -6,6 +6,7 @@ using IvaoHub.Core.Data.Crud;
 using IvaoHub.Core.Localization;
 using IvaoHub.Core.Services;
 using IvaoHub.Modules.Events.Data;
+using IvaoHub.Modules.Events.Stands;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -15,7 +16,7 @@ namespace IvaoHub.Modules.Events.Registers;
 /// <summary>
 /// One event of the block <c>events.staffQueue</c> (§7.3, E13b): its head and link, and how many of its rows wait for the reader — no-shows the
 /// check proposed, shifts it left unknown when it closed the event, requests to hand a shift over — and, with E14a, reports of support to
-/// validate. Numbers: the page writes the words.
+/// validate, and with 8.6 the gates the hub proposed, with the airport of the first. Numbers: the page writes the words.
 /// </summary>
 public sealed record StaffQueueEventDto(
     long Id,
@@ -26,7 +27,9 @@ public sealed record StaffQueueEventDto(
     int NoShows,
     int ToMark,
     int Transfers,
-    int Reports);
+    int Reports,
+    int Gates,
+    string? GatesAirport);
 
 /// <summary>
 /// The block <c>events.staffQueue</c> (design M4 §7.3, E13b; note 2026-10-16-i-no-show-i-registri-e-i-limiti, reading 11): on the dashboards of
@@ -35,7 +38,7 @@ public sealed record StaffQueueEventDto(
 /// first.
 /// <para>Always live and the reader's: each row is counted only where the one handler gives them <c>EventAtc.Edit</c> on it — on its event's
 /// care and its position's FIR, and never on a row about themselves, the super administrator included —, a report where it gives them
-/// <c>EventReports.Edit</c>, never their own. A visitor gets
+/// <c>EventReports.Edit</c>, never their own, and a gate to confirm where it gives them <c>EventGates.Edit</c>. A visitor gets
 /// <c>signedIn: false</c>.</para>
 /// <para>What it reads is bounded (the review of #283, point 4): nothing of the ATC for a reader who holds <c>EventAtc.Edit</c> nowhere, and no
 /// report for one who holds <c>EventReports.Edit</c> nowhere; the
@@ -47,6 +50,7 @@ public sealed class StaffQueueProvider(
     IAuthorizationService authorization,
     IHttpContextAccessor http,
     ICurrentUser currentUser,
+    GatesToConfirm gatesToConfirm,
     IClock clock) : IDataBlockProvider
 {
     public const string BlockType = "events.staffQueue";
@@ -74,14 +78,15 @@ public sealed class StaffQueueProvider(
         // Nothing to decide for whoever decides nothing anywhere: no row is read, no handler asked.
         var atc = currentUser.HasAny(EventsPermissions.AtcEdit);
         var reports = currentUser.HasAny(EventsPermissions.ReportsEdit);
-        if (!atc && !reports)
+        var gates = currentUser.HasAny(EventsPermissions.GatesEdit);
+        if (!atc && !reports && !gates)
         {
             return new JsonObject { ["signedIn"] = true, ["events"] = new JsonArray() };
         }
 
         var now = clock.UtcNow;
         var vid = currentUser.Vid;
-        var counts = new Dictionary<long, (int NoShows, int ToMark, int Transfers, int Reports)>();
+        var counts = new Dictionary<long, Waiting>();
 
         if (atc)
         {
@@ -101,9 +106,17 @@ public sealed class StaffQueueProvider(
             {
                 if ((await authorization.AuthorizeAsync(request.User, report, EventsPermissions.ReportsEdit)).Succeeded)
                 {
-                    var count = counts.GetValueOrDefault(report.EventId);
-                    counts[report.EventId] = (count.NoShows, count.ToMark, count.Transfers, count.Reports + 1);
+                    Of(counts, report.EventId).Reports++;
                 }
+            }
+        }
+
+        // The gates the hub proposed (8.6), at the airports whose gates the reader writes.
+        if (gates)
+        {
+            foreach (var (eventId, (count, airport)) in await gatesToConfirm.ReadAsync(now, Window, cancellationToken))
+            {
+                (Of(counts, eventId).Gates, Of(counts, eventId).GatesAirport) = (count, airport);
             }
         }
 
@@ -123,7 +136,9 @@ public sealed class StaffQueueProvider(
                 counts[row.Id].NoShows,
                 counts[row.Id].ToMark,
                 counts[row.Id].Transfers,
-                counts[row.Id].Reports))
+                counts[row.Id].Reports,
+                counts[row.Id].Gates,
+                counts[row.Id].GatesAirport))
             .ToList();
 
         return new JsonObject
@@ -138,7 +153,7 @@ public sealed class StaffQueueProvider(
         HttpContext request,
         int vid,
         DateTime now,
-        Dictionary<long, (int NoShows, int ToMark, int Transfers, int Reports)> counts,
+        Dictionary<long, Waiting> counts,
         CancellationToken cancellationToken)
     {
         // The shifts to decide (reading 11): a no-show proposed, or a shift unknown of an event the check closed — before, it is looking at it.
@@ -166,10 +181,14 @@ public sealed class StaffQueueProvider(
         {
             if ((await authorization.AuthorizeAsync(request.User, shift, EventsPermissions.AtcEdit)).Succeeded)
             {
-                var count = counts.GetValueOrDefault(shift.EventId);
-                counts[shift.EventId] = shift.Attendance == ShiftAttendance.NoShowProposed
-                    ? (count.NoShows + 1, count.ToMark, count.Transfers, count.Reports)
-                    : (count.NoShows, count.ToMark + 1, count.Transfers, count.Reports);
+                if (shift.Attendance == ShiftAttendance.NoShowProposed)
+                {
+                    Of(counts, shift.EventId).NoShows++;
+                }
+                else
+                {
+                    Of(counts, shift.EventId).ToMark++;
+                }
             }
         }
 
@@ -177,9 +196,34 @@ public sealed class StaffQueueProvider(
         {
             if ((await authorization.AuthorizeAsync(request.User, transfer, EventsPermissions.AtcEdit)).Succeeded)
             {
-                var count = counts.GetValueOrDefault(transfer.EventId);
-                counts[transfer.EventId] = (count.NoShows, count.ToMark, count.Transfers + 1, count.Reports);
+                Of(counts, transfer.EventId).Transfers++;
             }
         }
+    }
+
+    private static Waiting Of(Dictionary<long, Waiting> counts, long eventId)
+    {
+        if (!counts.TryGetValue(eventId, out var waiting))
+        {
+            counts[eventId] = waiting = new Waiting();
+        }
+
+        return waiting;
+    }
+
+    /// <summary>What waits for the reader at one event.</summary>
+    private sealed class Waiting
+    {
+        public int NoShows { get; set; }
+
+        public int ToMark { get; set; }
+
+        public int Transfers { get; set; }
+
+        public int Reports { get; set; }
+
+        public int Gates { get; set; }
+
+        public string? GatesAirport { get; set; }
     }
 }

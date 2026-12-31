@@ -270,6 +270,10 @@ public sealed class EventsModule : ModuleBase
         services.AddScoped<GateSaving>();
         services.AddScoped<GateReading>();
 
+        // What the hub proposes and the staff confirm (8.6), and how many wait for them.
+        services.AddScoped<GateProposals>();
+        services.AddScoped<GatesToConfirm>();
+
         // The digest of the reports waiting (E14b): events-digest once a day at 07:15 in the division's zone, the morning of whoever reads it,
         // which the trigger says.
         services.AddScoped<ReportsDigestJob>();
@@ -311,5 +315,6 @@ public sealed class EventsModule : ModuleBase
         endpoints.MapStandEndpoints();
         endpoints.MapAircraftSizeEndpoints();
         endpoints.MapGateEndpoints();
+        endpoints.MapGateProposalEndpoints();
     }
 }

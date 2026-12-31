@@ -239,6 +239,8 @@ export const staffQueueBlock: BlockRegistration = {
         toMark: 0,
         transfers: 0,
         reports: 3,
+        gates: 0,
+        gatesAirport: null,
       },
       {
         id: 2,
@@ -250,6 +252,8 @@ export const staffQueueBlock: BlockRegistration = {
         toMark: 0,
         transfers: 1,
         reports: 0,
+        gates: 12,
+        gatesAirport: null,
       },
     ],
   } satisfies StaffQueueData,

@@ -33,6 +33,7 @@ import { GATE_VIEWS, gatesSearchSchema, type GatesSearch } from '../schemas';
 import { isClosed } from './atcPaths';
 import { GatesRefused } from './gateForms';
 import { GATES_SECTION, closureHref, gateHref, gatesHome, unanswered } from './gatePaths';
+import { GateProposal } from './gateProposal';
 import { closureHours, gateLines } from './gateWords';
 
 /**
@@ -195,6 +196,7 @@ export function GatesPanel({ eventId, search }: { eventId: number; search: Gates
         />
       </div>
       <AirportNotices event={event} airport={airport} />
+      <GateProposal key={airport.icao} eventId={eventId} airport={airport} />
       <DataList
         columns={flightColumns}
         query={gateFlightsQuery(eventId, airport.icao, search.show, i18n.language, (flight) =>

@@ -6414,3 +6414,61 @@ additiva. Nessun file del nucleo.
   10. **i test che mancavano**: `gateOfAnotherFir`, `closureElsewhere`, il rifiuto preciso (e niente di cambiato) di un'eliminazione su un evento
       annullato o finito, le query dell'elenco degli eventi, lo scalo cambiato dalla tendina, la chiusura con un altro scalo nell'indirizzo.
 - **Non coperto**: chi cambia lo stand nella tabella mentre un gate confermato c'è già lo scrive, e l'avviso lo dice; non è fermato.
+
+### 8.6 — La proposta dei gate e la conferma
+
+Design 15 §5.3, §6 (i due tasti e il numero in `events.staffQueue`), sopra §5.1–§5.2; nota `2026-12-26-chi-assegna-i-gate-e-dove-stanno`.
+Branch `m4/8.6-gate-proposal`, da `main` a `33b8ca5f`, insieme alla 8.5. Nessuna migrazione, nessun file del nucleo, nessuna nota nuova.
+
+**Com'è andata** (30 dicembre 2026):
+
+- **Il server** (`src/IvaoHub.Modules.Events/Stands/`):
+  - `GateProposer`, **la funzione pura**: un parcheggio per ogni volo senza gate, o il perché. Che cosa non andrebbe lo chiede ad `AirportGates`,
+    le stesse regole che la pagina mostra, con i gate dati fino a lì (`With`): così la proposta non porta mai un avviso suo;
+  - `GateProposals` scrive e conferma; `GatesToConfirm` conta per `events.staffQueue`; `GateProposalEndpoints` ha i due verbi,
+    `POST /api/events/gates/events/{id}/airports/{icao}/propose` e `/confirm`.
+- **La schermata**: `screens/gateProposal.tsx`, una riga sola in `gates.tsx`. Il form di un gate proposto lo dice, e il suo tasto è «Conferma».
+- **Le misure**, su 150 voli e 192 parcheggi, in Debug su questa macchina: la funzione **circa 18 ms**; il verbo della proposta **391 ms e 17
+  comandi** (150 righe scritte, con il loro registro), la conferma di tutti **244 ms e 17**, una proposta che non cambia niente **9**. Con 2 voli
+  sono 11, 11 e 9: le letture non crescono con i voli, crescono i blocchi di righe scritte. Le scrive nel log
+  `AWholeEveningIsProposedAndConfirmedInAFewCommands`.
+- **Le scelte che il design non diceva**, della sessione:
+  1. **«Conferma tutti» rimanda un'impronta** (`proposalFingerprint`, l'unico campo nuovo della lettura di uno scalo), come l'aggiornamento dei
+     parcheggi, e non le `row_version`. L'impronta è di **tutto quello che la pagina mostra** dei voli proposti: gate, orari, aereo, prenotato o
+     no, avvisi. Uno slot spostato, una prenotazione o una chiusura non toccano la riga del gate, ma possono farne un conflitto che chi preme non
+     ha visto. Se è cambiata, 409 e non se ne conferma nessuno;
+  2. **un volo si conferma salvandolo nel suo form**, che la 8.4 aveva già: nessun terzo verbo;
+  3. **due persone insieme**: la lettura è una fotografia sola (`REPEATABLE READ`), e chi scrive per secondo trova la chiave
+     `(slot_id, airport_icao)` o la `row_version` dell'altro. 409, e niente a metà. Nessun lock sulla riga dell'evento, per la ragione della 8.4;
+  4. **premere due volte non scrive due volte**: una proposta uguale a quella che c'è non si tocca;
+  5. **un volo il cui aereo è già su un parcheggio** scritto dallo staff va prima di tutti, anche dei più grandi: ha un posto solo possibile. Se lì
+     non ci sta per tutta la sosta resta senza gate, e lo dice: spostare un aereo lo decide lo staff. Se il parcheggio non ha una dimensione, o è un
+     nome che l'hub non conosce, il motivo è un altro: non si può controllare. L'uso del parcheggio non lo ferma, perché ce l'ha messo lo staff;
+  6. **di una sosta conta l'aereo più grande** delle due tratte, e la compagnia di una qualunque delle due;
+  7. **un aereo di cui nessuno sa la dimensione** non ha proposta: nessun parcheggio si sa abbastanza grande;
+  8. **la compagnia sono le tre lettere prima di una cifra**: una marca come `XABCD` non è una compagnia;
+  9. **un gate scritto nel foglio dopo la proposta** vince: «Conferma tutti» e la coda lo saltano, e la proposta dopo toglie la riga. Nell'elenco
+     fino ad allora si legge «Proposto», come la 8.4 e un suo test volevano, e «Proponi i gate» resta acceso;
+  10. **i motivi non si salvano**: sono la risposta del tasto. Uscendo dalla pagina si perdono, e ripremere li ridice;
+  11. **la proposta toglie le righe che non contano più** solo nel suo scalo, dove possono occupare una chiave. Una di un altro FIR resta, e il volo
+      dice che c'è;
+  12. **la coda porta allo scalo** del primo gate da confermare (`gatesAirport`), e conta dove chi legge scrive sia nel FIR che lo scalo ha oggi, sia
+      in quello con cui il gate è stato dato: gli stessi due che chiede «Conferma tutti».
+- **Che cosa resta possibile**: un gate dato a mano a un **altro** volo, sullo stesso parcheggio e nello stesso istante della proposta, non tocca le
+  stesse righe e non dà 409. Diventa un avviso nella pagina, come ogni conflitto (§5.2).
+- **Dopo la lettura del master** (30 dicembre 2026):
+  1. **«Proponi i gate» era spento quando serviva**, con una sola proposta rimasta sopra un gate del foglio. Dove non c'è nessun volo la pagina non dice
+     più che ogni volo ha un gate;
+  2. **un secondo clic** su «Conferma» mentre la finestra si chiude non rimanda niente: prima avrebbe avuto un 409 e letto che non era stato confermato
+     nessun gate, mentre lo erano tutti;
+  3. **il 409 di «Conferma tutti»** dice che questa volta non è stato confermato niente: un collega può averli confermati un attimo prima;
+  4. **il motivo nuovo `SameAircraftUnchecked`**, per la scelta 5;
+  5. **il form di una proposta** chiede di confermarla solo a chi può;
+  6. **le parole**: una proposta la legge lo staff dei gate, anche chi non li scrive, e una nuova sostituisce quelle non confermate;
+  7. **la coda** guarda anche il FIR di oggi dello scalo (scelta 12): costa la lettura degli aeroporti;
+  8. **i voli rimasti senza gate** spariscono dall'avviso quando qualcuno ne dà loro uno;
+  9. **i test che mancavano**: i rami qui sopra, il doppio clic, lo scalo cambiato, lo scalo senza parcheggi, chi ha solo `EventGates.View` rifiutato dai
+     due verbi. Tolte dal codice, le correzioni 1, 2, 8 e la chiave dello scalo fanno rossi quattro test.
+- **`EventsGatesTests` è ora `partial`**, per usare gli stessi dati in `EventsGatesTests.Proposal.cs`: nessuna prova della 8.4 è cambiata.
+- **Visto e non toccato**: a 375 px la pagina di un evento scorre di lato per la striscia delle schede (614 px), che è di `fix/tabs-on-a-phone`. I due
+  tasti e i motivi ci stanno.
