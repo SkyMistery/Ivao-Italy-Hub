@@ -45,6 +45,8 @@ async function addBlock(
   // A block just added is the one picked: let go of it, so the gesture starts from the beginning.
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-picked][data-pickable="block"]')).toHaveCount(0);
+  // The writer is a piece of the bundle of its own, and until it is there a click on a text only picks (§3.9).
+  await expect(page.locator('[data-written]').first()).toBeVisible();
   return field;
 }
 
