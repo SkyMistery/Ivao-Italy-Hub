@@ -638,6 +638,9 @@ function ReadyCheck({
   );
 }
 
+/** A button that says the name of a step breaks on more lines where the screen is narrower than its words (a phone of 320 px). */
+const STEP_BUTTON = 'h-auto min-h-10 max-w-full whitespace-normal';
+
 /** "Previous step" and "Next step", under every step of a tour that exists. */
 function StepNavigation({
   previous,
@@ -659,14 +662,14 @@ function StepNavigation({
       {previous === null ? (
         <span />
       ) : (
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className={STEP_BUTTON}>
           <RouterAnchor href={hrefOf(previous)}>
             ← {t('flightops:tours.steps.previous')}: {t(`flightops:tours.steps.${previous}`)}
           </RouterAnchor>
         </Button>
       )}
       {next === null ? null : (
-        <Button asChild variant="outline">
+        <Button asChild variant="outline" className={STEP_BUTTON}>
           <RouterAnchor href={hrefOf(next)}>
             {t('flightops:tours.steps.next')}: {t(`flightops:tours.steps.${next}`)} →
           </RouterAnchor>
@@ -895,9 +898,8 @@ export function TourEditor() {
       {/* The open step is in the address, so a reload or a link lands on it; a briefing not saved is asked about
           before the step changes (`TourBriefing`). Only the open step is mounted. */}
       <Tabs
-        // ⚠️ `w-full` is not decoration: Atmosphere pins `Tabs` to `w-[400px]` (HANDOFF §13). The six steps go on two
-        // lines where they do not fit on one (a tablet's width): Atmosphere's list keeps them on one and cuts the last off.
-        className="w-full [&_[role=tablist]]:h-auto [&_[role=tablist]]:max-w-full [&_[role=tablist]]:flex-wrap"
+        // ⚠️ `w-full` is not decoration: Atmosphere pins `Tabs` to `w-[400px]` (HANDOFF §13).
+        className="w-full"
         value={step}
         onValueChange={(target) => goTo(target as TourStep)}
         tabs={Object.fromEntries(
