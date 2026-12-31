@@ -128,7 +128,18 @@ async function openTheEvent(page: Page, tab?: string): Promise<void> {
   await answer(page, '**/api/events/**', noRows);
   await answer(page, '**/api/events/kind-presets', []);
   await answer(page, '**/api/events/events/7', event);
-  // The gates of its flights (8.4), at one airport with a name as long as they come.
+  // The gates of its flights (8.4), at one airport with a name as long as they come. Whole, as the server sends it: the board of the stands
+  // (8.5) and the proposal (8.6) read the stands too.
+  const airport = {
+    icao: 'XXAA',
+    name: 'Example City International Airport',
+    fir: 'XXXX',
+    flights: 0,
+    withoutGate: 0,
+    withWarnings: 0,
+    stands: 1,
+    canEdit: true,
+  };
   await answer(page, '**/api/events/gates/events/7', {
     id: 7,
     slug: event.slug,
@@ -139,20 +150,15 @@ async function openTheEvent(page: Page, tab?: string): Promise<void> {
     flights: 0,
     withoutGate: 0,
     withWarnings: 0,
-    airports: [
-      {
-        icao: 'XXAA',
-        name: 'Example City International Airport',
-        fir: 'XXXX',
-        flights: 0,
-        withoutGate: 0,
-        withWarnings: 0,
-        stands: 12,
-        canEdit: true,
-      },
-    ],
+    airports: [airport],
   });
-  await answer(page, '**/api/events/gates/events/7/airports/XXAA', { flights: [] });
+  await answer(page, '**/api/events/gates/events/7/airports/XXAA', {
+    airport,
+    flights: [],
+    stands: [{ name: 'A1', size: 'C', use: null, closed: false }],
+    closures: [],
+    proposalFingerprint: null,
+  });
   await page.goto(`/staff/events/7${tab === undefined ? '' : `?tab=${tab}`}`);
 }
 

@@ -6414,3 +6414,106 @@ additiva. Nessun file del nucleo.
   10. **i test che mancavano**: `gateOfAnotherFir`, `closureElsewhere`, il rifiuto preciso (e niente di cambiato) di un'eliminazione su un evento
       annullato o finito, le query dell'elenco degli eventi, lo scalo cambiato dalla tendina, la chiusura con un altro scalo nell'indirizzo.
 - **Non coperto**: chi cambia lo stand nella tabella mentre un gate confermato c'è già lo scrive, e l'avviso lo dice; non è fermato.
+
+### 8.5 — Il tabellone dei parcheggi
+
+Design 15 §5.1, §5.2, §6; nota `2026-12-26-il-tabellone-dei-gate`. Branch `m4/8.5-stand-board`, da `main` a `33b8ca5f`. Web, e un
+campo solo del server; niente migrazione, nessun componente nel nucleo.
+
+**Com'è andata** (30 dicembre 2026):
+
+- **`StandBoard`** (`screens/StandBoard.tsx`), il componente: riceve dati, filtri e indirizzi, e non chiama niente. **`standBoardLayout.ts`** è
+  la funzione pura che dice dove va ogni blocco; **`airportStands.tsx`** lo mette nella pagina; `StandBoardSample.tsx` è il campione della
+  galleria. In `gates.tsx` cambiano una riga per il tabellone e il posto del filtro dell'elenco.
+- **Il campo del server, `GateFlightDto.stand`**: la fase era solo web, e l'eccezione l'ha detta il master il 30 dicembre 2026. `gate` è il nome
+  scritto nel foglio («1», «b12»), e solo gli avvisi lo leggevano come il parcheggio che è («01», «B12»): sul tabellone sarebbero stati due
+  righe. `AirportGates.StandOf` lo dice, e la regola resta scritta una volta.
+- **Una richiesta sola** per il tabellone e l'elenco (`gateBoardQuery`); `gateFlightsQuery` ne fa una pagina di lista. Cambiare il filtro
+  dell'elenco non chiede più niente al server.
+- **Le scelte che il design non diceva**, della sessione:
+  1. **l'elenco dei voli resta sotto il tabellone**, non al suo posto: dice le stesse cose a chi non lo vede, e il suo filtro («senza gate»,
+     «con un avviso») è sceso accanto a lui, perché sopra sembrava filtrare il tabellone;
+  2. **la parola è «Avviso»**, non «conflitto»: è quella dell'elenco e dei suoi numeri, e vale anche per un aereo troppo grande o un nome
+     sconosciuto. Un blocco proposto con un avviso mostra l'avviso; che è una proposta lo dicono il nome accessibile e il suggerimento;
+  3. **una sosta sola è un blocco con due link**, l'arrivo all'inizio e la partenza alla fine: ognuno apre il gate del suo volo, che sono due
+     righe diverse nel database;
+  4. **due occupazioni che si toccano stanno su due righe** dello stesso parcheggio, che diventa più alto;
+  5. **un blocco è largo almeno come mezz'ora**, per leggere nominativo e parola; se dura meno, una striscia sotto è lunga quanto i suoi minuti
+     veri, e quello dopo va sulla riga sotto;
+  6. **i filtri del tabellone stanno nell'indirizzo** (`stands`, `standSize`), e i form ci tornano: chi assegna venti gate di seguito non
+     li rimette venti volte. Vale anche per `show`, che prima si perdeva;
+  7. **un gate che non è fra i parcheggi** ha una riga in fondo, «Non è un parcheggio»;
+  8. **una chiusura** è un tratteggio alto tutta la riga con la sua parola, cliccabile; un parcheggio chiuso sempre lo dice accanto al nome;
+  9. **le ore coprono l'evento** e tutto quello che occupa un parcheggio prima o dopo; il giorno è scritto dove comincia, se sono più d'uno.
+- **L'aspetto** l'ha approvato Carmine il 30 dicembre 2026, in chat («Va bene così»), su quattro schermate: una serata oltre la mezzanotte con ogni
+  stato, il tema scuro, 192 parcheggi con 150 voli, i voli senza gate.
+- **Chi non vede il tabellone**: ogni blocco è un link il cui nome dice tutto (volo, parcheggio, ore, stato, tratta, aereo, avvisi); il primo
+  Tab offre «Salta il tabellone», che porta all'elenco.
+- **Misurato**, 192 parcheggi e 150 voli, build di produzione, Chromium su questo PC: circa 200 ms per disegnare il tabellone, 300 con
+  l'elenco; lo stesso a ogni cambio di filtro. Con la macchina carica, il doppio. 2260 nodi: nessuna finestra virtuale.
+- **La stampa** costava poco: esce intera, larga quanto il foglio; la barra laterale e il titolo della pagina escono anche loro, e non sono
+  di questa fase. Un evento molto lungo si stampa coi blocchi stretti.
+- **Trovato provando**: ciò che è `sticky` dentro il tabellone passava sopra il titolo della pagina: serve `isolate` sulla scatola che scorre.
+- **Dopo la lettura del master** (30 dicembre 2026): una chiusura che comincia negli ultimi minuti del tabellone sporgeva dal bordo destro; ora le ore
+  contano anche lei, e il tabellone si allunga di un'ora.
+- **Insieme alla 8.6**, unita qui: una sola `gateBoardQuery` per tabellone, elenco e proposta; i tasti della proposta stanno sopra il tabellone; i voli
+  rimasti senza gate tornano alla pagina coi suoi filtri. `events-gate-proposal.spec.ts` guarda il tabellone dopo ogni passo: la proposta, una
+  chiusura fatta da un altro, «Conferma tutti», e un gate scritto nella tabella degli slot al posto di una proposta.
+
+### 8.6 — La proposta dei gate e la conferma
+
+Design 15 §5.3, §6 (i due tasti e il numero in `events.staffQueue`), sopra §5.1–§5.2; nota `2026-12-26-chi-assegna-i-gate-e-dove-stanno`.
+Branch `m4/8.6-gate-proposal`, da `main` a `33b8ca5f`, insieme alla 8.5. Nessuna migrazione, nessun file del nucleo, nessuna nota nuova.
+
+**Com'è andata** (30 dicembre 2026):
+
+- **Il server** (`src/IvaoHub.Modules.Events/Stands/`):
+  - `GateProposer`, **la funzione pura**: un parcheggio per ogni volo senza gate, o il perché. Che cosa non andrebbe lo chiede ad `AirportGates`,
+    le stesse regole che la pagina mostra, con i gate dati fino a lì (`With`): così la proposta non porta mai un avviso suo;
+  - `GateProposals` scrive e conferma; `GatesToConfirm` conta per `events.staffQueue`; `GateProposalEndpoints` ha i due verbi,
+    `POST /api/events/gates/events/{id}/airports/{icao}/propose` e `/confirm`.
+- **La schermata**: `screens/gateProposal.tsx`, una riga sola in `gates.tsx`. Il form di un gate proposto lo dice, e il suo tasto è «Conferma».
+- **Le misure**, su 150 voli e 192 parcheggi, in Debug su questa macchina: la funzione **circa 18 ms**; il verbo della proposta **391 ms e 17
+  comandi** (150 righe scritte, con il loro registro), la conferma di tutti **244 ms e 17**, una proposta che non cambia niente **9**. Con 2 voli
+  sono 11, 11 e 9: le letture non crescono con i voli, crescono i blocchi di righe scritte. Le scrive nel log
+  `AWholeEveningIsProposedAndConfirmedInAFewCommands`.
+- **Le scelte che il design non diceva**, della sessione:
+  1. **«Conferma tutti» rimanda un'impronta** (`proposalFingerprint`, l'unico campo nuovo della lettura di uno scalo), come l'aggiornamento dei
+     parcheggi, e non le `row_version`. L'impronta è di **tutto quello che la pagina mostra** dei voli proposti: gate, orari, aereo, prenotato o
+     no, avvisi. Uno slot spostato, una prenotazione o una chiusura non toccano la riga del gate, ma possono farne un conflitto che chi preme non
+     ha visto. Se è cambiata, 409 e non se ne conferma nessuno;
+  2. **un volo si conferma salvandolo nel suo form**, che la 8.4 aveva già: nessun terzo verbo;
+  3. **due persone insieme**: la lettura è una fotografia sola (`REPEATABLE READ`), e chi scrive per secondo trova la chiave
+     `(slot_id, airport_icao)` o la `row_version` dell'altro. 409, e niente a metà. Nessun lock sulla riga dell'evento, per la ragione della 8.4;
+  4. **premere due volte non scrive due volte**: una proposta uguale a quella che c'è non si tocca;
+  5. **un volo il cui aereo è già su un parcheggio** scritto dallo staff va prima di tutti, anche dei più grandi: ha un posto solo possibile. Se lì
+     non ci sta per tutta la sosta resta senza gate, e lo dice: spostare un aereo lo decide lo staff. Se il parcheggio non ha una dimensione, o è un
+     nome che l'hub non conosce, il motivo è un altro: non si può controllare. L'uso del parcheggio non lo ferma, perché ce l'ha messo lo staff;
+  6. **di una sosta conta l'aereo più grande** delle due tratte, e la compagnia di una qualunque delle due;
+  7. **un aereo di cui nessuno sa la dimensione** non ha proposta: nessun parcheggio si sa abbastanza grande;
+  8. **la compagnia sono le tre lettere prima di una cifra**: una marca come `XABCD` non è una compagnia;
+  9. **un gate scritto nel foglio dopo la proposta** vince: «Conferma tutti» e la coda lo saltano, e la proposta dopo toglie la riga. Nell'elenco
+     fino ad allora si legge «Proposto», come la 8.4 e un suo test volevano, e «Proponi i gate» resta acceso;
+  10. **i motivi non si salvano**: sono la risposta del tasto. Uscendo dalla pagina si perdono, e ripremere li ridice;
+  11. **la proposta toglie le righe che non contano più** solo nel suo scalo, dove possono occupare una chiave. Una di un altro FIR resta, e il volo
+      dice che c'è;
+  12. **la coda porta allo scalo** del primo gate da confermare (`gatesAirport`), e conta dove chi legge scrive sia nel FIR che lo scalo ha oggi, sia
+      in quello con cui il gate è stato dato: gli stessi due che chiede «Conferma tutti».
+- **Che cosa resta possibile**: un gate dato a mano a un **altro** volo, sullo stesso parcheggio e nello stesso istante della proposta, non tocca le
+  stesse righe e non dà 409. Diventa un avviso nella pagina, come ogni conflitto (§5.2).
+- **Dopo la lettura del master** (30 dicembre 2026):
+  1. **«Proponi i gate» era spento quando serviva**, con una sola proposta rimasta sopra un gate del foglio. Dove non c'è nessun volo la pagina non dice
+     più che ogni volo ha un gate;
+  2. **un secondo clic** su «Conferma» mentre la finestra si chiude non rimanda niente: prima avrebbe avuto un 409 e letto che non era stato confermato
+     nessun gate, mentre lo erano tutti;
+  3. **il 409 di «Conferma tutti»** dice che questa volta non è stato confermato niente: un collega può averli confermati un attimo prima;
+  4. **il motivo nuovo `SameAircraftUnchecked`**, per la scelta 5;
+  5. **il form di una proposta** chiede di confermarla solo a chi può;
+  6. **le parole**: una proposta la legge lo staff dei gate, anche chi non li scrive, e una nuova sostituisce quelle non confermate;
+  7. **la coda** guarda anche il FIR di oggi dello scalo (scelta 12): costa la lettura degli aeroporti;
+  8. **i voli rimasti senza gate** spariscono dall'avviso quando qualcuno ne dà loro uno;
+  9. **i test che mancavano**: i rami qui sopra, il doppio clic, lo scalo cambiato, lo scalo senza parcheggi, chi ha solo `EventGates.View` rifiutato dai
+     due verbi. Tolte dal codice, le correzioni 1, 2, 8 e la chiave dello scalo fanno rossi quattro test.
+- **`EventsGatesTests` è ora `partial`**, per usare gli stessi dati in `EventsGatesTests.Proposal.cs`: nessuna prova della 8.4 è cambiata.
+- **Visto e non toccato**: a 375 px la pagina di un evento scorre di lato per la striscia delle schede (614 px), che è di `fix/tabs-on-a-phone`. I due
+  tasti e i motivi ci stanno.

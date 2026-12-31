@@ -1,10 +1,16 @@
-import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQueryClient, type UseQueryOptions } from '@tanstack/react-query';
 
 import { blockDataKey, type Body } from '../../blocks';
 import { api, unwrap, unwrapEmpty } from '../../shared/api/client';
 import { NEW_ROW_VERSION } from '../../shared/api/rowVersion';
 import type { components } from '../../shared/api/schema';
-import { listQuerySerializer, listSearchSchema, toQuery, type ListSearch } from '../../shared/list';
+import {
+  listQuerySerializer,
+  listSearchSchema,
+  toQuery,
+  type ListSearch,
+  type Page,
+} from '../../shared/list';
 
 import { settingsFromFormValues } from './schemas';
 import type {
@@ -2387,10 +2393,13 @@ export function aircraftTypeSuggestionsQuery(typed: string) {
 
 export type GateEventDto = components['schemas']['GateEventDto'];
 export type GateAirportDto = components['schemas']['GateAirportDto'];
+export type GateStandDto = components['schemas']['GateStandDto'];
 export type GateFlightDto = components['schemas']['GateFlightDto'];
 export type GateOfferDto = components['schemas']['GateOfferDto'];
 export type GateChoiceDto = components['schemas']['GateChoiceDto'];
 export type GateWarningDto = components['schemas']['GateWarning'];
+export type GateBoardDto = components['schemas']['GateBoardDto'];
+export type GateLeftOutDto = components['schemas']['GateLeftOutDto'];
 export type EventStandClosureDto = components['schemas']['EventStandClosureDto'];
 
 /** A flight of an airport with its words in the language on screen, which the page writes (`gateLines`). */
@@ -2428,24 +2437,37 @@ export function gateEventQuery(id: number) {
 }
 
 /**
+ * An airport of the event as the server says it, asked once for the board of its stands (8.5), for the list of its flights and for the proposal
+ * of its gates with what «Confirm all» sends back (8.6).
+ */
+export function gateBoardQuery(eventId: number, icao: string) {
+  return queryOptions({
+    queryKey: [...gatesKey, 'board', eventId, icao] as const,
+    queryFn: async (): Promise<GateBoardDto> =>
+      unwrap(
+        await api.GET('/api/events/gates/events/{id}/airports/{icao}', {
+          params: { path: { id: eventId, icao } },
+        }),
+      ),
+  });
+}
+
+/**
  * The flights of an airport of the event by the hour, all of them in one page: the server works the warnings out from every flight, so there
  * is no page of them to ask for. `words` writes a row in the language on screen.
+ *
+ * The answer is the board's (`gateBoardQuery`), read as a page of a list. ⚠️ Hence the cast: `DataList` is typed for a query that answers a
+ * page, and this one makes a page of its answer, which is what the list is given either way.
  */
 export function gateFlightsQuery(
   eventId: number,
   icao: string,
   show: GatesSearch['show'],
-  language: string,
   words: (flight: GateFlightDto) => Omit<GateFlightRow, keyof GateFlightDto>,
 ) {
-  return queryOptions({
-    queryKey: [...gatesKey, 'flights', eventId, icao, show, language] as const,
-    queryFn: async () => {
-      const { flights } = unwrap(
-        await api.GET('/api/events/gates/events/{id}/airports/{icao}', {
-          params: { path: { id: eventId, icao } },
-        }),
-      );
+  return {
+    ...gateBoardQuery(eventId, icao),
+    select: ({ flights }: GateBoardDto): Page<GateFlightRow> => {
       const shown = flights.filter((flight) =>
         show === 'withoutGate'
           ? flight.gate === null
@@ -2461,7 +2483,7 @@ export function gateFlightsQuery(
         total: shown.length,
       };
     },
-  });
+  } as unknown as UseQueryOptions<Page<GateFlightRow>>;
 }
 
 /** One flight, and every stand of the airport with what would be wrong with it there. */
@@ -2491,10 +2513,11 @@ export function gateToFormValues(flight: GateFlightDto, airportIcao: string): Ga
 
 /**
  * A gate moves the numbers of its event and the warnings of the other flights; and the gate that counts is on the page of the event, on the
- * pilot's, in the block of their flights and on the staff's list of the bookings.
+ * pilot's, in the block of their flights and on the staff's list of the bookings. One proposed or confirmed moves the staff's queue too.
  */
 async function gatesChanged(queryClient: ReturnType<typeof useQueryClient>): Promise<void> {
   await Promise.all([
+    queryClient.invalidateQueries({ queryKey: [...blockDataKey, STAFF_QUEUE_BLOCK] }),
     queryClient.invalidateQueries({ queryKey: ['events'] }),
     queryClient.invalidateQueries({ queryKey: [...blockDataKey, MY_EVENTS_BLOCK] }),
   ]);
@@ -2516,6 +2539,45 @@ export function useSaveGate(assignmentId: number | null) {
           ),
     onSuccess: () => gatesChanged(queryClient),
   });
+}
+
+/**
+ * «Propose the gates» of an airport (8.6). Refused because somebody wrote one of them in the same moment, the page is read again: what it
+ * shows is no longer so.
+ */
+export function useProposeGates(eventId: number, icao: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () =>
+      unwrap(
+        await api.POST('/api/events/gates/events/{id}/airports/{icao}/propose', {
+          params: { path: { id: eventId, icao } },
+        }),
+      ),
+    onSettled: () => gatesChanged(queryClient),
+  });
+}
+
+/** «Confirm all»: the proposals this page read, by their fingerprint. */
+export function useConfirmGates(eventId: number, icao: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (fingerprint: string | null) =>
+      unwrap(
+        await api.POST('/api/events/gates/events/{id}/airports/{icao}/confirm', {
+          params: { path: { id: eventId, icao } },
+          body: { fingerprint },
+        }),
+      ),
+    onSettled: () => gatesChanged(queryClient),
+  });
+}
+
+/** The gates «Confirm all» confirms, as the server counts them: not one over a gate written in the sheet since. */
+export function waits(flight: GateFlightDto): boolean {
+  return flight.origin === 'Proposed' && flight.editable && flight.sheetGate === null;
 }
 
 /** Takes the gate given away: the flight goes back to the sheet's, or to none. */

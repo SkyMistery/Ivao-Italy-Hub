@@ -67,18 +67,31 @@ for (const width of [320, 375]) {
 
     // By the words, which a screen reader still gets when only the chevron is drawn.
     const pages = page.getByRole('navigation', { name: englishCommon.list.pages.label });
-    const line: number[] = [];
-    for (const name of [englishCommon.list.pages.previous, '5', englishCommon.list.pages.next]) {
-      const button = pages.getByRole('button', { name, exact: true });
-      await expect(button).toBeEnabled();
-      const box = await button.boundingBox();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-      line.push(Math.round(box!.y));
+    const button = (name: string) => pages.getByRole('button', { name, exact: true });
+    const { previous, next } = englishCommon.list.pages;
+    for (const name of [previous, '5', next]) {
+      await expect(button(name)).toBeEnabled();
     }
-    expect(new Set(line).size).toBe(1);
 
-    await pages.getByRole('button', { name: englishCommon.list.pages.next, exact: true }).click();
+    // The three boxes in one go: the web fonts arrive after the first drawing, a line above the list wraps, and a box read
+    // before it and one read after are 20 pixels apart on a row that is straight.
+    const boxes = await button(previous)
+      .or(button('5'))
+      .or(button(next))
+      .evaluateAll((buttons) =>
+        buttons.map((one) => {
+          const { left, right, top } = one.getBoundingClientRect();
+          return { left, right, top: Math.round(top) };
+        }),
+      );
+    expect(boxes).toHaveLength(3);
+    for (const box of boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+    expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+
+    await button(next).click();
     await expect(page).toHaveURL(/[?&]page=6/);
   });
 }

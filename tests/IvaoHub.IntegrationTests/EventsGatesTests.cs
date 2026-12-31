@@ -44,7 +44,7 @@ namespace IvaoHub.IntegrationTests;
 /// address, which the reminder needs.</para>
 /// </summary>
 [Collection(MariaDbCollection.Name)]
-public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
+public sealed partial class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
 {
     private const int CoordinatorVid = 761811;
     private const int ChiefVid = 761812;
@@ -169,7 +169,7 @@ public sealed class EventsGatesTests(MariaDbFixture mariaDb) : IAsyncLifetime
         await ForbiddenAsync(chief.GetAsync(Board(id, Theirs), token));
         await StatusAsync(chief.GetAsync(Board(id, Away), token), HttpStatusCode.NotFound);
         var flight = Assert.Single((await OkAsync(await chief.GetAsync(Board(id, Ours), token), token)).GetProperty("flights").EnumerateArray());
-        Assert.Equal(("B1", "Confirmed", true), (Text(flight, "gate"), Text(flight, "origin"), flight.GetProperty("editable").GetBoolean()));
+        Assert.Equal(("B1", "B1", "Confirmed", true), (Text(flight, "gate"), Text(flight, "stand"), Text(flight, "origin"), flight.GetProperty("editable").GetBoolean()));
 
         // The write guard, with no endpoint in the way.
         var identity = await IdentityOfAsync(ChiefVid, token);
